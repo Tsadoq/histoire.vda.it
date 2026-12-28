@@ -1,0 +1,392 @@
+{
+  "frame": {
+    "siteTitle": "Histoire et culture de la Vallée d’Aoste",
+    "languageName": "Français",
+    "languageSwitch": "Langue",
+    "allPages": "Toutes les pages",
+    "credits": "Crédits"
+  },
+  "home": {
+    "valley": "Modèle en relief de la Vallée d’Aoste",
+    "scroll": "Faire défiler",
+    "scenes": "Pages",
+    "pages": {
+      "names": {
+        "title": "Noms et origines",
+        "text": "Carte 3D avec {count} noms : choisissez-en un pour lire son origine.",
+        "button": "Ouvrir la carte"
+      },
+      "time": {
+        "title": "L’heure à Aoste",
+        "text": "Déplacez le soleil sur les sommets d’Aoste pour voir l’heure.",
+        "button": "Essayer"
+      },
+      "blankMap": {
+        "title": "Carte muette",
+        "text": "Replacez chaque lieu au bon endroit sur la carte sans noms.",
+        "button": "Jouer"
+      },
+      "fourThousanders": {
+        "title": "Les 4 000 mètres",
+        "text": "Les montagnes valdôtaines de plus de 4 000 mètres, avec leur altitude.",
+        "button": "Voir la liste"
+      },
+      "seaOfClouds": {
+        "title": "Mer de nuages",
+        "text": "Changez l’altitude des nuages et voyez ce qui reste au-dessus.",
+        "button": "Essayer"
+      },
+      "legends": {
+        "title": "Légendes",
+        "text": "20 légendes valdôtaines sur la carte, chacune dans sa commune.",
+        "button": "Lire"
+      },
+      "road": {
+        "title": "Route des Gaules",
+        "text": "La voie romaine jusqu’au Grand-Saint-Bernard, avec les altitudes.",
+        "button": "Voir le parcours"
+      },
+      "castles": {
+        "title": "Châteaux",
+        "text": "18 châteaux valdôtains : voyez lesquels sont visibles les uns des autres.",
+        "button": "Voir"
+      }
+    },
+    "inPreparation": "en préparation",
+    "upcoming": {
+      "title": "En préparation",
+      "languages": "Langues de la vallée",
+      "timeline": "Chronologie de 25 av. J.-C. à aujourd’hui",
+      "fair": "Foire de Saint-Ours"
+    },
+    "drawing": {
+      "aosta": "Aoste",
+      "montBlanc": "Mont Blanc",
+      "matterhorn": "Cervin",
+      "granParadiso": "Grand Paradis",
+      "greatStBernard": "Grand-Saint-Bernard",
+      "birthOfMatterhorn": "La naissance du Cervin",
+      "napoleonsFountain": "La fontaine de Napoléon",
+      "devilsBridge": "Le pont du diable"
+    }
+  },
+  "names": {
+    "close": "Fermer",
+    "tryAgain": "Réessayer",
+    "notOnMap": "pas sur la carte",
+    "themeLabel": "Thème",
+    "kindLabel": "Type de lieu",
+    "languageLabel": "Langue",
+    "map": {
+      "label": "Carte en relief de la Vallée d’Aoste. Flèches pour vous déplacer, Maj avec les flèches pour tourner et incliner, plus et moins pour zoomer. Chaque nom est aussi accessible depuis la recherche ou la liste.",
+      "closer": "Zoomer",
+      "farther": "Dézoomer",
+      "wholeValley": "Voir toute la vallée",
+      "failed": "La carte n’a pas pu se charger. Vérifiez votre connexion.",
+      "notAvailable": "Ce navigateur ne peut pas afficher la carte en 3D. Tous les noms sont dans la liste."
+    },
+    "filter": {
+      "open": "Filtres",
+      "title": "Filtrer les noms",
+      "form": {
+        "label": "Comment filtrer",
+        "buttons": "Boutons",
+        "sentence": "Phrase"
+      },
+      "headings": {
+        "themes": "De quoi parle le nom",
+        "kinds": "Type de lieu",
+        "languages": "De quelle langue il vient"
+      },
+      "showAll": "Tout afficher",
+      "remove": "Retirer {value}",
+      "count": {
+        "one": "{count} nom",
+        "other": "{count} noms"
+      },
+      "show": {
+        "one": "Afficher {count} nom",
+        "other": "Afficher {count} noms"
+      },
+      "noMatch": "Aucun nom ne correspond à ce choix.",
+      "colourBy": "Colorer les points par",
+      "sentence": {
+        "whole": "Afficher {kinds} dont le nom {themes}, et {languages}.",
+        "or": "ou",
+        "any": {
+          "kinds": "tous les lieux",
+          "themes": "évoque n’importe quel thème",
+          "languages": "vient de n’importe quelle langue"
+        }
+      }
+    },
+    "search": {
+      "label": "Chercher un nom",
+      "short": "Chercher",
+      "noResult": "Aucun résultat. Essayez avec les premières lettres.",
+      "results": {
+        "one": "{count} résultat",
+        "other": "{count} résultats"
+      },
+      "otherName": "aussi {name}"
+    },
+    "list": {
+      "open": "Liste",
+      "title": "Liste des noms",
+      "letters": "Aller à la lettre"
+    },
+    "card": {
+      "views": {
+        "label": "Vue",
+        "explanation": "Explication",
+        "related": "Apparentés",
+        "cut": "Profil"
+      },
+      "loading": "Chargement de l’explication",
+      "failed": "L’explication n’a pas pu se charger. Vérifiez votre connexion.",
+      "more": "En savoir plus",
+      "aboutName": "Concerne le nom « {name} ».",
+      "oldWord": "Du mot {word} au nom {name}",
+      "source": "Source",
+      "openSource": "Ouvrir la source",
+      "notes": {
+        "partly_supported": "La source ne le confirme qu’en partie.",
+        "source_unreachable": "Source pas encore vérifiée."
+      },
+      "position": "{number} sur {total}",
+      "previous": "Explication précédente",
+      "next": "Explication suivante",
+      "sourcesDisagree": "Les sources ne sont pas d’accord."
+    },
+    "related": {
+      "count": {
+        "one": "{count} autre nom issu du même mot",
+        "other": "{count} autres noms issus du même mot"
+      },
+      "noneNearest": "Aucun autre nom ne vient de ce mot. Voici les plus proches sur le même thème.",
+      "noneInCommune": "Aucun autre nom ne vient de ce mot. Voici d’autres noms de la même commune sur le même thème."
+    },
+    "cut": {
+      "turn": "Tourner le profil",
+      "height": "{height} m d’altitude",
+      "approximate": "La position est approximative : le profil peut différer de la pente réelle.",
+      "outside": "Ce lieu n’est pas dans le modèle de terrain : le profil n’est pas disponible."
+    }
+  },
+  "themes": {
+    "landform": {
+      "name": "Forme du terrain",
+      "inSentence": "décrit le terrain"
+    },
+    "agriculture_or_pasture": {
+      "name": "Champs et pâturages",
+      "inSentence": "évoque les champs et les pâturages"
+    },
+    "person": {
+      "name": "Personnes et familles",
+      "inSentence": "évoque une personne"
+    },
+    "plant": {
+      "name": "Bois et plantes",
+      "inSentence": "évoque les plantes"
+    },
+    "building_or_settlement": {
+      "name": "Maisons et villages",
+      "inSentence": "évoque les maisons"
+    },
+    "water": {
+      "name": "Eau et glace",
+      "inSentence": "évoque l’eau"
+    },
+    "rock_or_soil": {
+      "name": "Roche et terre",
+      "inSentence": "évoque la roche"
+    },
+    "saint_or_religious": {
+      "name": "Saints et religion",
+      "inSentence": "évoque un saint"
+    },
+    "older_place_name": {
+      "name": "Un autre lieu",
+      "inSentence": "vient du nom d’un autre lieu"
+    },
+    "colour_or_appearance": {
+      "name": "Couleurs et aspect",
+      "inSentence": "évoque les couleurs"
+    },
+    "unknown": {
+      "name": "Origine inconnue",
+      "inSentence": "est d’origine inconnue"
+    },
+    "event_or_legend": {
+      "name": "Faits et légendes",
+      "inSentence": "raconte un fait ou une légende"
+    },
+    "craft_or_activity": {
+      "name": "Métiers",
+      "inSentence": "évoque les métiers"
+    },
+    "animal": {
+      "name": "Animaux",
+      "inSentence": "évoque les animaux"
+    },
+    "other": {
+      "name": "Autre",
+      "inSentence": "évoque autre chose"
+    },
+    "climate_or_exposure": {
+      "name": "Soleil et ombre",
+      "inSentence": "évoque le soleil et l’ombre"
+    },
+    "route_or_boundary": {
+      "name": "Routes et limites",
+      "inSentence": "évoque les routes et les limites"
+    },
+    "time_or_age": {
+      "name": "Heure et âge",
+      "inSentence": "évoque l’heure ou l’âge"
+    },
+    "people_or_tribe": {
+      "name": "Peuples",
+      "inSentence": "évoque un peuple"
+    },
+    "relative_position": {
+      "name": "Position",
+      "inSentence": "indique la position"
+    },
+    "ownership_or_law": {
+      "name": "Propriété et règles",
+      "inSentence": "évoque la propriété"
+    }
+  },
+  "kinds": {
+    "mountain": {
+      "name": "Montagnes",
+      "inSentence": "les montagnes"
+    },
+    "farmland_and_woods": {
+      "name": "Pâturages et bois",
+      "inSentence": "les pâturages et les bois"
+    },
+    "settlement": {
+      "name": "Villes et villages",
+      "inSentence": "les villes et les villages"
+    },
+    "locality_or_area": {
+      "name": "Localités",
+      "inSentence": "les localités"
+    },
+    "water": {
+      "name": "Eaux et glaciers",
+      "inSentence": "les eaux et les glaciers"
+    },
+    "terrain": {
+      "name": "Terrain",
+      "inSentence": "les rochers et les pentes"
+    },
+    "building": {
+      "name": "Bâtiments",
+      "inSentence": "les bâtiments"
+    },
+    "route": {
+      "name": "Routes et ponts",
+      "inSentence": "les routes et les ponts"
+    },
+    "name_type": {
+      "name": "Autres noms",
+      "inSentence": "les autres lieux"
+    }
+  },
+  "languageGroups": {
+    "latin": {
+      "name": "Latin",
+      "inSentence": "vient du latin"
+    },
+    "franco_provencal": {
+      "name": "Francoprovençal",
+      "inSentence": "vient du francoprovençal"
+    },
+    "french": {
+      "name": "Français",
+      "inSentence": "vient du français"
+    },
+    "germanic": {
+      "name": "Germanique",
+      "inSentence": "vient d’une langue germanique"
+    },
+    "celtic": {
+      "name": "Celtique",
+      "inSentence": "vient du celtique"
+    },
+    "pre_roman": {
+      "name": "Préroman",
+      "inSentence": "vient d’une langue préromane"
+    },
+    "occitan": {
+      "name": "Occitan",
+      "inSentence": "vient de l’occitan"
+    },
+    "italian_and_piedmontese": {
+      "name": "Italien et piémontais",
+      "inSentence": "vient de l’italien ou du piémontais"
+    },
+    "greek": {
+      "name": "Grec",
+      "inSentence": "vient du grec"
+    },
+    "indo_european": {
+      "name": "Indo-européen",
+      "inSentence": "vient de l’indo-européen"
+    },
+    "semitic": {
+      "name": "Sémitique",
+      "inSentence": "vient de l’hébreu, de l’araméen ou de l’arabe"
+    },
+    "spanish": {
+      "name": "Espagnol",
+      "inSentence": "vient de l’espagnol"
+    }
+  },
+  "languageNotKnown": {
+    "name": "Inconnue",
+    "inSentence": "vient d’une langue inconnue"
+  },
+  "noPoint": {
+    "not_found": "Ce lieu n’a été trouvé sur aucune carte.",
+    "several_places": "Plusieurs lieux portent ce nom : il n’a donc pas de point sur la carte.",
+    "not_a_place": "Ce nom est un mot ou un type de nom, pas un lieu unique.",
+    "several_candidates": "Ce nom désigne un lieu parmi plusieurs possibles, mais on ne sait pas lequel.",
+    "too_large": "Ce lieu est trop vaste pour un seul point sur la carte."
+  },
+  "credits": {
+    "intro": "Cette page indique les sources des données, des textes et des images du site, avec leurs licences et les modifications apportées.",
+    "licence": "Licence",
+    "modified": "Données modifiées",
+    "corrections": "Pour signaler une erreur, écrivez à {email}.",
+    "uses": {
+      "placeNames": "Noms, explications et positions des lieux",
+      "openStreetMap": "Positions des lieux",
+      "igmSintesi": "Positions des lieux",
+      "terrain": "Relief de la page d’accueil et de la carte",
+      "regionOpenData": "Noms de lieux, cours d’eau, lacs, glaciers et pâturages",
+      "igmToponyms": "Noms et positions",
+      "geoNames": "Noms et positions",
+      "municipalBorders": "Limites des communes",
+      "fourThousanders": "Liste des sommets de plus de 4 000 m",
+      "swisstopo": "Quelques positions, relevées sur la carte nationale suisse",
+      "ignFrance": "Quelques positions, tirées des toponymes français",
+      "henry": "Quelques explications, réécrites à partir du livre de 1929",
+      "citedWorks": "Ouvrages qui expliquent les noms : chaque fiche cite le sien",
+      "font": "Police de caractères du site",
+      "legends": "Lieux des 20 légendes sur la page d’accueil"
+    },
+    "changes": {
+      "terrain": "Altitudes réduites à une grille plus large et multipliées par 1,6",
+      "placeData": "Données associées aux noms ; points choisis et étendues calculées quand c’était possible"
+    }
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "text": "Cette adresse ne mène à aucune page. La page d’accueil affiche toutes les pages."
+  }
+}
