@@ -24,11 +24,9 @@ export default defineConfig({
   ),
   ...(!siteUrl && {
     webServer: {
-      // Without --ignore-lock, Astro moves the server to the background when a
-      // coding agent runs it, and Playwright then sees the command end.
-      command: 'npm run build && npm run preview -- --ignore-lock',
-      // Astro takes another port when 4321 is busy, so the port is read from its output.
-      wait: { stdout: /localhost:(?<SITE_PORT>\d+)/ },
+      // Port 0 takes a free port, so that two runs on one machine never want the same.
+      command: 'npm run build && npx wrangler dev --port 0 --inspector-port 0',
+      wait: { stdout: /Ready on http:\/\/localhost:(?<SITE_PORT>\d+)/ },
     },
   }),
 });

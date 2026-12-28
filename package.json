@@ -4,7 +4,6 @@
   "type": "module",
   "scripts": {
     "build": "astro build",
-    "preview": "astro preview",
     "test:component": "playwright test tests/component",
     "check": "astro check",
     "test": "vitest run",
@@ -17,7 +16,8 @@
     "@types/node": "^26.6.12",
     "astro": "^7.5.3",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@astrojs/preact": "^6.1.7",

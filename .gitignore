@@ -4,6 +4,7 @@ prototype/
 node_modules/
 dist/
 .astro/
+.wrangler/
 test-results/
 
 .venv/
