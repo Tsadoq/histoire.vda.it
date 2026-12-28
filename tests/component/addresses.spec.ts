@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
@@ -95,7 +96,9 @@ test('a missing file with a hash in its name is a 404 that is not kept', async (
 test('files with a hash in their name are kept for a year, pages are not', async ({ request }) => {
   test.skip(!local, 'reads the files of the local build');
 
-  const files = readdirSync(hashedFiles);
+  const files = readdirSync(hashedFiles, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(hashedFiles, join(entry.parentPath, entry.name)).replaceAll(sep, '/'));
   expect(files).not.toHaveLength(0);
   for (const file of files) {
     expect(await maxAge(request, `/_astro/${file}`), file).toBeGreaterThanOrEqual(year);

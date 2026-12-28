@@ -7,11 +7,12 @@ from pathlib import Path
 from typing import Any
 
 import fetch
+import font
 
 ROOT = Path(__file__).resolve().parent.parent
 
 # Each step gets the dataset and the folder to write to.
-STEPS: list[Callable[[dict[str, Any], Path], None]] = []
+STEPS: list[Callable[[dict[str, Any], Path], None]] = [font.write_font]
 
 
 def main(argv: Sequence[str] | None = None) -> None:

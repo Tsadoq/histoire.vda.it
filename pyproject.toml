@@ -3,7 +3,10 @@ name = "histoire-vda-it"
 version = "0"
 description = "Prepares the data of histoire.vda.it before the site is built"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "brotli>=1.2.1",
+    "fonttools>=4.69.1",
+]
 
 [tool.pytest.ini_options]
 addopts = "--ignore=prototype"

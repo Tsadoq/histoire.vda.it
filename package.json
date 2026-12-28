@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "data": "uv run data/build.py",
     "build": "astro build",
     "test:component": "playwright test tests/component",
     "check": "astro check",
