@@ -1,0 +1,20 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"Pont-Saint-Martin"},"geometry":{"type":"Point","coordinates":[7.80099,45.60098]}},
+{"type":"Feature","properties":{"name":"Bard"},"geometry":{"type":"Point","coordinates":[7.74464,45.60809]}},
+{"type":"Feature","properties":{"name":"Issogne"},"geometry":{"type":"Point","coordinates":[7.68509,45.65442]}},
+{"type":"Feature","properties":{"name":"Verrès"},"geometry":{"type":"Point","coordinates":[7.69551,45.66973]}},
+{"type":"Feature","properties":{"name":"Ussel"},"geometry":{"type":"Point","coordinates":[7.62853,45.74155]}},
+{"type":"Feature","properties":{"name":"Passerin d’Entrèves"},"geometry":{"type":"Point","coordinates":[7.61175,45.74938]}},
+{"type":"Feature","properties":{"name":"Cly"},"geometry":{"type":"Point","coordinates":[7.56041,45.74922]}},
+{"type":"Feature","properties":{"name":"Fénis"},"geometry":{"type":"Point","coordinates":[7.48918,45.73693]}},
+{"type":"Feature","properties":{"name":"Nus"},"geometry":{"type":"Point","coordinates":[7.46444,45.74455]}},
+{"type":"Feature","properties":{"name":"Quart"},"geometry":{"type":"Point","coordinates":[7.39744,45.75214]}},
+{"type":"Feature","properties":{"name":"Tour de Villa"},"geometry":{"type":"Point","coordinates":[7.28363,45.7147]}},
+{"type":"Feature","properties":{"name":"Sarre"},"geometry":{"type":"Point","coordinates":[7.25258,45.7128]}},
+{"type":"Feature","properties":{"name":"Aymavilles"},"geometry":{"type":"Point","coordinates":[7.24046,45.70116]}},
+{"type":"Feature","properties":{"name":"Sarriod de la Tour"},"geometry":{"type":"Point","coordinates":[7.22462,45.70688]}},
+{"type":"Feature","properties":{"name":"Saint-Pierre"},"geometry":{"type":"Point","coordinates":[7.22632,45.71049]}},
+{"type":"Feature","properties":{"name":"Châtel-Argent"},"geometry":{"type":"Point","coordinates":[7.21127,45.70206]}},
+{"type":"Feature","properties":{"name":"Introd"},"geometry":{"type":"Point","coordinates":[7.18642,45.69141]}},
+{"type":"Feature","properties":{"name":"Montmayeur"},"geometry":{"type":"Point","coordinates":[7.14169,45.68854]}}
+]}

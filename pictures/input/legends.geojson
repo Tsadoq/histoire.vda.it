@@ -1,0 +1,22 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"La Couta de Gargantua"},"geometry":{"type":"Point","coordinates":[7.28903,45.72003]}},
+{"type":"Feature","properties":{"name":"La nascita del Cervino"},"geometry":{"type":"Point","coordinates":[7.62304,45.87699]}},
+{"type":"Feature","properties":{"name":"Lo Bèrio Sarahin"},"geometry":{"type":"Point","coordinates":[7.68802,45.65501]}},
+{"type":"Feature","properties":{"name":"La Borma di Sarazén"},"geometry":{"type":"Point","coordinates":[7.68701,45.60601]}},
+{"type":"Feature","properties":{"name":"Tchamp Dèrré"},"geometry":{"type":"Point","coordinates":[7.68996,45.81503]}},
+{"type":"Feature","properties":{"name":"Lè Sarazén"},"geometry":{"type":"Point","coordinates":[7.52902,45.76401]}},
+{"type":"Feature","properties":{"name":"La Sarazina"},"geometry":{"type":"Point","coordinates":[7.24001,45.701]}},
+{"type":"Feature","properties":{"name":"Lo Noueusse de Napolion"},"geometry":{"type":"Point","coordinates":[7.18202,45.82701]}},
+{"type":"Feature","properties":{"name":"Lotoz"},"geometry":{"type":"Point","coordinates":[7.649,45.74999]}},
+{"type":"Feature","properties":{"name":"La fontana di Napoleone"},"geometry":{"type":"Point","coordinates":[7.73206,45.75897]}},
+{"type":"Feature","properties":{"name":"Baraque de Napolion"},"geometry":{"type":"Point","coordinates":[7.30997,45.84997]}},
+{"type":"Feature","properties":{"name":"La Barma de Coy"},"geometry":{"type":"Point","coordinates":[7.80798,45.61299]}},
+{"type":"Feature","properties":{"name":"Lou pro dè Doundèina"},"geometry":{"type":"Point","coordinates":[7.62199,45.62401]}},
+{"type":"Feature","properties":{"name":"Il ponte del diavolo"},"geometry":{"type":"Point","coordinates":[7.80003,45.59803]}},
+{"type":"Feature","properties":{"name":"Cllapèi djabloù"},"geometry":{"type":"Point","coordinates":[7.58805,45.73899]}},
+{"type":"Feature","properties":{"name":"Lo valòi de la Bosse"},"geometry":{"type":"Point","coordinates":[7.61903,45.80903]}},
+{"type":"Feature","properties":{"name":"La borna de la faye"},"geometry":{"type":"Point","coordinates":[7.53938,45.75858]}},
+{"type":"Feature","properties":{"name":"Il ru di Thuy"},"geometry":{"type":"Point","coordinates":[7.55001,45.74297]}},
+{"type":"Feature","properties":{"name":"Il ru de Pan Perdu"},"geometry":{"type":"Point","coordinates":[7.65935,45.74454]}},
+{"type":"Feature","properties":{"name":"Il lago di Villa"},"geometry":{"type":"Point","coordinates":[7.704,45.69003]}}
+]}

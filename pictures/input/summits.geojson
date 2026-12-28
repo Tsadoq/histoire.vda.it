@@ -1,0 +1,7 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"Monte Bianco","height":4809},"geometry":{"type":"Point","coordinates":[6.865,45.8327]}},
+{"type":"Feature","properties":{"name":"Lyskamm orientale","height":4532},"geometry":{"type":"Point","coordinates":[7.8347,45.9229]}},
+{"type":"Feature","properties":{"name":"Cervino","height":4478},"geometry":{"type":"Point","coordinates":[7.6582,45.9765]}},
+{"type":"Feature","properties":{"name":"Gran Paradiso","height":4061},"geometry":{"type":"Point","coordinates":[7.2672,45.5178]}},
+{"type":"Feature","properties":{"name":"Becca di Nona","height":3142},"geometry":{"type":"Point","coordinates":[7.36574,45.68719]}}
+]}
