@@ -8,11 +8,12 @@ from typing import Any
 
 import fetch
 import font
+import heights
 
 ROOT = Path(__file__).resolve().parent.parent
 
 # Each step gets the dataset and the folder to write to.
-STEPS: list[Callable[[dict[str, Any], Path], None]] = [font.write_font]
+STEPS: list[Callable[[dict[str, Any], Path], None]] = [font.write_font, heights.write_heights]
 
 
 def main(argv: Sequence[str] | None = None) -> None:

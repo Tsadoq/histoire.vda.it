@@ -24,5 +24,6 @@
 | `input/legends.geojson` | 20 places of legends, each placed on its municipality, not on the exact spot | *Nouvelles du Centre d'études francoprovençales* no. 45, 2002; Italia.it for the Ponte del diavolo. No licence recorded; only titles and positions are kept |
 | Pictures in `src/pictures/`, and `accepted/*.webp` | The finished pictures, and the eight valley pictures as they were accepted | Drawn from the same terrain model, CC BY 4.0 |
 | `src/pictures/lines.json` | The finished lines and points | Drawn from the files above, each part under the licence of its file: place names and towns ODbL 1.0; summits CC BY-SA 4.0 and ODbL 1.0; castles and the ends of the sightlines CC BY-SA 4.0, and the trail data without a recorded licence; legends without a recorded licence; river, valleys and road CC BY 4.0 |
+| `tests/component/heights.png` | Reference heights for the test of the map's ground, in metres as red × 256 + green; 0 lies outside the region | Calculated from the same terrain model, CC BY 4.0 |
 
 A map unit is 88.352 m. The map is 1,000 units wide and starts at its upper left corner.
