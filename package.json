@@ -1,0 +1,26 @@
+{
+  "name": "histoire.vda.it",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "astro build",
+    "preview": "astro preview",
+    "test:component": "playwright test tests/component",
+    "check": "astro check",
+    "test": "vitest run",
+    "test:smoke": "playwright test tests/smoke --pass-with-no-tests",
+    "test:e2e": "playwright test tests/e2e --pass-with-no-tests"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "astro": "^7.5.3",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@astrojs/preact": "^6.1.7",
+    "preact": "^11.3.0"
+  }
+}

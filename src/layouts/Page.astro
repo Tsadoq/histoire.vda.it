@@ -1,0 +1,29 @@
+---
+import { defaultLanguage, languages, type Language } from '../languages';
+
+interface Props {
+  lang: Language;
+}
+
+const { lang } = Astro.props;
+
+// The part after the language, the same in all three: `/it/credits/` gives `credits/`.
+const path = Astro.url.pathname.split('/').slice(2).join('/');
+const address = (language: Language) => new URL(`/${language}/${path}`, Astro.site);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>histoire.vda.it</title>
+    {languages.map((language) => (
+      <link rel="alternate" hreflang={language} href={address(language)} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={address(defaultLanguage)} />
+  </head>
+  <body>
+    <main><slot /></main>
+  </body>
+</html>

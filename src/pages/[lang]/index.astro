@@ -1,0 +1,10 @@
+---
+import Page from '../../layouts/Page.astro';
+import { getStaticPaths } from '../../languages';
+
+export { getStaticPaths };
+
+const { lang } = Astro.params;
+---
+
+<Page lang={lang} />
