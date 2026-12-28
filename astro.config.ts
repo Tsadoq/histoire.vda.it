@@ -20,4 +20,8 @@ export default defineConfig({
     // Keeps `/it/404.html`, the name that Cloudflare looks for, instead of `/it/404/index.html`.
     format: 'preserve',
   },
+  vite: {
+    // The build adds the `-webkit-` form of properties that these versions need; without a target it adds none.
+    build: { cssTarget: ['safari16.4', 'ios16.4'] },
+  },
 });

@@ -1,10 +1,11 @@
 ---
 import Page from '../../../layouts/Page.astro';
 import { getStaticPaths } from '../../../languages';
+import { texts } from '../../../texts';
 
 export { getStaticPaths };
 
 const { lang } = Astro.params;
 ---
 
-<Page lang={lang} />
+<Page lang={lang} title={texts[lang].frame.credits} />

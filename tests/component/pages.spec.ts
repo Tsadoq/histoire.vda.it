@@ -54,7 +54,7 @@ for (const path of [...paths, '404.html']) {
 }
 
 for (const language of languages) {
-  for (const path of ['', 'credits/']) {
+  for (const path of ['', 'credits/', '404.html']) {
     test(`/${language}/${path} has no script`, async ({ page }) => {
       const response = await page.goto(`/${language}/${path}`);
       expect(response?.status()).toBe(200);

@@ -1,10 +1,36 @@
 ---
 import Page from '../../layouts/Page.astro';
 import { getStaticPaths } from '../../languages';
+import { texts } from '../../texts';
 
 export { getStaticPaths };
 
 const { lang } = Astro.params;
+const { title, text } = texts[lang].notFound;
 ---
 
-<Page lang={lang} />
+<Page lang={lang} title={title}>
+  <div>
+    <h1>{title}</h1>
+    <p>{text}</p>
+  </div>
+</Page>
+
+<style>
+  div {
+    padding: clamp(48px, 6vw, 88px) clamp(20px, 6vw, 96px);
+  }
+
+  h1 {
+    margin: 0;
+    font-weight: 600;
+    font-size: clamp(1.75rem, 3vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+  }
+
+  p {
+    max-width: 36em;
+    margin: 20px 0 0;
+  }
+</style>
