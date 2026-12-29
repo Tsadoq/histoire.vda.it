@@ -1,9 +1,9 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import { paths } from '../pages';
 
 const languages = ['it', 'fr', 'en'];
-const paths = ['', 'noms-et-origines/', 'credits/'];
 
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 

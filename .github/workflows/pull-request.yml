@@ -1,0 +1,72 @@
+name: Pull request
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Takes the merge with the target branch, which holds the same files later only if the pull request is up to date.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.1
+          python-version: "3.14"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+
+      - run: uv run data/build.py
+
+      - run: npm run check
+      - run: npm test
+      - run: uv run pytest
+
+      # Also makes the build in `dist/` that is uploaded below.
+      - run: npm run test:component
+
+      - name: Upload the tested build
+        id: upload
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo '::error::No CLOUDFLARE_API_TOKEN. GitHub gives no secrets to a pull request from a fork or from Dependabot. README.md, "Put it online", says how to test it.'
+            exit 1
+          fi
+          tree=$(git rev-parse 'HEAD^{tree}')
+          release=$(jq -er .release public/data/release.json)
+          npx wrangler versions upload --tag "$tree" --message "$release"
+          url=$(jq -er 'select(.type == "version-upload").preview_url' "$WRANGLER_OUTPUT_FILE_PATH") || {
+            echo '::error::The uploaded version has no address. Set preview_urls to true in wrangler.jsonc, then run npx wrangler deploy once.'
+            exit 1
+          }
+          # A new address can answer 404 for up to two minutes.
+          curl --fail --silent --show-error --output /dev/null --max-time 10 \
+            --retry 30 --retry-delay 5 --retry-all-errors "$url/it/" || {
+            echo '::error::The address of the uploaded version does not answer.'
+            exit 1
+          }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - run: npm run test:smoke
+        env:
+          SITE_URL: ${{ steps.upload.outputs.url }}
+      - run: npm run test:e2e
+        env:
+          SITE_URL: ${{ steps.upload.outputs.url }}

@@ -37,8 +37,10 @@ class Drawing(NamedTuple):
 
 
 def output(*command: str) -> str:
+    # The variables of a git hook would make `git clone` write to the index of the hook's repository.
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     return subprocess.run(
-        command, cwd=ROOT, capture_output=True, text=True, check=True
+        command, cwd=ROOT, env=env, capture_output=True, text=True, check=True
     ).stdout
 
 

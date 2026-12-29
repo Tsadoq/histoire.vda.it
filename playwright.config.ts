@@ -6,12 +6,17 @@ const screens = [
   { width: 390, height: 844 },
 ];
 
+// Chromium on Linux rounds the width of each letter and colours the edges of text; on a Mac it does neither.
+const chromium = { launchOptions: { args: ['--font-render-hinting=none', '--disable-lcd-text'] } };
+
 const siteUrl = process.env.SITE_URL;
 
 export default defineConfig({
   testDir: 'tests',
   testMatch: '**/*.spec.ts',
   fullyParallel: true,
+  // One lost connection to a real address must not fail the whole run.
+  retries: siteUrl ? 2 : 0,
   use: {
     // SITE_PORT is set below, once the local server says which port it got.
     baseURL: siteUrl || `http://localhost:${process.env.SITE_PORT}`,
@@ -19,7 +24,7 @@ export default defineConfig({
   projects: browsers.flatMap((browserName) =>
     screens.map((viewport) => ({
       name: `${browserName}-${viewport.width}x${viewport.height}`,
-      use: { browserName, viewport },
+      use: { browserName, viewport, ...(browserName === 'chromium' && chromium) },
     })),
   ),
   ...(!siteUrl && {

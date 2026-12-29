@@ -3,7 +3,7 @@ Repository for the histoire.vda.it website. History, culture and information abo
 
 ## Build and test
 
-This needs Node and [uv](https://docs.astral.sh/uv/).
+This needs Node and [uv](https://docs.astral.sh/uv/), and `npm test` also needs [jq](https://jqlang.org/).
 
 ```sh
 npm ci
@@ -34,6 +34,17 @@ npx wrangler deploy
 ```
 
 The last command makes `dist/` public at once and prints the address. `npx wrangler deploy --dry-run` shows what would be uploaded and needs no account.
+
+The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. The workflow needs two repository secrets:
+
+| Secret | Content |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | the id of the Cloudflare account that holds the Worker |
+| `CLOUDFLARE_API_TOKEN` | a Cloudflare account API token with the role `Editor` for this one Worker |
+
+That role can upload a version, put it online, go back to an older one, and connect the Worker to other storage of the account. It cannot create a Worker or change its domain. Everyone who can push a branch to this repository can use the token, also to put a version online before a merge.
+
+GitHub gives no secrets to a pull request from a fork or from Dependabot, so its run stops before the upload. To test it in full, first read the whole change, above all `.github/`, `package.json`, the lock files, `wrangler.jsonc` and everything that the build and the tests run: from the next step on, its code runs with the token. Then push the commits of a fork to a new branch of this repository and open a pull request from it; on a branch of Dependabot, push a commit of your own.
 
 ## Licence
 
