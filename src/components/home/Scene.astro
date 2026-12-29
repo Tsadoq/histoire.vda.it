@@ -1,0 +1,83 @@
+---
+import type { Language } from '../../languages';
+import { texts } from '../../texts';
+import Drawing from './Drawing.astro';
+import { written } from './number';
+
+export type SceneName = keyof typeof texts.it.home.pages;
+
+interface Props {
+  lang: Language;
+  scene: SceneName;
+  /** All names, also those without a point on the map. */
+  count: number;
+}
+
+const { lang, scene, count } = Astro.props;
+const { valley, inPreparation, pages } = texts[lang].home;
+const { title, text, button } = pages[scene];
+
+/** The part of the address after the language, for each page that exists. */
+const addresses: Partial<Record<SceneName, string>> = { names: 'noms-et-origines/' };
+const address = addresses[scene];
+
+const light = {
+  names: 'day',
+  time: 'evening',
+  blankMap: 'day',
+  fourThousanders: 'summits',
+  seaOfClouds: 'clouds-low',
+  legends: 'night',
+  road: 'day',
+  castles: 'day',
+}[scene];
+
+const files = import.meta.glob<string>('../../pictures/*-{1000,1700}.{avif,webp}', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
+const file = (width: number, type: string) => files[`../../pictures/${light}-${width}.${type}`]!;
+const srcset = (type: string) => [1000, 1700].map((width) => `${file(width, type)} ${width}w`).join(', ');
+
+const isFirst = scene === 'names';
+// The same widths as `--valley-width` in `home.css`.
+const besideWords = 'clamp(45vw, (100svh - 110px) * 1.654, 58.5vw)';
+const sizes = isFirst
+  ? `((min-width: 600px) and (max-height: 500px)) ${besideWords}, min(95vw, max(600px, (100svh - 340px) * 1.654))`
+  : `((min-width: 900px) or ((min-width: 600px) and (max-height: 500px))) ${besideWords}, 95vw`;
+---
+
+<section class:list={['scene', scene]}>
+  <div class="words">
+    <h2 id={`${scene}-title`}>{title}</h2>
+    <p>{text.replace('{count}', written(lang, count))}</p>
+    {address ? (
+      <a class="open" href={`/${lang}/${address}`}>{button}</a>
+    ) : (
+      <button
+        class="closed"
+        id={`${scene}-button`}
+        type="button"
+        aria-disabled="true"
+        aria-labelledby={`${scene}-title ${scene}-button`}
+      >
+        <span>{button}</span> <small>{inPreparation}</small>
+      </button>
+    )}
+  </div>
+  <picture>
+    <source type="image/avif" srcset={srcset('avif')} sizes={sizes} />
+    <img
+      src={file(1000, 'webp')}
+      srcset={srcset('webp')}
+      sizes={sizes}
+      width="1700"
+      height="1028"
+      alt={isFirst ? valley : ''}
+      loading={isFirst ? 'eager' : 'lazy'}
+      fetchpriority={isFirst ? 'high' : undefined}
+    />
+  </picture>
+  <Drawing lang={lang} scene={scene} />
+</section>

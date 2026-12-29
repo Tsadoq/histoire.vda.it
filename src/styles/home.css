@@ -1,0 +1,374 @@
+/* A length, so that `--px` can divide by it. */
+@property --valley-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* The header lies over the first scene. */
+body > header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+}
+
+h1 {
+  display: grid;
+  place-items: center;
+  height: 80px;
+  margin: 0;
+  font-weight: 500;
+  font-size: 1.0625rem;
+  letter-spacing: -0.02em;
+}
+
+.scene {
+  --valley-width: 95vw;
+  display: grid;
+  grid-template: 'words' 'valley';
+  row-gap: 20px;
+  padding: 48px 0;
+  background: var(--background);
+  color: var(--ink);
+}
+
+.scene.names {
+  padding-top: 0;
+}
+
+.scene.seaOfClouds {
+  --background: #e6ecf1;
+}
+
+.scene.legends {
+  --background: #161b25;
+  --ink: #fff;
+  --soft: #b9bcc4;
+  --line: #5a6070;
+  --accent: #ff6b7a;
+}
+
+.words {
+  grid-area: words;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.words h2 {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(2.5rem, 11.4vw, 4rem);
+  line-height: 1;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.words p {
+  max-width: 23em;
+  margin: 12px auto 0;
+  font-size: clamp(1.125rem, 1.55vw, 1.5rem);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  opacity: 0.78;
+}
+
+.open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 0 28px;
+  border-radius: 24px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  letter-spacing: -0.012em;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .open:hover {
+    background: #a90d26;
+  }
+}
+
+.closed {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  margin-top: 8px;
+  /* Room for the focus ring. */
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--soft);
+  font-weight: 500;
+  font-size: 1.125rem;
+  letter-spacing: -0.012em;
+}
+
+.closed small {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 0.875rem;
+}
+
+/* The Matterhorn's name rises above the picture. */
+.fourThousanders .words {
+  padding-bottom: 20px;
+}
+
+.scene picture,
+.drawing {
+  grid-area: valley;
+  justify-self: center;
+  width: var(--valley-width);
+  aspect-ratio: 1700 / 1028;
+}
+
+.scene img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.drawing {
+  /* One pixel of the screen in units of the drawing, which is 1000 wide. */
+  --px: tan(atan2(1000px, var(--valley-width)));
+  --label: 12px;
+  --dot: 1.7px;
+  --castle: 0.62;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.drawing path,
+.drawing line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drawing text {
+  fill: var(--ink);
+  stroke: var(--background);
+  stroke-width: calc(var(--px) * 4px);
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-weight: 500;
+  font-size: calc(var(--px) * var(--label));
+  letter-spacing: -0.01em;
+  transform: translate(calc(var(--px) * var(--dx) * 1px), calc(var(--px) * var(--dy) * 1px));
+}
+
+.drawing tspan {
+  fill: var(--accent);
+  font-weight: 600;
+}
+
+.point {
+  r: calc(var(--px) * 3.8px);
+  fill: var(--ink);
+}
+
+.point.red {
+  r: calc(var(--px) * 5px);
+  fill: var(--accent);
+  stroke: var(--background);
+  stroke-width: calc(var(--px) * 1.5px);
+}
+
+.glow {
+  r: calc(var(--px) * 11px);
+  fill: #fff;
+  fill-opacity: 0.2;
+}
+
+.dots {
+  stroke: var(--ink);
+  stroke-width: calc(var(--px) * var(--dot));
+  /* Safari ignores `stroke-opacity` on lines without length. */
+  opacity: 0.6;
+}
+
+.river {
+  stroke: var(--accent);
+  stroke-width: calc(var(--px) * 2.6px);
+}
+
+.castles .river {
+  stroke: #8e929b;
+  stroke-width: calc(var(--px) * 2px);
+}
+
+.sun-path {
+  stroke: var(--ink);
+  stroke-opacity: 0.28;
+  stroke-width: calc(var(--px) * 1.5px);
+  stroke-dasharray: calc(var(--px) * 0.1px) calc(var(--px) * 7px);
+}
+
+.sun {
+  /* In the afternoon, as the shadows of the picture. */
+  offset-distance: 75%;
+  offset-rotate: 0deg;
+  r: max(25px, var(--px) * 13px);
+  fill: var(--accent);
+}
+
+.border {
+  stroke: var(--ink);
+  stroke-opacity: 0.6;
+  stroke-width: calc(var(--px) * 1.6px);
+  stroke-dasharray: calc(var(--px) * 0.1px) calc(var(--px) * 4.5px);
+}
+
+.drawing .asked {
+  fill: var(--accent);
+  fill-opacity: 0.42;
+  stroke: var(--accent);
+  stroke-width: calc(var(--px) * 2px);
+}
+
+.drawing .question {
+  fill: #fff;
+  stroke: none;
+  font-weight: 600;
+  font-size: calc(var(--px) * 30px);
+}
+
+.road {
+  stroke: var(--accent);
+  stroke-width: calc(var(--px) * 4px);
+}
+
+.sight {
+  stroke: var(--accent);
+  stroke-width: calc(var(--px) * 2px);
+}
+
+.drawing .castle {
+  fill: var(--ink);
+  stroke: var(--background);
+  stroke-width: 1.3px;
+  transform: scale(calc(var(--px) * var(--castle)));
+}
+
+.upcoming {
+  padding: clamp(48px, 6vw, 88px) clamp(20px, 6vw, 96px) 16px;
+}
+
+.upcoming h2 {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.upcoming ul {
+  display: grid;
+  gap: 0 32px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.1875rem;
+  letter-spacing: -0.015em;
+}
+
+.upcoming li {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 860px) {
+  h1 {
+    height: 64px;
+  }
+}
+
+@media (max-width: 599px) {
+  h1 {
+    /* Beside the languages. */
+    justify-items: start;
+    padding-left: 20px;
+  }
+}
+
+@media (max-width: 899px), (max-height: 500px) {
+  .only-large {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .drawing {
+    --label: 14px;
+    --dot: 2.6px;
+    --castle: 0.95;
+  }
+}
+
+@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) {
+  .scene {
+    --valley-width: clamp(45vw, (100svh - 110px) * 1.654, 58.5vw);
+    grid-template: 'words . valley' / 31vw 1fr auto;
+    align-items: center;
+    padding: 56px 3.5vw 56px 6vw;
+  }
+
+  .scene .words {
+    padding: 0;
+    text-align: left;
+  }
+
+  .scene h2 {
+    font-size: clamp(2.125rem, min(5.1vw, 13svh), 5.75rem);
+    line-height: 0.98;
+  }
+
+  .scene p {
+    margin: 18px 0 0;
+  }
+
+  .scene .closed {
+    justify-content: start;
+    margin: 14px 0 0 -8px;
+  }
+
+  .upcoming ul {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Only on a low window has the first scene its words beside the valley. */
+@media (max-width: 599px), (min-height: 501px) {
+  .scene.names {
+    /* As large as the window allows below the words. */
+    --valley-width: min(95vw, max(600px, (100svh - 340px) * 1.654));
+    grid-template: 'words' 'valley';
+    padding: 0 0 48px;
+  }
+
+  .names .words {
+    padding: 0 20px;
+    text-align: center;
+  }
+
+  .names .words h2 {
+    font-size: clamp(2.5rem, min(13.4vw, 15svh), 7.75rem);
+    line-height: 1;
+  }
+
+  .names .words p {
+    max-width: none;
+    margin: 12px auto 0;
+  }
+}
