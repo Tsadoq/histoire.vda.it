@@ -146,7 +146,7 @@ export default function App({ language, texts, values }: Props) {
   const viewUsesMap = !!now?.name && (now.view === 'related' || (canCut && now.view === 'cut'));
 
   useEffect(() => {
-    // One that was pressed on the map shows there already.
+    // A name that was pressed on the map is in sight already.
     const isInSight = now?.name === pressed.current;
     pressed.current = undefined;
     // The map would go on showing the ground around the name before, unless the visitor has moved it there.

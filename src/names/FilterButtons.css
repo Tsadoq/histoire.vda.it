@@ -290,7 +290,7 @@
   }
 }
 
-/* Between the panel and a card only scraps of the row are left. The focus comes back to its button. */
+/* Between the panel and a card only scraps of the row would show. Not `visibility`, so that the focus can come back to its button. */
 @media (max-height: 500px) {
   main:has(.filter-panel):has(.card) .filter-bar:not(:focus-within) {
     opacity: 0;

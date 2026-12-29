@@ -791,6 +791,19 @@ test('a press on a related point opens its card in the same view, and one on ano
   await expect(viewOf(cardOf(page, another), 'explanation')).toHaveAttribute('aria-pressed', 'true');
   await settle(page);
   expect(await matrixOf(page), 'the point stays where it was pressed').toEqual(there);
+
+  // Chosen again without a press, it can be far from what the map shows.
+  await goTo(page, `nom=${montClapier}`);
+  await expect(viewOf(cardOf(page, montClapier), 'explanation')).toHaveAttribute('aria-pressed', 'true');
+  await settle(page);
+  const wholeValley = await matrixOf(page);
+  await viewOf(cardOf(page, montClapier), 'related').click();
+  await expectInView(page, all);
+  await goTo(page, `nom=${another}`);
+  await expect(async () => {
+    await settle(page);
+    expect(await matrixOf(page), 'the whole valley').toEqual(wholeValley);
+  }).toPass({ timeout: patience });
 });
 
 test.describe('with motion', () => {

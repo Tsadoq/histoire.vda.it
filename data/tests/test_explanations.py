@@ -355,15 +355,13 @@ def test_french_signs_stay_on_the_line_of_their_word(written: dict[str, Explanat
 
 
 def test_an_ending_stays_with_its_hyphen(written: dict[str, Explanations]) -> None:
-    assert written["it"]["vda-01025"][0]["text"] == (
-        "Il nome viene da un nome di dominio gallo-romano derivato dal gentilizio Linius,"
-        " con il suffisso valdostano -\N{WORD JOINER}od."
-    )
     for places in written.values():
         for id, explanations in places.items():
             for explanation in explanations:
                 for field in ["text", "details"]:
                     assert not re.search(r"(?<!\w)-\w", explanation[field]), id
+                    # A word such as "gallo-romano" may still go on in the next line.
+                    assert not re.search(r"\w-\N{WORD JOINER}", explanation[field]), id
 
 
 def test_a_missing_value_is_left_out(written: dict[str, Explanations]) -> None:
