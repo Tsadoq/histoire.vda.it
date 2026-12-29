@@ -286,6 +286,32 @@ test('a flight goes straight there, the short way round, and asks for frames unt
   expect(changed.mock.calls.length).toBe(calls);
 });
 
+test('the camera knows whether anything has moved the map since it flew where it was sent', () => {
+  const camera = open({ x: 400, distance: 500 });
+  expect(camera.isMoved()).toBe(false);
+  // Nothing is on its way that this could end.
+  camera.stop();
+  expect(camera.isMoved()).toBe(false);
+
+  for (const move of [
+    () => camera.grab([500, 400], [520, 400]),
+    () => camera.turn(0.1, 0),
+    () => camera.flyBy({ closer: 1.2 }),
+    () => camera.flyHome(),
+  ]) {
+    move();
+    expect(camera.isMoved(), `${move}`).toBe(true);
+    camera.fly({ x: 400, distance: 500 });
+    expect(camera.isMoved()).toBe(false);
+  }
+
+  motion = 'no-preference';
+  camera.fly({ x: 600 });
+  now = 300;
+  camera.stop();
+  expect(camera.isMoved()).toBe(true);
+});
+
 test('a finger or the mouse button on the map ends a flight where it is', () => {
   const { flyHome, stop, view } = open(onPlain);
   motion = 'no-preference';

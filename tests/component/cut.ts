@@ -3,7 +3,7 @@ import { bestDirection, buildCut } from '../../src/map/cut';
 import type { Place } from '../../src/map/surface';
 import { metre } from '../../src/map/view';
 import { photograph, pixelsOf } from './map';
-import { settle, spotsOf, surface, type KeptWindow } from './map-alone';
+import { matrixOf, settle, spotsOf, surface } from './map-alone';
 
 /** The direction of a cut that opens without one, or its opposite. */
 export const bestDirectionAt = (place: Place) => bestDirection(surface, place, 0);
@@ -11,8 +11,6 @@ export const bestDirectionAt = (place: Place) => bestDirection(surface, place, 0
 /** The height of the ground in metres so many map units to the right of a place, seen from the side of a direction. */
 const groundBeside = ({ x, y }: Place, direction: number, right: number) =>
   surface.height(x + Math.cos(direction) * right, y - Math.sin(direction) * right) / metre;
-
-const matrixOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.matrix);
 
 /** How steeply the camera looks down, in radians. */
 export const pitchOf = async (page: Page) => Math.asin(-(await matrixOf(page))[7]!);

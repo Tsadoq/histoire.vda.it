@@ -137,6 +137,87 @@ test('another name starts with its first explanation, unless a view is chosen wi
   expect(await get(page)).toMatchObject({ name: 'vda-00014', explanation: 0, view: 'related' });
 });
 
+const back = (page: Page) => page.evaluate(() => history.back());
+const forward = (page: Page) => page.evaluate(() => history.forward());
+const expectCard = (page: Page, name: string | undefined, view: State['view']) =>
+  expect.poll(() => lastTold(page)).toMatchObject({ name, view });
+
+test('back and forward show each name in the view that it had last', async ({ page }) => {
+  await open(page);
+  await set(page, { name: 'vda-00014' });
+  await set(page, { view: 'cut' });
+  await set(page, { name: 'vda-00015' });
+  await set(page, { view: 'related' });
+  await set(page, { name: 'vda-00016', view: 'related' });
+  await set(page, { view: 'explanation' });
+
+  await back(page);
+  await expectCard(page, 'vda-00015', 'related');
+  await back(page);
+  await expectCard(page, 'vda-00014', 'cut');
+  await forward(page);
+  await expectCard(page, 'vda-00015', 'related');
+  await forward(page);
+  await expectCard(page, 'vda-00016', 'explanation');
+});
+
+test('a view adds no step and no word to the address, and a filter chosen beside it leaves it', async ({ page }) => {
+  await open(page);
+  await set(page, { name: 'vda-00014' });
+  const [address, steps] = [page.url(), await page.evaluate(() => history.length)];
+  await set(page, { view: 'related' });
+  expect(page.url()).toBe(address);
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+
+  await set(page, { themes: ['plant'] });
+  await set(page, { name: 'vda-00015' });
+  await back(page);
+  await expectCard(page, 'vda-00014', 'related');
+});
+
+test('a reload keeps the view, and the same address in another tab opens the explanation', async ({ page, context }) => {
+  await open(page, '#nom=vda-00014');
+  await set(page, { view: 'related' });
+  await page.reload();
+  await start(page);
+  expect(await get(page)).toMatchObject({ name: 'vda-00014', view: 'related' });
+
+  const other = await context.newPage();
+  await open(other, hashOf(page));
+  expect(await get(other)).toMatchObject({ name: 'vda-00014', view: 'explanation' });
+
+  // Also the same name by a link in this tab.
+  await page.evaluate(() => (location.hash = '#nom=vda-00014&theme=plant'));
+  await expect.poll(() => lastTold(page)).toMatchObject({ themes: ['plant'], view: 'explanation' });
+  await back(page);
+  await expectCard(page, 'vda-00014', 'related');
+});
+
+test('after closing, forward shows the cards again in their views', async ({ page }) => {
+  await open(page);
+  await set(page, { name: 'vda-00014', view: 'related' });
+  await set(page, { name: 'vda-00015' });
+  await set(page, { view: 'cut' });
+
+  await set(page, { name: undefined });
+  await expect.poll(() => hashOf(page)).toBe('');
+  await forward(page);
+  await expectCard(page, 'vda-00014', 'related');
+  await forward(page);
+  await expectCard(page, 'vda-00015', 'cut');
+});
+
+test('a step with a view that the page does not know shows the explanation', async ({ page }) => {
+  await open(page, '#nom=vda-00014');
+  for (const view of ['stories', undefined]) {
+    await set(page, { view: 'related' });
+    await page.evaluate((view) => history.replaceState({ ...history.state, view }, ''), view);
+    await page.reload();
+    await start(page);
+    expect(await get(page)).toMatchObject({ name: 'vda-00014', view: 'explanation' });
+  }
+});
+
 test('after two cards and closing, the back button leaves the page', async ({ page }) => {
   await page.goto('/it/');
   await open(page);

@@ -6,7 +6,7 @@ import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
 import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
-import { heights, openMapAlone, settle, spotsOf, type KeptWindow } from './map-alone';
+import { heights, matrixOf, openMapAlone, settle, spotsOf, type KeptWindow } from './map-alone';
 
 test.describe.configure({ timeout: 3 * patience });
 // The camera then takes its new place at once.
@@ -683,13 +683,13 @@ test('from as far away as the map goes, the whole valley is in the picture', asy
   expectChange(start, await cameraOf(page), []);
 });
 
-test('names all over the valley show beside a card on a tablet, and "whole valley" brings back the start view', async ({ page }) => {
+test('names all over the valley show in the part that a card would leave free on a tablet, and "whole valley" brings back the start view', async ({ page }) => {
   await page.setViewportSize({ width: 1180, height: 820 });
   await openMapAlone(page);
   const size = await sizeOf(page);
   const camera = async () => {
     await settle(page);
-    return cameraFrom(await page.evaluate(() => (window as unknown as KeptWindow).kept.matrix), size);
+    return cameraFrom(await matrixOf(page), size);
   };
   const start = await camera();
 
@@ -710,11 +710,11 @@ test('names all over the valley show beside a card on a tablet, and "whole valle
   await page.keyboard.press('-');
   expectChange(far, await camera(), []);
   await page.mouse.move(300, 400);
-  const wheel = canvasOf(page).evaluate(
-    (canvas) => new Promise<void>((resolve) => canvas.addEventListener('wheel', () => resolve(), { once: true })),
-  );
+  await canvasOf(page).evaluate((canvas) => {
+    canvas.addEventListener('wheel', () => (document.title = 'Turned'), { once: true });
+  });
   await page.mouse.wheel(0, 300);
-  await wheel;
+  await expect(page).toHaveTitle('Turned');
   expectChange(far, await camera(), []);
 
   await page.evaluate(() => (window as unknown as KeptWindow).kept.map.flyHome());

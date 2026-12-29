@@ -165,7 +165,8 @@
         "other": "{count} autres noms issus du même mot"
       },
       "noneNearest": "Aucun autre nom ne vient de ce mot. Voici les plus proches sur le même thème.",
-      "noneInCommune": "Aucun autre nom ne vient de ce mot. Voici d’autres noms de la même commune sur le même thème."
+      "noneInCommune": "Aucun autre nom ne vient de ce mot. Voici d’autres noms de la même commune sur le même thème.",
+      "none": "Aucun autre nom ne vient de ce mot."
     },
     "cut": {
       "turn": "Tourner le profil",

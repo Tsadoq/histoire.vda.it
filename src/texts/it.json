@@ -165,7 +165,8 @@
         "other": "{count} altri nomi dalla stessa parola"
       },
       "noneNearest": "Nessun altro nome viene da questa parola. Ecco i più vicini con lo stesso tema.",
-      "noneInCommune": "Nessun altro nome viene da questa parola. Ecco altri nomi dello stesso comune con lo stesso tema."
+      "noneInCommune": "Nessun altro nome viene da questa parola. Ecco altri nomi dello stesso comune con lo stesso tema.",
+      "none": "Nessun altro nome viene da questa parola."
     },
     "cut": {
       "turn": "Ruota il profilo",

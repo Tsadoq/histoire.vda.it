@@ -24,12 +24,17 @@ const fileCount = 64;
 /** In milliseconds, after which an answer counts as lost. */
 const timeLimit = 20_000;
 
+/** Asks once, because the card has a button to ask again. */
+export async function loadForCard<Content>(address: string): Promise<Content> {
+  const file = await fetch(address, { signal: AbortSignal.timeout(timeLimit) });
+  if (!file.ok) throw new Error(`${address} answers ${file.status}.`);
+  return file.json();
+}
+
 async function load(id: string, language: Language): Promise<Explanation[]> {
   const number = Number(id.replace('vda-', '')) % fileCount;
   const address = `/data/explanations/${language}/${String(number).padStart(2, '0')}.json`;
-  const file = await fetch(address, { signal: AbortSignal.timeout(timeLimit) });
-  if (!file.ok) throw new Error(`${address} answers ${file.status}.`);
-  return (await file.json())[id];
+  return (await loadForCard<Record<string, Explanation[]>>(address))[id]!;
 }
 
 /**

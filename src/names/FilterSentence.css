@@ -246,6 +246,13 @@ main:has(.list-panel) {
   }
 }
 
+/* The sentence and the card would leave the related names no room on the map. */
+@media (max-width: 860px) {
+  main:has(.card[data-view='related']) .sentence-area {
+    visibility: hidden;
+  }
+}
+
 /* The list comes from below, over the whole width. */
 @media (max-width: 860px) and (min-height: 500.02px) {
   .sentence-area {

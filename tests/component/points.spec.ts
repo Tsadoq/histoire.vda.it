@@ -435,7 +435,7 @@ test('related names show before a mountain too, larger, while all others fade wi
   await openMapAlone(page);
   const related = { ...entreves, colour: magenta };
   const other = { ...aosta, colour: green };
-  /** How much greener than without it the map is around the other one. */
+  /** How green the map is around the other one. */
   const greenOf = async () => {
     const [x, y] = (await placeOf(page, other)).map(Math.round) as Point;
     const { data, width } = await pixelsOf(await photograph(page, 'canvas.map'));
@@ -447,8 +447,8 @@ test('related names show before a mountain too, larger, while all others fade wi
     }
     return sum;
   };
-  const photoOf = async (isRelated: boolean) => {
-    await show(page, [other, { ...related, isRelated }]);
+  const photoOf = async (isOpen: boolean) => {
+    await show(page, isOpen ? [{ ...other, isRelated: false }, { ...related, isRelated: true }] : [other, related]);
     return { related: await spotOf(page, magenta), texts: await textsOf(page) };
   };
 

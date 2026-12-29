@@ -14,8 +14,8 @@ export interface ShownName extends Place {
   /** As `#rrggbb`. */
   colour: string;
   /**
-   * Set for the open name and those related to it: they are larger and show also where a mountain stands before them,
-   * and all others fade and are not written.
+   * Only while the related names are open. The open name and those related to it are larger and show also where a
+   * mountain stands before them; the others, with `false`, fade and are not written.
    */
   isRelated?: boolean;
 }
@@ -38,13 +38,12 @@ interface PlacedName extends ShownName, Spot {
 export type Places = readonly PlacedName[];
 
 export function placeNames(names: readonly ShownName[], chosen: string | undefined, surface: Surface): Places {
-  const hasRelated = names.some(({ isRelated }) => isRelated);
   return names
     .map((name) => {
       const { at: ground, height } = groundOf(surface, name);
       const isChosen = name.id === chosen;
       const isInFront = isChosen || !!name.isRelated;
-      return { ...name, ground, height, isChosen, isInFront, isFaded: hasRelated && !isInFront };
+      return { ...name, ground, height, isChosen, isInFront, isFaded: name.isRelated === false && !isChosen };
     })
     .sort((a, b) => +b.isChosen - +a.isChosen || +b.isInFront - +a.isInFront);
 }

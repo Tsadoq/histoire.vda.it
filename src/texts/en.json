@@ -165,7 +165,8 @@
         "other": "{count} other names from the same word"
       },
       "noneNearest": "No other name comes from this word. Here are the nearest ones with the same theme.",
-      "noneInCommune": "No other name comes from this word. Here are other names in the same municipality with the same theme."
+      "noneInCommune": "No other name comes from this word. Here are other names in the same municipality with the same theme.",
+      "none": "No other name comes from this word."
     },
     "cut": {
       "turn": "Turn the cross-section",

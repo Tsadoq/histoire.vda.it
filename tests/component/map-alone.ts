@@ -56,6 +56,7 @@ export const followFrames = (page: Page) =>
     };
   });
 
+export const matrixOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.matrix);
 export const framesOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.frames);
 
 /** Waits until the map draws no further frames. */

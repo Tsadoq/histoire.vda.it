@@ -36,6 +36,8 @@ export interface Camera {
   /** Counts from where a flight is going, so that quick steps add up. */
   flyBy(step: Step): void;
   flyHome(): void;
+  /** Whether anything but `fly` has moved the map since the last `fly`. */
+  isMoved(): boolean;
 }
 
 interface Setting {
@@ -50,9 +52,12 @@ interface Setting {
 }
 
 const closest = 70;
-/** For the hand of the visitor, as a multiple of the distance that shows the whole valley. */
+/**
+ * For the hand of the visitor and, unless asked otherwise, for a flight, as a multiple of the distance that shows the
+ * whole valley.
+ */
 const farthest = 1.35;
-/** For a flight to many places, of which a card can leave little room. */
+/** For a flight to many places, for which a card can leave little room. */
 export const farthestForAll = 2;
 const flattest = 0.28;
 const steepest = 1.5;
@@ -65,6 +70,7 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
   let start = home();
   let view = start;
   let flight: { from: View; to: View; begin: number; duration: number } | undefined;
+  let isMoved = false;
 
   /** A view that is farther away already may stay there. */
   const limitDistance = (distance: number, most = farthest) =>
@@ -116,10 +122,10 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
     const nextStart = home();
     if (nextStart === start) return;
     const scale = nextStart.distance / start.distance;
-    const isMoved = !isSame(view, start);
+    const isAway = !isSame(view, start);
     flight = undefined;
     start = nextStart;
-    view = isMoved ? settle({ ...view, distance: view.distance * scale }, farthestForAll) : start;
+    view = isAway ? settle({ ...view, distance: view.distance * scale }, farthestForAll) : start;
   };
 
   const show = (next: View) => {
@@ -137,6 +143,7 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
   };
 
   const fly = (goal: Goal, duration = 1100, most = farthest) => {
+    isMoved = true;
     follow();
     const to = settle({ ...view, ...goal }, most);
     flight = undefined;
@@ -173,10 +180,12 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
     },
 
     stop() {
+      isMoved ||= !!flight;
       flight = undefined;
     },
 
     grab(from, to, { closer = 1, turn = 0 } = {}) {
+      isMoved = true;
       flight = undefined;
       const old = seen(view);
       const [middleX, middleY] = [lens().x + old.right, lens().y + old.down];
@@ -187,11 +196,15 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
     },
 
     turn(turn, tilt) {
+      isMoved = true;
       flight = undefined;
       show(settle({ ...view, azimuth: view.azimuth + turn, pitch: tilted(view, tilt) }));
     },
 
-    fly,
+    fly(...to) {
+      fly(...to);
+      isMoved = false;
+    },
 
     flyBy({ move = [0, 0], closer = 1, turn = 0, tilt = 0 }) {
       follow();
@@ -213,5 +226,7 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
     flyHome() {
       fly(home());
     },
+
+    isMoved: () => isMoved,
   };
 }

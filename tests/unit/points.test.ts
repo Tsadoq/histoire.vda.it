@@ -32,18 +32,20 @@ test('names get the height of the ground, or of its closest edge, and the chosen
   expect(placeNames(names, 'beyond', island).map(({ id }) => id)).toEqual(['beyond', 'inside', 'outside']);
 });
 
-test('related names come after the chosen one, and all others fade while there are any', () => {
+test('related names come after the chosen one, and all others fade, also where no related one has a place', () => {
   const related = (id: string) => ({ ...name(id, 500, 400), isRelated: true });
   const others = [name('one', 100, 400), name('two', 200, 400)];
+  const unrelated = others.map((other) => ({ ...other, isRelated: false }));
   const lookOf = (names: ShownName[], chosen?: string) =>
     placeNames(names, chosen, land).map(({ id, isFaded }) => [id, isFaded]);
-  expect(lookOf([others[0]!, related('a'), others[1]!, related('b'), name('open', 300, 400)], 'open')).toEqual([
+  expect(lookOf([unrelated[0]!, related('a'), unrelated[1]!, related('b'), related('open')], 'open')).toEqual([
     ['open', false],
     ['a', false],
     ['b', false],
     ['one', true],
     ['two', true],
   ]);
+  expect(lookOf(unrelated)).toEqual([['one', true], ['two', true]]);
   expect(lookOf(others, 'two')).toEqual([['two', false], ['one', false]]);
 });
 
@@ -169,14 +171,15 @@ test('a press beside a related point is for that one, not for a faded one', () =
   const sight = look({ ...flat, y: wallY + 60, pitch: 1.5 });
   // Three pixels beside it, and 25.
   const others = [name('beside', 500.6, wallY + 60), name('away', 505, wallY + 60)];
-  const related = { ...name('related', 500, wallY + 60), isRelated: true };
+  const unrelated = others.map((other) => ({ ...other, isRelated: false }));
+  const related = name('related', 500, wallY + 60);
   const [x, y] = project(only(500, wallY + 60), sight)!;
   const idAt = (right: number, ...names: ShownName[]) => nameAt([x + right, y], 14, placed(...names), sight, land)?.id;
 
-  expect(idAt(4, ...others, related)).toBe('related');
-  expect(idAt(25, ...others, related)).toBe('away');
-  // Without a related name none is faded, and the closest one counts.
-  expect(idAt(4, ...others, { ...related, isRelated: false })).toBe('beside');
+  expect(idAt(4, ...unrelated, { ...related, isRelated: true })).toBe('related');
+  expect(idAt(25, ...unrelated, { ...related, isRelated: true })).toBe('away');
+  // Otherwise none is faded, and the closest one counts.
+  expect(idAt(4, ...others, related)).toBe('beside');
 });
 
 test('a hidden name leaves its place to the next one that can be seen', () => {

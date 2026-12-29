@@ -33,6 +33,30 @@ main:has(.sentence-list, .over-card) .card {
   margin: 0;
 }
 
+.card-views {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  /* Leaves room for the button that closes the card. */
+  max-width: calc(100% - 34px);
+  margin: 0 0 14px -6px;
+  padding: 3px;
+  border-radius: 22px;
+  background: #ececf0;
+}
+
+.card-views button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 19px;
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+.card-views [aria-pressed='true'] {
+  background: #fff;
+}
+
 .card h2 {
   /* Leaves room for the button that closes the card. */
   padding-right: 34px;

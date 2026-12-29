@@ -6,8 +6,9 @@ import { written } from '../number';
 import type { Texts } from '../texts';
 import CloseButton from './CloseButton';
 import { useExplanations, type Explanation } from './explanations';
+import Failed from './Failed';
 import OldWord from './OldWord';
-import type { openState } from './state';
+import type { openState, State } from './state';
 import './Card.css';
 
 type Kind = keyof Texts['kinds'];
@@ -28,11 +29,15 @@ interface Props {
   language: Language;
   /** Missing until the map has loaded. */
   hasGround?: NamesMap['hasGround'];
+  /** What the view of the related names shows. */
+  children?: ComponentChildren;
 }
 
 /** The card of the open name. Without one it shows nothing. */
-export default function Card({ state, ...rest }: Props) {
-  const [{ name: id, explanation }, setNow] = useState(state.get);
+export default function Card(props: Props) {
+  const { state, names, texts } = props;
+  const [now, setNow] = useState(state.get);
+  const { name: id } = now;
   const section = useRef<HTMLElement>(null);
   /** What had the focus before the card opened. */
   const before = useRef<HTMLElement>(null);
@@ -64,7 +69,6 @@ export default function Card({ state, ...rest }: Props) {
 
   if (!id) return null;
 
-  const { names, texts } = rest;
   const row = names.id.indexOf(id);
   const name = names.name[row]!;
   return (
@@ -74,8 +78,9 @@ export default function Card({ state, ...rest }: Props) {
       style={{ '--longest-word': Math.max(...name.split(/[ -]/).map((word) => word.length)) }}
       aria-label={name}
       tabIndex={-1}
+      data-view={now.view}
     >
-      <OpenCard key={id} row={row} number={explanation} {...rest} />
+      <OpenCard key={id} row={row} now={now} {...props} />
       <CloseButton label={texts.names.close} onClick={close} />
     </section>
   );
@@ -90,14 +95,16 @@ function returnFocus(card: HTMLElement | null, before: HTMLElement | null) {
   if (isInCard()) document.querySelector<HTMLElement>('canvas.map')!.focus();
 }
 
-interface OpenProps extends Omit<Props, 'state'> {
+interface OpenProps extends Props {
   /** Where the names have it. */
   row: number;
-  /** Which of its explanations shows, from 0. */
-  number: number;
+  now: State;
 }
 
-function OpenCard({ row, number, names, texts, language, hasGround }: OpenProps) {
+const views = ['explanation', 'related'] as const;
+
+function OpenCard({ row, now, state, names, texts, language, hasGround, children }: OpenProps) {
+  const { explanation: number, view } = now;
   const { explanations, hasFailed, tryAgain } = useExplanations(names.id[row]!, language);
   const kind = names.words.kind[names.kind[row]!]!;
   const explanation = explanations?.[number];
@@ -105,6 +112,21 @@ function OpenCard({ row, number, names, texts, language, hasGround }: OpenProps)
 
   return (
     <div class="card-content">
+      <div class="card-views" role="group" aria-label={card.views.label}>
+        {views.map((each) => (
+          <button
+            key={each}
+            aria-pressed={each === view}
+            onClick={({ currentTarget }) => {
+              // A screen reader or voice control can press it while the focus is in the filter, which may hide now.
+              currentTarget.focus();
+              state.set({ view: each });
+            }}
+          >
+            {card.views[each]}
+          </button>
+        ))}
+      </div>
       <OldWord
         // Starts anew with each explanation, and when the first one has come.
         key={explanation ? number : 'none'}
@@ -113,27 +135,17 @@ function OpenCard({ row, number, names, texts, language, hasGround }: OpenProps)
         name={names.name[row]!}
         text={card.oldWord}
       />
-      <Height names={names} row={row} text={texts.names.cut.height} language={language} />
-      <Reason names={names} row={row} texts={texts} hasGround={hasGround} />
-      <div aria-live="polite">
-        {explanation && <ShownExplanation key={number} explanation={explanation} kind={kind} texts={texts} />}
-        {hasFailed && (
-          <>
-            <p class="card-message">{card.failed}</p>
-            <button
-              class="card-again"
-              onClick={({ currentTarget }) => {
-                // The button goes away, and would take the focus with it.
-                currentTarget.closest('section')!.focus();
-                tryAgain();
-              }}
-            >
-              {texts.names.tryAgain}
-            </button>
-          </>
-        )}
-        {!explanations && !hasFailed && <p class="card-message card-loading">{card.loading}</p>}
+      {/* Hidden and not taken away, so that it comes back as the visitor left it. */}
+      <div hidden={view !== 'explanation'}>
+        <Height names={names} row={row} text={texts.names.cut.height} language={language} />
+        <Reason names={names} row={row} texts={texts} hasGround={hasGround} />
+        <div aria-live="polite">
+          {explanation && <ShownExplanation key={number} explanation={explanation} kind={kind} texts={texts} />}
+          {hasFailed && <Failed text={card.failed} again={texts.names.tryAgain} tryAgain={tryAgain} />}
+          {!explanations && !hasFailed && <p class="card-message card-loading">{card.loading}</p>}
+        </div>
       </div>
+      {view === 'related' && children}
     </div>
   );
 }
