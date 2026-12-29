@@ -1,0 +1,92 @@
+---
+import type { Language } from '../../languages';
+import { texts } from '../../texts';
+import Drawing from './Drawing.astro';
+import { written } from './number';
+
+export type SceneName = keyof typeof texts.it.home.pages;
+
+interface Props {
+  lang: Language;
+  scene: SceneName;
+  /** Its place among the scenes, from 0. */
+  place: number;
+  /** All names, also those without a point on the map. */
+  count: number;
+}
+
+const { lang, scene, place, count } = Astro.props;
+const { valley, inPreparation, pages } = texts[lang].home;
+const { title, text, button } = pages[scene];
+
+/** The part of the address after the language, for each page that exists. */
+const addresses: Partial<Record<SceneName, string>> = { names: 'noms-et-origines/' };
+const address = addresses[scene];
+
+/** The pictures that follow one another while the visitor scrolls. */
+const lights: Record<SceneName, string[]> = {
+  names: ['day'],
+  time: ['morning', 'noon', 'evening'],
+  blankMap: ['day'],
+  fourThousanders: ['summits'],
+  seaOfClouds: ['clouds-low', 'clouds-high'],
+  legends: ['night'],
+  road: ['day'],
+  castles: ['day'],
+};
+/** The only one where nothing moves. */
+const still = scene === 'time' ? 'evening' : lights[scene][0];
+
+const files = import.meta.glob<string>('../../pictures/*-{1000,1700}.{avif,webp}', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
+const file = (light: string, width: number, type: string) => files[`../../pictures/${light}-${width}.${type}`]!;
+const srcset = (light: string, type: string) => [1000, 1700].map((width) => `${file(light, width, type)} ${width}w`).join(', ');
+
+const isFirst = scene === 'names';
+// The widths of the valley in `home.css`.
+const besideWords = 'clamp(45vw, (100svh - 110px) * 1.654, 58.5vw)';
+const sizes = isFirst
+  ? `((min-width: 37.5em) and (max-height: 37.5em)) ${besideWords}, min(95vw, max(600px, (100svh - 340px) * 1.654))`
+  : `((min-width: 56.25em) or ((min-width: 37.5em) and (max-height: 37.5em))) ${besideWords}, 95vw`;
+---
+
+<section class:list={['scene', scene]} style={`--place: ${place}`}>
+  <div class="words">
+    <h2 id={`${scene}-title`}>{title}</h2>
+    <p>{text.replace('{count}', written(lang, count))}</p>
+    {address ? (
+      <a class="open" href={`/${lang}/${address}`}>{button}</a>
+    ) : (
+      <button
+        class="closed"
+        id={`${scene}-button`}
+        type="button"
+        aria-disabled="true"
+        aria-labelledby={`${scene}-title ${scene}-button`}
+      >
+        <span>{button}</span> <small>{inPreparation}</small>
+      </button>
+    )}
+  </div>
+  <div class="pictures">
+    {lights[scene].map((light) => (
+      <picture class:list={[light, { extra: light !== still }]}>
+        <source type="image/avif" srcset={srcset(light, 'avif')} sizes={sizes} />
+        <img
+          src={file(light, 1000, 'webp')}
+          srcset={srcset(light, 'webp')}
+          sizes={sizes}
+          width="1700"
+          height="1028"
+          alt={isFirst ? valley : ''}
+          loading={isFirst ? 'eager' : 'lazy'}
+          fetchpriority={isFirst ? 'high' : undefined}
+        />
+      </picture>
+    ))}
+  </div>
+  <Drawing lang={lang} scene={scene} />
+</section>

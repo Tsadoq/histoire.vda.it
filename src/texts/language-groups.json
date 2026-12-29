@@ -1,0 +1,14 @@
+{
+  "latin": ["Latin", "Vulgar Latin", "Late Latin", "Medieval Latin", "Gallo-Roman", "Romance"],
+  "franco_provencal": ["Franco-Provençal", "Savoyard", "Valais patois"],
+  "french": ["French", "Regional French", "Old French", "Middle French", "Franc-Comtois"],
+  "germanic": ["Germanic", "Frankish", "Burgundian", "Lombardic", "Old High German", "German", "Alemannic German", "Walser German"],
+  "celtic": ["Celtic", "Proto-Celtic", "Gaulish", "Gaelic"],
+  "pre_roman": ["pre-Latin", "pre-Celtic", "pre-Indo-European", "Ligurian", "Illyrian"],
+  "occitan": ["Occitan", "Old Occitan", "Provençal", "Alpine Provençal"],
+  "italian_and_piedmontese": ["Italian", "Piedmontese"],
+  "greek": ["Greek"],
+  "indo_european": ["Indo-European"],
+  "semitic": ["Hebrew", "Aramaic", "Arabic"],
+  "spanish": ["Spanish"]
+}

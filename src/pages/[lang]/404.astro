@@ -1,0 +1,17 @@
+---
+import Page from '../../layouts/Page.astro';
+import { getStaticPaths } from '../../languages';
+import { texts } from '../../texts';
+
+export { getStaticPaths };
+
+const { lang } = Astro.params;
+const { title, text } = texts[lang].notFound;
+---
+
+<Page lang={lang} title={title}>
+  <div class="text-page">
+    <h1>{title}</h1>
+    <p>{text}</p>
+  </div>
+</Page>

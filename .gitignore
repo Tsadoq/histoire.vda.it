@@ -1,0 +1,15 @@
+# The older prototype, kept beside the code but not part of it
+prototype/
+
+node_modules/
+dist/
+.astro/
+.wrangler/
+test-results/
+
+# Written by data/build.py
+public/data/
+
+.venv/
+__pycache__/
+.pytest_cache/

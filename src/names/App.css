@@ -1,0 +1,115 @@
+/* Below everything else in `<main>`, whether it has a position or not. */
+.still,
+.map {
+  position: absolute;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+}
+
+.still {
+  object-fit: contain;
+}
+
+/* Stays under the canvas until that covers it, or the background would shine through both. */
+.still.replaced {
+  visibility: hidden;
+  transition: visibility 0s 0.6s;
+}
+
+.map {
+  top: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.map.drawn {
+  /* Leaves every movement of the fingers to the map. */
+  touch-action: none;
+  cursor: grab;
+  opacity: 1;
+  transition: opacity 0.5s;
+}
+
+.map.drawn:active {
+  cursor: grabbing;
+}
+
+.map:focus-visible {
+  outline: none;
+}
+
+/* The ring of the map, apart from the canvas, which would cover the white line that parts it from dark ground and the river. */
+.map:focus-visible + .map-focus {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px #fff;
+  pointer-events: none;
+}
+
+/* Above the credit. */
+.map-buttons {
+  position: absolute;
+  bottom: 40px;
+  left: 24px;
+  display: flex;
+  border-radius: 14px;
+}
+
+.map-buttons button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  outline-offset: -3px;
+  cursor: pointer;
+  /* Two quick taps are two steps, not the browser's own zoom. */
+  touch-action: manipulation;
+}
+
+.map-buttons path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Beside the link in the header, where it covers no part of the valley. */
+.map-message {
+  position: absolute;
+  top: 10px;
+  right: 220px;
+  left: 220px;
+  width: fit-content;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: 16px;
+  font: var(--text-small) var(--font-geologica);
+}
+
+@media (max-width: 860px) {
+  .map-message {
+    right: 14px;
+    left: 70px;
+  }
+}
+
+/* A lower window, such as a phone on its side or a page at 400 %, has no room for a column. */
+@media (max-width: 860px) and (min-height: 360px) {
+  .map-buttons {
+    top: 124px;
+    right: 14px;
+    bottom: auto;
+    left: auto;
+    flex-direction: column;
+  }
+}

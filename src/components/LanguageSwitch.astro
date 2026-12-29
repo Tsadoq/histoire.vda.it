@@ -1,0 +1,44 @@
+---
+import { languages, type Language } from '../languages';
+import { texts } from '../texts';
+
+interface Props {
+  lang: Language;
+  /** The part of the address after the language. */
+  path: string;
+  /** Takes the part after `#` along, which needs a script. */
+  keepsState?: boolean;
+}
+
+const { lang, path, keepsState = false } = Astro.props;
+---
+
+<nav aria-label={texts[lang].frame.languageSwitch} data-language-switch>
+  {languages.filter((other) => other !== lang).map((other) => (
+    <a class="frame-link" href={`/${other}/${path}`} hreflang={other} lang={other}>
+      {texts[other].frame.languageName}
+    </a>
+  ))}
+</nav>
+
+{keepsState && (
+  <script>
+    const links = document.querySelectorAll<HTMLAnchorElement>('[data-language-switch] a');
+
+    for (const link of links) {
+      // At the moment of use, because `history.replaceState` tells no one of a change.
+      // The last two are for a new tab, by the middle button or the menu.
+      for (const use of ['click', 'auxclick', 'contextmenu']) {
+        link.addEventListener(use, () => {
+          link.hash = location.hash;
+        });
+      }
+    }
+  </script>
+)}
+
+<style>
+  nav {
+    display: flex;
+  }
+</style>

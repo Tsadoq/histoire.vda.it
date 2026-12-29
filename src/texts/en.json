@@ -1,0 +1,401 @@
+{
+  "frame": {
+    "siteTitle": "History and culture of the Aosta Valley",
+    "languageName": "English",
+    "languageSwitch": "Language",
+    "allPages": "All pages",
+    "credits": "Credits"
+  },
+  "home": {
+    "valley": "Relief model of the Aosta Valley",
+    "scroll": "Scroll down",
+    "scenes": "Pages",
+    "pages": {
+      "names": {
+        "title": "Names and origins",
+        "text": "3D map with {count} names: select one to read its origin.",
+        "button": "Open the map"
+      },
+      "time": {
+        "title": "The time in Aosta",
+        "text": "Move the sun over the peaks of Aosta to tell the time.",
+        "button": "Try it"
+      },
+      "blankMap": {
+        "title": "Blank map",
+        "text": "Put each place back in its right position on the map without names.",
+        "button": "Play"
+      },
+      "fourThousanders": {
+        "title": "The 4,000-metre peaks",
+        "text": "The Aosta Valley mountains above 4,000 metres, with their heights.",
+        "button": "View the list"
+      },
+      "seaOfClouds": {
+        "title": "Sea of clouds",
+        "text": "Change the height of the clouds and see what stays above.",
+        "button": "Try it"
+      },
+      "legends": {
+        "title": "Legends",
+        "text": "20 Aosta Valley legends on the map, each in its municipality.",
+        "button": "Read"
+      },
+      "road": {
+        "title": "Road to Gaul",
+        "text": "The Roman road to the Great St Bernard Pass, with altitudes.",
+        "button": "View the route"
+      },
+      "castles": {
+        "title": "Castles",
+        "text": "18 Aosta Valley castles and which ones can be seen from each other.",
+        "button": "View"
+      }
+    },
+    "inPreparation": "in preparation",
+    "upcoming": {
+      "title": "In preparation",
+      "languages": "Languages of the valley",
+      "timeline": "Timeline from 25 BC to today",
+      "fair": "Sant’Orso Fair"
+    },
+    "drawing": {
+      "aosta": "Aosta",
+      "montBlanc": "Mont Blanc",
+      "matterhorn": "Matterhorn",
+      "granParadiso": "Gran Paradiso",
+      "greatStBernard": "Great St Bernard",
+      "birthOfMatterhorn": "The birth of the Matterhorn",
+      "napoleonsFountain": "Napoleon’s fountain",
+      "devilsBridge": "The devil’s bridge"
+    }
+  },
+  "names": {
+    "close": "Close",
+    "tryAgain": "Try again",
+    "notOnMap": "not on the map",
+    "themeLabel": "Theme",
+    "kindLabel": "Kind of place",
+    "languageLabel": "Language",
+    "map": {
+      "label": "Relief map of the Aosta Valley. Arrow keys to move, Shift with the arrow keys to rotate and tilt, plus and minus to zoom. Every name can also be reached from the search or the list.",
+      "closer": "Zoom in",
+      "farther": "Zoom out",
+      "wholeValley": "Show the whole valley",
+      "failed": "The map did not load. Check your connection.",
+      "notAvailable": "This browser cannot display the 3D map. All the names are in the list."
+    },
+    "filter": {
+      "open": "Filters",
+      "title": "Filter names",
+      "form": {
+        "label": "How to filter",
+        "buttons": "Buttons",
+        "sentence": "Sentence"
+      },
+      "headings": {
+        "themes": "What the name is about",
+        "kinds": "Kind of place",
+        "languages": "Which language it comes from"
+      },
+      "showAll": "Show all",
+      "remove": "Remove {value}",
+      "count": {
+        "one": "{count} name",
+        "other": "{count} names"
+      },
+      "show": {
+        "one": "Show {count} name",
+        "other": "Show {count} names"
+      },
+      "noMatch": "No name matches this selection.",
+      "colourBy": "Colour the points by",
+      "sentence": {
+        "whole": "Show {kinds} whose name {themes}, and {languages}.",
+        "or": "or",
+        "any": {
+          "kinds": "all places",
+          "themes": "refers to anything",
+          "languages": "comes from any language"
+        }
+      }
+    },
+    "search": {
+      "label": "Search for a name",
+      "short": "Search",
+      "noResult": "No results. Try the first few letters.",
+      "results": {
+        "one": "{count} result",
+        "other": "{count} results"
+      },
+      "otherName": "also {name}"
+    },
+    "list": {
+      "open": "List",
+      "title": "List of names",
+      "letters": "Jump to letter"
+    },
+    "card": {
+      "views": {
+        "label": "View",
+        "explanation": "Explanation",
+        "related": "Related",
+        "cut": "Cross-section"
+      },
+      "loading": "Loading the explanation",
+      "failed": "The explanation did not load. Check your connection.",
+      "more": "Read more",
+      "aboutName": "This is about the name “{name}”.",
+      "oldWord": "From the word {word} to {name}",
+      "source": "Source",
+      "openSource": "Open the source",
+      "notes": {
+        "partly_supported": "The source confirms this only in part.",
+        "source_unreachable": "Source not checked yet."
+      },
+      "position": "{number} of {total}",
+      "previous": "Previous explanation",
+      "next": "Next explanation",
+      "sourcesDisagree": "The sources disagree."
+    },
+    "related": {
+      "count": {
+        "one": "{count} other name from the same word",
+        "other": "{count} other names from the same word"
+      },
+      "noneNearest": "No other name comes from this word. Here are the nearest ones with the same theme.",
+      "noneInCommune": "No other name comes from this word. Here are other names in the same municipality with the same theme."
+    },
+    "cut": {
+      "turn": "Turn the cross-section",
+      "height": "{height} m above sea level",
+      "approximate": "The position is approximate, so the cross-section may differ from the real slope.",
+      "outside": "This place is outside the terrain model: the cross-section is not available."
+    }
+  },
+  "themes": {
+    "landform": {
+      "name": "Shape of the land",
+      "inSentence": "describes the terrain"
+    },
+    "agriculture_or_pasture": {
+      "name": "Fields and pastures",
+      "inSentence": "refers to fields and pastures"
+    },
+    "person": {
+      "name": "People and families",
+      "inSentence": "refers to a person"
+    },
+    "plant": {
+      "name": "Woods and plants",
+      "inSentence": "refers to plants"
+    },
+    "building_or_settlement": {
+      "name": "Houses and villages",
+      "inSentence": "refers to houses"
+    },
+    "water": {
+      "name": "Water and ice",
+      "inSentence": "refers to water"
+    },
+    "rock_or_soil": {
+      "name": "Rock and soil",
+      "inSentence": "refers to rock"
+    },
+    "saint_or_religious": {
+      "name": "Saints and religion",
+      "inSentence": "refers to a saint"
+    },
+    "older_place_name": {
+      "name": "Another place",
+      "inSentence": "comes from the name of another place"
+    },
+    "colour_or_appearance": {
+      "name": "Colours and appearance",
+      "inSentence": "refers to colours"
+    },
+    "unknown": {
+      "name": "Unknown origin",
+      "inSentence": "is of unknown origin"
+    },
+    "event_or_legend": {
+      "name": "Events and legends",
+      "inSentence": "tells of an event or a legend"
+    },
+    "craft_or_activity": {
+      "name": "Trades",
+      "inSentence": "refers to trades"
+    },
+    "animal": {
+      "name": "Animals",
+      "inSentence": "refers to animals"
+    },
+    "other": {
+      "name": "Other",
+      "inSentence": "refers to something else"
+    },
+    "climate_or_exposure": {
+      "name": "Sun and shade",
+      "inSentence": "refers to sun and shade"
+    },
+    "route_or_boundary": {
+      "name": "Roads and boundaries",
+      "inSentence": "refers to roads and boundaries"
+    },
+    "time_or_age": {
+      "name": "Time of day and age",
+      "inSentence": "refers to the time of day or to age"
+    },
+    "people_or_tribe": {
+      "name": "Peoples",
+      "inSentence": "refers to a people"
+    },
+    "relative_position": {
+      "name": "Position",
+      "inSentence": "indicates the position"
+    },
+    "ownership_or_law": {
+      "name": "Property and rules",
+      "inSentence": "refers to property"
+    }
+  },
+  "kinds": {
+    "mountain": {
+      "name": "Mountains",
+      "inSentence": "mountains"
+    },
+    "farmland_and_woods": {
+      "name": "Pastures and woods",
+      "inSentence": "pastures and woods"
+    },
+    "settlement": {
+      "name": "Towns and villages",
+      "inSentence": "towns and villages"
+    },
+    "locality_or_area": {
+      "name": "Localities",
+      "inSentence": "localities"
+    },
+    "water": {
+      "name": "Waters and glaciers",
+      "inSentence": "waters and glaciers"
+    },
+    "terrain": {
+      "name": "Terrain",
+      "inSentence": "rocks and slopes"
+    },
+    "building": {
+      "name": "Buildings",
+      "inSentence": "buildings"
+    },
+    "route": {
+      "name": "Roads and bridges",
+      "inSentence": "roads and bridges"
+    },
+    "name_type": {
+      "name": "Other names",
+      "inSentence": "other places"
+    }
+  },
+  "languageGroups": {
+    "latin": {
+      "name": "Latin",
+      "inSentence": "comes from Latin"
+    },
+    "franco_provencal": {
+      "name": "Franco-Provençal",
+      "inSentence": "comes from Franco-Provençal"
+    },
+    "french": {
+      "name": "French",
+      "inSentence": "comes from French"
+    },
+    "germanic": {
+      "name": "Germanic",
+      "inSentence": "comes from a Germanic language"
+    },
+    "celtic": {
+      "name": "Celtic",
+      "inSentence": "comes from Celtic"
+    },
+    "pre_roman": {
+      "name": "Pre-Roman",
+      "inSentence": "comes from a pre-Roman language"
+    },
+    "occitan": {
+      "name": "Occitan",
+      "inSentence": "comes from Occitan"
+    },
+    "italian_and_piedmontese": {
+      "name": "Italian and Piedmontese",
+      "inSentence": "comes from Italian or Piedmontese"
+    },
+    "greek": {
+      "name": "Greek",
+      "inSentence": "comes from Greek"
+    },
+    "indo_european": {
+      "name": "Indo-European",
+      "inSentence": "comes from Indo-European"
+    },
+    "semitic": {
+      "name": "Semitic",
+      "inSentence": "comes from Hebrew, Aramaic or Arabic"
+    },
+    "spanish": {
+      "name": "Spanish",
+      "inSentence": "comes from Spanish"
+    }
+  },
+  "languageNotKnown": {
+    "name": "Not known",
+    "inSentence": "comes from an unknown language"
+  },
+  "noPoint": {
+    "not_found": "This place was not found on any map.",
+    "several_places": "Several places have this name, so it has no point on the map.",
+    "not_a_place": "This name is a word or a kind of name, not a single place.",
+    "several_candidates": "This name belongs to one of several places, and it is not known which.",
+    "too_large": "This place is too large for a single point on the map."
+  },
+  "credits": {
+    "intro": "This page lists the sources of the data, texts and images on this site, with their licences and what was changed.",
+    "licence": "Licence",
+    "termsOfUse": "Terms of use",
+    "modified": "Data modified",
+    "namesFile": "The map uses a shorter version of this data, with heights added and names that come from the same word grouped. The files of this version are also under the ODbL, for example {file}",
+    "corrections": "To report a mistake, write to {email}.",
+    "uses": {
+      "placeNames": "Names, explanations and positions of places",
+      "openStreetMap": "Positions of places and castles",
+      "igmSintesi": "Positions of places",
+      "terrain": "Relief on the home page and on the map",
+      "regionOpenData": "Place names, watercourses, lakes, glaciers and pastures",
+      "igmToponyms": "Names and positions",
+      "geoNames": "Names and positions",
+      "fourThousanders": "List of summits above 4,000 m",
+      "swisstopo": "Some positions, read from the Swiss national map",
+      "ignFrance": "Some positions, from French place names",
+      "henry": "Some explanations, retold from the 1929 book",
+      "citedWorks": "Works that explain the names: each card cites its own",
+      "webPages": "Some positions, from web pages: Aosta Valley Place Names cites each one",
+      "font": "Typeface of the site",
+      "legends": "Names and municipalities of 19 legends on the home page",
+      "devilsBridge": "Municipality of the legend “The devil’s bridge” on the home page"
+    },
+    "changes": {
+      "terrain": "Heights reduced to a coarser grid, relief exaggerated; river, valleys, Roman road and sight lines calculated",
+      "placeData": "Data matched to the names; points chosen and extents calculated where possible",
+      "summits": "Four summits chosen; positions converted to the units of the map"
+    },
+    "ownWork": {
+      "licence": "The code, texts and design of this site may be used for noncommercial purposes under the {licence} licence.",
+      "commercial": "Commercial use needs an agreement: write to {email}.",
+      "notCovered": "This does not cover the place names and their explanations, the positions, the relief or the typeface: they keep the licences listed above."
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This address does not lead to any page. The home page shows all pages."
+  }
+}

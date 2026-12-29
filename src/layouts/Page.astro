@@ -1,0 +1,176 @@
+---
+import { Font } from 'astro:assets';
+import LanguageSwitch from '../components/LanguageSwitch.astro';
+import { defaultLanguage, languages, type Language } from '../languages';
+import { tree } from '../stamp';
+import { texts } from '../texts';
+import '../styles/base.css';
+
+interface Props {
+  lang: Language;
+  /** The home page has none and goes by the name of the site. */
+  title?: string;
+  /**
+   * For a page that fills the screen, such as a map. `<main>` is then the area above the foot, also for
+   * what is `position: fixed` in it, and the header floats over it.
+   */
+  fullScreen?: boolean;
+}
+
+const { lang, title, fullScreen = false } = Astro.props;
+const { frame } = texts[lang];
+
+// The part after the language, the same in all three: `/it/credits/` gives `credits/`.
+const path = Astro.url.pathname.split('/').slice(2).join('/');
+const address = (language: Language) => new URL(`/${language}/${path}`, Astro.site);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="git-tree" content={tree} />
+    <Font cssVariable="--font-geologica" preload />
+    <title>{title ? `${title} | ${frame.siteTitle}` : frame.siteTitle}</title>
+    {languages.map((language) => (
+      <link rel="alternate" hreflang={language} href={address(language)} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={address(defaultLanguage)} />
+  </head>
+  <body class:list={{ 'full-screen': fullScreen }}>
+    <header>
+      {path && (
+        <a class="home" href={`/${lang}/`}>
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M10 2 4 8l6 6" /></svg>
+          <span>{frame.allPages}</span>
+        </a>
+      )}
+      {!fullScreen && <LanguageSwitch lang={lang} path={path} />}
+    </header>
+    <main><slot /></main>
+    <footer>
+      <a class="frame-link" href={`/${lang}/credits/`}>{frame.credits}</a>
+      <a class="frame-link" href="mailto:mail@histoire.vda.it">mail@histoire.vda.it</a>
+      {fullScreen && <LanguageSwitch lang={lang} path={path} keepsState />}
+    </footer>
+  </body>
+</html>
+
+<style>
+  body {
+    display: grid;
+    grid-template: auto 1fr auto / minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 18px 24px;
+  }
+
+  header > :global(nav) {
+    margin: 0 -10px 0 auto;
+  }
+
+  .home {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 18px 0 14px;
+    border-radius: 23px;
+    background: #fff;
+    box-shadow: var(--lifted);
+    color: inherit;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .home path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 40px calc(clamp(20px, 6vw, 96px) - 10px);
+    color: var(--soft);
+    font: var(--text-small) var(--font-geologica);
+  }
+
+  .full-screen {
+    grid-template-rows: 1fr auto;
+    height: 100dvh;
+  }
+
+  .full-screen main {
+    /* Holds everything inside, whatever its `position` and `z-index`, so that nothing can cover the frame. */
+    contain: strict;
+  }
+
+  .full-screen header {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .full-screen .home {
+    /* The rest of the header's row belongs to what lies under it. */
+    pointer-events: auto;
+  }
+
+  .full-screen footer {
+    padding: 0 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .full-screen footer > :global(nav) {
+    margin-left: auto;
+  }
+
+  /* The foot lies at the edge of the screen, which would cut a ring around its links. */
+  .full-screen footer :global(a) {
+    outline-offset: -3px;
+  }
+
+  @media (max-width: 860px) {
+    header {
+      gap: 8px;
+      padding: 10px 14px;
+    }
+
+    .full-screen .home {
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+    }
+
+    .full-screen .home span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .full-screen footer {
+      padding: 0 4px;
+    }
+
+    /* Keeps the foot in one row on a phone 360 px wide. */
+    .full-screen footer :global(a) {
+      padding: 0 6px;
+    }
+  }
+</style>

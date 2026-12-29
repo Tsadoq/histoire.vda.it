@@ -1,0 +1,24 @@
+[project]
+name = "histoire-vda-it"
+version = "0"
+description = "Prepares the data of histoire.vda.it before the site is built"
+requires-python = ">=3.14"
+dependencies = [
+    "brotli>=1.2.1",
+    "fonttools>=4.69.1",
+    "numpy>=2.6.0",
+    "opencv-python-headless>=5.1.0.95",
+    "pillow>=13.0.0",
+    "pyproj>=3.8.0",
+    "scipy>=1.18.1",
+]
+
+[tool.pytest.ini_options]
+addopts = "--ignore=prototype"
+pythonpath = ["data"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "scikit-image>=0.26.0",
+]

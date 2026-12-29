@@ -1,0 +1,256 @@
+---
+import TextWithLink from '../../../components/TextWithLink.astro';
+import Page from '../../../layouts/Page.astro';
+import { getStaticPaths, type Language } from '../../../languages';
+import { texts } from '../../../texts';
+
+export { getStaticPaths };
+
+const { lang } = Astro.params;
+const { credits, frame } = texts[lang];
+const { uses, changes, ownWork } = credits;
+
+const mail = 'mail@histoire.vda.it';
+const odbl = { name: 'ODbL 1.0', url: 'https://opendatacommons.org/licenses/odbl/1-0/' };
+const by = { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' };
+const bySa = { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/' };
+const swisstopo = 'https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices';
+
+// The licence of BD TOPO asks for the date of the data: this edition was the current one when it was read.
+const topoDate = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }).format(
+  new Date('2026-09-15'),
+);
+
+interface Source {
+  /** As the publisher wants to be credited, so it stays in the publisher's language. */
+  name?: string;
+  nameLang?: Language;
+  /** A second owner of data from the same place. */
+  secondName?: string;
+  url?: string;
+  use: string;
+  licence?: { name: string; url: string };
+  change?: string;
+  /** A file of the site that falls under the same licence. */
+  file?: { text: string; name: string; url: string };
+}
+
+const sources: Source[] = [
+  {
+    name: 'Aosta Valley Place Names',
+    nameLang: 'en',
+    url: 'https://github.com/Tsadoq/aosta-valley-toponyms',
+    use: uses.placeNames,
+    licence: odbl,
+    file: { text: credits.namesFile, name: 'names.json', url: '/data/names.json' },
+  },
+  {
+    name: '© OpenStreetMap contributors',
+    nameLang: 'en',
+    url: 'https://www.openstreetmap.org/copyright',
+    use: uses.openStreetMap,
+    licence: odbl,
+  },
+  {
+    name: 'Istituto Geografico Militare, Database di Sintesi Nazionale',
+    nameLang: 'it',
+    url: 'https://igmi.esercito.difesa.it/servizi/database-di-sintesi-nazionale',
+    use: uses.igmSintesi,
+    licence: odbl,
+  },
+  {
+    name: 'Istituto Geografico Militare, Database della Toponomastica Italiana',
+    nameLang: 'it',
+    url: 'https://igmi.esercito.difesa.it/servizi/dbti',
+    use: uses.igmToponyms,
+    licence: by,
+    change: changes.placeData,
+  },
+  {
+    name: 'Dati estratti dal Modello Digitale del Terreno (DTM) della Regione Autonoma Valle d’Aosta',
+    nameLang: 'it',
+    url: 'https://geoportale.regione.vda.it/download/dtm/',
+    use: uses.terrain,
+    licence: by,
+    change: changes.terrain,
+  },
+  {
+    name: 'Dati estratti dal Repertorio cartografico SCT della Regione Autonoma Valle d’Aosta',
+    nameLang: 'it',
+    secondName: 'Dati estratti dal Repertorio cartografico SCT dell’Institut Agricole Régional - IAR',
+    url: 'https://geoportale.regione.vda.it/informazioni/open-data/',
+    use: uses.regionOpenData,
+    licence: by,
+    change: changes.placeData,
+  },
+  {
+    name: 'GeoNames',
+    url: 'https://www.geonames.org/',
+    use: uses.geoNames,
+    licence: by,
+    change: changes.placeData,
+  },
+  {
+    name: 'Wikipedia, List of mountains of the Alps over 4000 metres',
+    nameLang: 'en',
+    url: 'https://en.wikipedia.org/wiki/List_of_Alpine_four-thousanders',
+    use: uses.fourThousanders,
+    licence: bySa,
+    change: changes.summits,
+  },
+  {
+    name: '©swisstopo',
+    url: swisstopo,
+    use: uses.swisstopo,
+    licence: { name: credits.termsOfUse, url: swisstopo },
+  },
+  {
+    name: `IGN, BD TOPO®, ${topoDate}`,
+    url: 'https://www.data.gouv.fr/datasets/bd-topo-r',
+    use: uses.ignFrance,
+    licence: {
+      name: 'Licence Ouverte 2.0',
+      url: 'https://github.com/etalab/licence-ouverte/blob/master/LO.md',
+    },
+  },
+  {
+    name: 'Joseph-Marie Henry, Histoire populaire, religieuse et civile de la Vallée d’Aoste, 1929',
+    nameLang: 'fr',
+    use: uses.henry,
+  },
+  { use: uses.citedWorks },
+  { use: uses.webPages },
+  {
+    name: 'Nouvelles du Centre d’études francoprovençales René Willien, 45 (2002)',
+    nameLang: 'fr',
+    url: 'https://www.centre-etudes-francoprovencales.eu/bollettini/nouvelles-centre-45-2002-682.pdf',
+    use: uses.legends,
+  },
+  {
+    name: 'Italia.it',
+    url: 'https://www.italia.it/it/valle-aosta/ponte-romano-pont-saint-martin',
+    use: uses.devilsBridge,
+  },
+  {
+    name: 'Geologica',
+    url: 'https://github.com/googlefonts/geologica',
+    use: uses.font,
+    licence: { name: 'SIL Open Font License 1.1', url: 'https://openfontlicense.org/' },
+  },
+];
+---
+
+<Page lang={lang} title={frame.credits}>
+  <div class="text-page credits">
+    <h1>{frame.credits}</h1>
+    <p>{credits.intro}</p>
+
+    <ul>
+      {sources.map(({ name, nameLang, secondName, url, use, licence, change, file }) => (
+        <li>
+          <div>
+            {name && (
+              <p class="name" lang={nameLang}>
+                {url ? <a href={url}>{name}</a> : name}
+              </p>
+            )}
+            {secondName && <p class="name" lang={nameLang}>{secondName}</p>}
+            <p>{use}</p>
+          </div>
+          {licence && (
+            <div class="terms">
+              <p>
+                {credits.licence}{' '}
+                <a href={licence.url}>{licence.name}</a>
+              </p>
+              {change && <p>{credits.modified}. {change}.</p>}
+              {file && <TextWithLink text={file.text} href={file.url} link={file.name} />}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+
+    <section>
+      <h2>{frame.siteTitle}</h2>
+      <TextWithLink
+        text={ownWork.licence}
+        href="https://polyformproject.org/licenses/noncommercial/1.0.0"
+        link="PolyForm Noncommercial 1.0.0"
+      />
+      <p>{ownWork.notCovered}</p>
+      <TextWithLink text={ownWork.commercial} href={`mailto:${mail}`} link={mail} />
+      <TextWithLink text={credits.corrections} href={`mailto:${mail}`} link={mail} />
+    </section>
+  </div>
+</Page>
+
+<style>
+  .credits {
+    max-width: 1180px;
+    padding-bottom: 0;
+  }
+
+  h2 {
+    margin: 0;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.045em;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .credits :global(a) {
+    /* Room for a finger, without moving the lines apart. */
+    padding: 4px 0;
+    color: inherit;
+    text-underline-offset: 0.2em;
+    text-decoration-color: #a9a9b0;
+  }
+
+  @media (hover: hover) {
+    .credits :global(a:hover) {
+      color: var(--accent);
+      text-decoration-color: currentColor;
+    }
+  }
+
+  ul {
+    margin: 48px 0 0;
+    padding: 0;
+    border-bottom: 1px solid var(--line);
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 6px 48px;
+    padding: 18px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .name {
+    font-weight: 600;
+  }
+
+  .terms {
+    color: var(--soft);
+    font: var(--text-small) var(--font-geologica);
+  }
+
+  section {
+    display: grid;
+    gap: 10px;
+    max-width: 40em;
+    margin-top: 56px;
+  }
+
+  @media (max-width: 860px) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

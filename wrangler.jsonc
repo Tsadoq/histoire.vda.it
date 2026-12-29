@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "histoire-vda-it",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-17",
+  "preview_urls": true,
+  "routes": [{ "pattern": "histoire.vda.it", "custom_domain": true }],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/"]
+  }
+}

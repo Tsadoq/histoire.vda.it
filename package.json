@@ -1,0 +1,33 @@
+{
+  "name": "histoire.vda.it",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "module",
+  "scripts": {
+    "data": "uv run data/build.py",
+    "still": "node pictures/still.ts",
+    "build": "astro build",
+    "test:component": "playwright test tests/component",
+    "check": "astro check",
+    "test": "vitest run",
+    "test:smoke": "playwright test tests/smoke",
+    "test:e2e": "playwright test tests/e2e"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "astro": "^7.5.3",
+    "sharp": "^0.35.6",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0",
+    "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "@astrojs/preact": "^6.1.7",
+    "preact": "^11.3.0"
+  }
+}

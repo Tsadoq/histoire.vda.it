@@ -1,0 +1,34 @@
+---
+import Page from '../../../layouts/Page.astro';
+import { getStaticPaths } from '../../../languages';
+import App from '../../../names/App';
+import { texts } from '../../../texts';
+
+export { getStaticPaths };
+
+const { lang } = Astro.params;
+const { home, names } = texts[lang];
+---
+
+<Page lang={lang} title={home.pages.names.title} fullScreen>
+  <App texts={{ map: names.map }} client:load />
+  <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+</Page>
+
+<style>
+  .map-credit {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    padding: 0 10px;
+    border-radius: 0 8px 0 0;
+    background: var(--background);
+    color: var(--soft);
+    font-size: 0.75rem;
+    line-height: 24px;
+    text-decoration: none;
+    /* The edge of the map would cut a ring around it. */
+    outline-offset: -3px;
+  }
+</style>

@@ -1,0 +1,156 @@
+name: Live site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  live:
+    # A start by hand can name another branch, and then runs the workflow as it is there.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      large_loss: ${{ steps.data.outputs.large_loss }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Not the commit of the push: an old run that is started again must not bring old pages back.
+          ref: main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+
+      - name: Look for a tested version
+        id: decision
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/go-live.ts >> "$GITHUB_OUTPUT"
+
+      # Only where uv runs: at the end of the job this action fails when there is no uv cache to save.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.decision.outputs.answer == 'build'
+        with:
+          version: 0.13.1
+          python-version: "3.14"
+      - run: npx playwright install --with-deps chromium webkit
+
+      # From here to the switch, the same commands as in pull-request.yml.
+      - name: Get the newest dataset
+        id: data
+        if: steps.decision.outputs.answer == 'build'
+        env:
+          RELEASE: ${{ steps.decision.outputs.release }}
+        run: |
+          uv run data/build.py || {
+            code=$?
+            # LARGE_LOSS_EXIT_CODE in data/fetch.py
+            if [[ $code == 3 ]]; then echo "large_loss=$RELEASE" >> "$GITHUB_OUTPUT"; fi
+            exit "$code"
+          }
+
+      - name: Build and test
+        if: steps.decision.outputs.answer == 'build'
+        run: |
+          npm run check
+          npm test
+          uv run pytest
+          npm run test:component
+
+      - name: Upload the tested build
+        id: upload
+        if: steps.decision.outputs.answer == 'build'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: bash scripts/upload.sh
+
+      - name: Test the uploaded build
+        if: steps.decision.outputs.answer == 'build'
+        env:
+          SITE_URL: ${{ steps.upload.outputs.url }}
+        run: |
+          npm run test:smoke
+          npm run test:e2e
+
+      - name: Put the version online
+        id: switch
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VERSION: ${{ steps.decision.outputs.version || steps.upload.outputs.version }}
+        run: npx wrangler versions deploy "$VERSION@100%" -y
+
+      - name: Wait until the site shows it
+        env:
+          # A release that came out after the decision is in the build already.
+          RELEASE: ${{ steps.upload.outputs.release || steps.decision.outputs.release }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          for _ in {1..30}; do
+            # The version before can have the same files with an older release.
+            if [[ "$(curl --silent --max-time 10 https://histoire.vda.it/it/)" == *"$tree"* &&
+              "$(curl --silent --max-time 10 https://histoire.vda.it/data/release.json | jq -r .release)" == "$RELEASE" ]]; then
+              exit
+            fi
+            sleep 5
+          done
+          echo '::error::https://histoire.vda.it does not show the new version.'
+          exit 1
+
+      - run: npm run test:smoke
+        env:
+          SITE_URL: https://histoire.vda.it
+
+      - name: Go back to the version before
+        # Also after a failed switch, which can have changed the site before it failed.
+        if: (failure() || cancelled()) && steps.switch.outcome != 'skipped'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BEFORE: ${{ steps.decision.outputs.before }}
+        run: |
+          # Wrangler gives up at the first error, and Cloudflare can be in trouble just now.
+          for _ in {1..5}; do
+            npx wrangler rollback "$BEFORE" && exit
+            sleep 10
+          done
+          exit 1
+
+  # A job of its own, so that the right to write never meets the key to Cloudflare or the code of installed packages.
+  ask-about-loss:
+    needs: live
+    if: failure() && needs.live.outputs.large_loss != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Open a pull request with the missing names
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.live.outputs.large_loss }}
+        run: node scripts/large-loss.ts

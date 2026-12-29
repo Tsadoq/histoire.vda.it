@@ -1,0 +1,20 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"name":"Pont-Saint-Martin","openstreetmap":"way/358385043"},"geometry":{"type":"Point","coordinates":[7.80111,45.60132]}},
+{"type":"Feature","properties":{"name":"Bard","openstreetmap":"relation/21114886"},"geometry":{"type":"Point","coordinates":[7.74501,45.60806]}},
+{"type":"Feature","properties":{"name":"Issogne","openstreetmap":"node/1316237658"},"geometry":{"type":"Point","coordinates":[7.68549,45.65442]}},
+{"type":"Feature","properties":{"name":"Verrès","openstreetmap":"way/118079558"},"geometry":{"type":"Point","coordinates":[7.69604,45.67004]}},
+{"type":"Feature","properties":{"name":"Ussel","openstreetmap":"node/1351498175"},"geometry":{"type":"Point","coordinates":[7.62834,45.74164]}},
+{"type":"Feature","properties":{"name":"Passerin d’Entrèves","openstreetmap":"way/194265521"},"geometry":{"type":"Point","coordinates":[7.61262,45.75043]}},
+{"type":"Feature","properties":{"name":"Cly","openstreetmap":"way/164765085"},"geometry":{"type":"Point","coordinates":[7.5603,45.74923]}},
+{"type":"Feature","properties":{"name":"Fénis","openstreetmap":"relation/11976193"},"geometry":{"type":"Point","coordinates":[7.48879,45.73695]}},
+{"type":"Feature","properties":{"name":"Nus","openstreetmap":"way/194212658"},"geometry":{"type":"Point","coordinates":[7.46176,45.74485]}},
+{"type":"Feature","properties":{"name":"Quart","openstreetmap":"way/194212660"},"geometry":{"type":"Point","coordinates":[7.39674,45.75151]}},
+{"type":"Feature","properties":{"name":"Tour de Villa","openstreetmap":"node/1737747920"},"geometry":{"type":"Point","coordinates":[7.28296,45.71467]}},
+{"type":"Feature","properties":{"name":"Sarre","openstreetmap":"way/161681506"},"geometry":{"type":"Point","coordinates":[7.25239,45.71282]}},
+{"type":"Feature","properties":{"name":"Aymavilles","openstreetmap":"way/180736202"},"geometry":{"type":"Point","coordinates":[7.24812,45.70238]}},
+{"type":"Feature","properties":{"name":"Sarriod de la Tour","openstreetmap":"way/194247920"},"geometry":{"type":"Point","coordinates":[7.22519,45.70611]}},
+{"type":"Feature","properties":{"name":"Saint-Pierre","openstreetmap":"way/194247923"},"geometry":{"type":"Point","coordinates":[7.22696,45.71028]}},
+{"type":"Feature","properties":{"name":"Châtel-Argent","openstreetmap":"way/365395705"},"geometry":{"type":"Point","coordinates":[7.21124,45.70207]}},
+{"type":"Feature","properties":{"name":"Introd","openstreetmap":"way/194247919"},"geometry":{"type":"Point","coordinates":[7.18624,45.69133]}},
+{"type":"Feature","properties":{"name":"Montmayeur","openstreetmap":"node/437246298"},"geometry":{"type":"Point","coordinates":[7.1404,45.68843]}}
+]}
