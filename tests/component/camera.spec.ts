@@ -627,7 +627,7 @@ test('the buttons bring the map closer, farther and back to the whole valley', a
 test('the buttons lie on the map in low windows too', async ({ page }) => {
   await openMap(page);
   // A page at 400 %, phones on their side, and the lowest windows around the change to a column.
-  for (const [width, height] of [[320, 256], [427, 240], [667, 300], [320, 340], [320, 360]] as const) {
+  for (const [width, height] of [[320, 256], [427, 240], [568, 232], [667, 300], [320, 340], [320, 360]] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(async () => (await sizeOf(page)).width).toBe(width);
     const map = (await canvasOf(page).boundingBox())!;

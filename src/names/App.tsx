@@ -12,17 +12,19 @@ import type { Texts } from '../texts';
 import FilterButtons from './FilterButtons';
 import type { FilterNames } from './filter';
 import Icon from './Icon';
+// With its ending, or a disk that ignores case gives `search.ts`.
+import Search from './Search.tsx';
 import { openState, type State } from './state';
 import './App.css';
 
 interface Props {
   language: Language;
-  texts: Pick<Texts['names'], 'map' | 'failed' | 'filter' | 'close'>;
+  texts: Pick<Texts['names'], 'map' | 'failed' | 'filter' | 'close' | 'search' | 'notOnMap'>;
   values: Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown'>;
 }
 
 /** What the parts of the page read of `names.json`. */
-type Names = Parameters<typeof openState>[0] & FilterNames;
+type Names = Parameters<typeof openState>[0] & FilterNames & Parameters<typeof Search>[0]['names'];
 
 /** The program of the names page. */
 export default function App({ language, texts, values }: Props) {
@@ -69,6 +71,7 @@ export default function App({ language, texts, values }: Props) {
           fetchpriority="high"
         />
       </picture>
+      <Search {...opened} language={language} texts={texts} />
       {opened && <FilterButtons {...opened} language={language} texts={{ ...values, names: texts }} />}
       <canvas
         ref={canvas}
