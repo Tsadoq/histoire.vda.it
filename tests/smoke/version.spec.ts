@@ -5,6 +5,7 @@ import { paths } from '../pages';
 
 const siteUrl = process.env.SITE_URL;
 const onTestAddress = !!siteUrl && new URL(siteUrl).hostname.endsWith('.workers.dev');
+const onRealSite = !!siteUrl && new URL(siteUrl).hostname === 'histoire.vda.it';
 const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
 // Only a local build may hold changes without a commit.
 const stamp = new RegExp(`^${tree}${siteUrl ? '' : '(-dirty)?'}$`);
@@ -15,8 +16,9 @@ for (const language of languages) {
       const response = await request.get(`/${language}/${path}`);
       expect(response.status()).toBe(200);
       expect(/<meta name="git-tree" content="([^"]*)"/.exec(await response.text())?.[1]).toMatch(stamp);
-      // Search engines have to skip it. A component test checks the rule on the local build.
+      // Search engines have to skip a test address and find the real site. A component test checks the rule on the local build.
       if (onTestAddress) expect(response.headers()['x-robots-tag']).toBe('noindex');
+      if (onRealSite) expect(response.headers()).not.toHaveProperty('x-robots-tag');
     });
   }
 }

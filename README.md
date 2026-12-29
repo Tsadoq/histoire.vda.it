@@ -37,7 +37,7 @@ npx wrangler deploy
 
 The last command makes `dist/` public at once and prints the address. `npx wrangler deploy --dry-run` shows what would be uploaded and needs no account.
 
-The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. The workflow needs two repository secrets:
+The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. This workflow and the one that runs after a merge need two repository secrets:
 
 | Secret | Content |
 | --- | --- |
@@ -46,7 +46,11 @@ The GitHub workflow for pull requests uploads each tested build to Cloudflare as
 
 That role can upload a version, put it online, go back to an older one, and connect the Worker to other storage of the account. It cannot create a Worker or change its domain. Everyone who can push a branch to this repository can use the token, also to put a version online before a merge.
 
-GitHub gives no secrets to a pull request from a fork or from Dependabot, so its run stops before the upload. To test it in full, first read the whole change, above all `.github/`, `package.json`, the lock files, `wrangler.jsonc` and everything that the build and the tests run: from the next step on, its code runs with the token. Then push the commits of a fork to a new branch of this repository and open a pull request from it; on a branch of Dependabot, push a commit of your own.
+GitHub gives no secrets to a pull request from a fork or from Dependabot, so its run stops before the upload. To test it in full, first read the whole change, above all `.github/`, `scripts/`, `package.json`, the lock files, `wrangler.jsonc` and everything that the build and the tests run: from the next step on, its code runs with the token. Then push the commits of a fork to a new branch of this repository and open a pull request from it; on a branch of Dependabot, push a commit of your own.
+
+After a merge, the workflow "Live site" puts the version that passed its tests in the pull request online. If there is none for exactly these files and the newest dataset release, it builds and tests `main` again first. Then it runs the smoke tests on histoire.vda.it.
+
+When that run is red or cancelled, open it. If the step "Put the version online" did not run, or "Go back to the version before" is green, the site shows the same version as before the run: start the run again if the cause is gone by itself, such as a lost connection, or else merge a correction. If only a step "Post …" at the end is red, the new version is online and passed its tests. In every other case the new version can be online without having passed them: `npx wrangler deployments list --json` shows which versions were online, the newest at the bottom, and `npx wrangler rollback <id>` goes back to one, normally the second `version_id` from the bottom.
 
 ## Licence
 
