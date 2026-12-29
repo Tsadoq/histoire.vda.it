@@ -241,7 +241,7 @@
 }
 
 /* Beside the panel, a card would cover the line. */
-@media (min-width: 860.02px) and (max-width: 1200px) and (min-height: 500.02px) and (max-height: 700px) {
+@media (min-width: 860.02px) and (max-width: 1399.98px) and (min-height: 500.02px) and (max-height: 700px) {
   main:has(.side-panel):has(.card) .filter-line {
     opacity: 0;
   }
