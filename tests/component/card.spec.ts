@@ -1,4 +1,3 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { languages } from '../../src/languages';
 import en from '../../src/texts/en.json' with { type: 'json' };
@@ -6,6 +5,9 @@ import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
 import {
   cardOf,
+  expectAccessible,
+  expectInReach,
+  expectNothingTooWide,
   expectRest,
   explanationOf,
   factOf,
@@ -404,9 +406,6 @@ test('Escape leaves the card open when it closed something else, and the focus w
   await expect(outside).toBeFocused();
 });
 
-/** Fails when something lies over the target, or it cannot be scrolled into view. */
-const expectInReach = (target: Locator) => target.click({ trial: true, timeout: patience });
-
 test("the longest card leaves the map's buttons and its credit free", async ({ page }) => {
   test.setTimeout(3 * patience);
   const { id, explanation } = longestExplanation('it');
@@ -472,15 +471,7 @@ test('the card needs no scrolling sideways on the narrowest phone', async ({ pag
     await setState(page, { name: id, explanation });
     const card = cardOf(page, id);
     await expect(text(card, explanationOf(id, 'it', explanation).text)).toBeVisible();
-    const tooWide = await card.evaluate((card) => {
-      const edge = card.getBoundingClientRect().right;
-      return [card, ...card.querySelectorAll('*')]
-        .filter((element) => element.checkVisibility() && element.clientWidth > 1)
-        .filter((element) => element.scrollWidth > element.clientWidth + 1 || element.getBoundingClientRect().right > edge + 1)
-        .map((element) => element.outerHTML.slice(0, 80));
-    });
-    expect(tooWide).toEqual([]);
-    expect(await card.evaluate((card) => card.getBoundingClientRect().right)).toBeLessThanOrEqual(320);
+    await expectNothingTooWide(card);
   }
 });
 
@@ -524,19 +515,7 @@ for (const hasFailed of [false, true]) {
       await text(card, words.more).click();
       await expect(text(card, explanationOf(pond, 'it').details)).toBeVisible();
     }
-    // While it slides in, the credit lies over its lower part.
-    await expectRest(card);
-    // Over a picture axe judges no contrast, and the card lets a little of it through.
-    await page.addStyleTag({ content: 'main picture, main canvas { display: none }' });
-
-    await card.evaluate((card) => card.setAttribute('data-checked', ''));
-
-    const { violations, incomplete } = await new AxeBuilder({ page })
-      .include('[data-checked]')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'cat.aria', 'cat.name-role-value'])
-      .analyze();
-    const notJudged = incomplete.filter(({ id }) => id === 'color-contrast');
-    expect([...violations, ...notJudged].flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`))).toEqual([]);
+    await expectAccessible(card);
   });
 }
 

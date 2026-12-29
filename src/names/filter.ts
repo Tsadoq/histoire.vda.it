@@ -1,8 +1,7 @@
 import type { Texts } from '../texts';
-import type { State } from './state';
+import { groups, type Group, type State } from './state';
 
-export const groups = ['themes', 'kinds', 'languages'] as const;
-export type Group = (typeof groups)[number];
+export { groups, type Group };
 
 /** The chosen values. A group in which nothing is chosen lets every name through. */
 export type Choice = Pick<State, Group>;
@@ -17,7 +16,7 @@ export const flip = (choice: Choice, group: Group, value: string): Partial<Choic
 });
 
 export type FilterTexts = Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown'> & {
-  names: Pick<Texts['names'], 'filter' | 'close'>;
+  names: Pick<Texts['names'], 'filter' | 'close' | 'themeLabel' | 'kindLabel' | 'languageLabel'>;
 };
 
 export const valueTexts = (texts: FilterTexts): Record<Group, Record<string, { name: string; inSentence: string }>> => ({
@@ -34,7 +33,8 @@ export interface FilterNames {
   words: { kind: string[]; themes: string[]; languages: string[] };
 }
 
-function valuesOf({ kind, themes, languages, words }: FilterNames, row: number): Record<Group, string[]> {
+/** What a name has in each group. */
+export function valuesOf({ kind, themes, languages, words }: FilterNames, row: number): Record<Group, string[]> {
   const known = languages[row]!.map((at) => words.languages[at]!);
   return {
     themes: themes[row]!.map((at) => words.themes[at]!),

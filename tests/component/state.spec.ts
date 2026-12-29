@@ -10,7 +10,7 @@ const source = new URL('../../src/names/state.ts', import.meta.url);
 // The newest dataset may have dropped a name that a test opens.
 const names = {
   id: Array.from({ length: 52 }, (_, row) => `vda-${String(row + 1).padStart(5, '0')}`),
-  words: { kind: ['mountain'], themes: ['animal', 'plant'], languages: ['latin'] },
+  words: { kind: ['mountain', 'water'], themes: ['animal', 'plant'], languages: ['latin'] },
 };
 
 declare global {
@@ -135,6 +135,87 @@ test('another name starts with its first explanation, unless a view is chosen wi
   await set(page, { explanation: 1 });
   await set(page, { name: 'vda-00014', view: 'related' });
   expect(await get(page)).toMatchObject({ name: 'vda-00014', explanation: 0, view: 'related' });
+});
+
+const back = (page: Page) => page.evaluate(() => history.back());
+const forward = (page: Page) => page.evaluate(() => history.forward());
+const expectCard = (page: Page, name: string | undefined, view: State['view']) =>
+  expect.poll(() => lastTold(page)).toMatchObject({ name, view });
+
+test('back and forward show each name in the view that it had last', async ({ page }) => {
+  await open(page);
+  await set(page, { name: 'vda-00014' });
+  await set(page, { view: 'cut' });
+  await set(page, { name: 'vda-00015' });
+  await set(page, { view: 'related' });
+  await set(page, { name: 'vda-00016', view: 'related' });
+  await set(page, { view: 'explanation' });
+
+  await back(page);
+  await expectCard(page, 'vda-00015', 'related');
+  await back(page);
+  await expectCard(page, 'vda-00014', 'cut');
+  await forward(page);
+  await expectCard(page, 'vda-00015', 'related');
+  await forward(page);
+  await expectCard(page, 'vda-00016', 'explanation');
+});
+
+test('a view adds no step and no word to the address, and a filter chosen beside it leaves it', async ({ page }) => {
+  await open(page);
+  await set(page, { name: 'vda-00014' });
+  const [address, steps] = [page.url(), await page.evaluate(() => history.length)];
+  await set(page, { view: 'related' });
+  expect(page.url()).toBe(address);
+  expect(await page.evaluate(() => history.length)).toBe(steps);
+
+  await set(page, { themes: ['plant'] });
+  await set(page, { name: 'vda-00015' });
+  await back(page);
+  await expectCard(page, 'vda-00014', 'related');
+});
+
+test('a reload keeps the view, and the same address in another tab opens the explanation', async ({ page, context }) => {
+  await open(page, '#nom=vda-00014');
+  await set(page, { view: 'related' });
+  await page.reload();
+  await start(page);
+  expect(await get(page)).toMatchObject({ name: 'vda-00014', view: 'related' });
+
+  const other = await context.newPage();
+  await open(other, hashOf(page));
+  expect(await get(other)).toMatchObject({ name: 'vda-00014', view: 'explanation' });
+
+  // Also the same name by a link in this tab.
+  await page.evaluate(() => (location.hash = '#nom=vda-00014&theme=plant'));
+  await expect.poll(() => lastTold(page)).toMatchObject({ themes: ['plant'], view: 'explanation' });
+  await back(page);
+  await expectCard(page, 'vda-00014', 'related');
+});
+
+test('after closing, forward shows the cards again in their views', async ({ page }) => {
+  await open(page);
+  await set(page, { name: 'vda-00014', view: 'related' });
+  await set(page, { name: 'vda-00015' });
+  await set(page, { view: 'cut' });
+
+  await set(page, { name: undefined });
+  await expect.poll(() => hashOf(page)).toBe('');
+  await forward(page);
+  await expectCard(page, 'vda-00014', 'related');
+  await forward(page);
+  await expectCard(page, 'vda-00015', 'cut');
+});
+
+test('a step with a view that the page does not know shows the explanation', async ({ page }) => {
+  await open(page, '#nom=vda-00014');
+  for (const view of ['stories', undefined]) {
+    await set(page, { view: 'related' });
+    await page.evaluate((view) => history.replaceState({ ...history.state, view }, ''), view);
+    await page.reload();
+    await start(page);
+    expect(await get(page)).toMatchObject({ name: 'vda-00014', view: 'explanation' });
+  }
 });
 
 test('after two cards and closing, the back button leaves the page', async ({ page }) => {
@@ -310,6 +391,60 @@ test('without a name and a filter, only the part from # on leaves the address', 
   await set(page, { themes: [] });
 
   await expect(page).toHaveURL('/it/credits/?from=mail');
+});
+
+for (const [address, group] of [
+  ['#language=latin', 'languages'],
+  ['#theme=plant&kind=mountain&kind=water', 'themes'],
+  ['#kind=mountain&language=latin', 'kinds'],
+  ['#kind=mountain&language=latin&language=not_known', 'languages'],
+] as const) {
+  test(`the address ${address} opens coloured by the ${group}, and stays as it is`, async ({ page }) => {
+    await page.goto('/it/');
+    await open(page, address);
+    expect(await get(page)).toMatchObject({ colourBy: group });
+    expect(hashOf(page)).toBe(address);
+
+    await page.goBack();
+    await expect(page).toHaveURL('/it/');
+  });
+}
+
+test('another group colours only when the one that did has no value left', async ({ page }) => {
+  await open(page, '#theme=plant&kind=mountain');
+  await set(page, { kinds: ['mountain', 'water'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'themes' });
+  await set(page, { themes: [] });
+  expect(await lastTold(page)).toMatchObject({ themes: [], colourBy: 'kinds' });
+  expect(await page.evaluate(() => opened.told.length)).toBe(2);
+
+  await set(page, { kinds: [] });
+  expect(await get(page)).toMatchObject({ colourBy: 'kinds' });
+  await set(page, { languages: ['latin'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'languages' });
+
+  await page.evaluate(() => (location.hash = '#theme=animal'));
+  await expect.poll(() => lastTold(page)).toMatchObject({ themes: ['animal'], colourBy: 'themes' });
+});
+
+test('a group chosen by hand colours while it has a value, and without one until the filter changes', async ({ page }) => {
+  await open(page, '#theme=plant&kind=mountain');
+  await set(page, { colourBy: 'kinds' });
+  await set(page, { themes: ['plant', 'animal'] });
+  await set(page, { kinds: ['mountain', 'water'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'kinds' });
+
+  await set(page, { colourBy: 'languages' });
+  await set(page, { panel: 'filter' });
+  await set(page, { name: 'vda-00014' });
+  expect(await get(page)).toMatchObject({ colourBy: 'languages' });
+  await set(page, { languages: ['latin'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'languages' });
+
+  await set(page, { languages: [] });
+  await set(page, { colourBy: 'languages' });
+  await set(page, { themes: ['plant'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'kinds' });
 });
 
 test('the device remembers the form of the filter', async ({ page, context }) => {

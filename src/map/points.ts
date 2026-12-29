@@ -1,38 +1,51 @@
-import type { Surface } from './surface';
+import { groundOf, type Place, type Surface } from './surface';
 import { buildProgram } from './terrain';
 import { matrixOf, metre, type Lens, type View } from './view';
 
 /** The colour of the points while colours tell nothing. */
 export const grey = '#55555c';
 
-/** A name on the map, with its place in map units. */
-export interface ShownName {
+/** A name on the map. */
+export interface ShownName extends Place {
   id: string;
   name: string;
-  x: number;
-  y: number;
   /** Whether the place is known only roughly. */
   approximate: boolean;
   /** As `#rrggbb`. */
   colour: string;
+  /**
+   * Only while the related names are open. The open name and those related to it are larger and show also where a
+   * mountain stands before them; the others, with `false`, fade and are not written.
+   */
+  isRelated?: boolean;
 }
 
-interface Place extends ShownName {
-  /** Of the ground there, in map units; outside the region that of its closest edge. */
+/** A place with the height of the ground there, in map units. */
+export interface Spot extends Place {
   height: number;
+}
+
+interface PlacedName extends ShownName, Spot {
+  /** The ground on which it stands; outside the region that is the closest edge. */
+  ground: readonly [x: number, y: number];
   isChosen: boolean;
+  /** Shows before all ground, and larger. */
+  isInFront: boolean;
+  isFaded: boolean;
 }
 
 /** The names on the map; a change makes a new list. The first ones come first when there is no room for all. */
-export type Places = readonly Place[];
+export type Places = readonly PlacedName[];
 
 export function placeNames(names: readonly ShownName[], chosen: string | undefined, surface: Surface): Places {
   return names
     .map((name) => {
-      const height = surface.height(...surface.closestInside(name.x, name.y));
-      return { ...name, height, isChosen: name.id === chosen };
+      const { at: ground, height } = groundOf(surface, name);
+      const isChosen = name.id === chosen;
+      const isInFront = isChosen || !!name.isRelated;
+      return { ...name, ground, height, isChosen, isInFront, isFaded: name.isRelated === false && !isChosen };
     })
-    .sort((a, b) => +b.isChosen - +a.isChosen);
+    .sort((a, b) => +b.isChosen - +a.isChosen || +b.isInFront - +a.isInFront);
 }
 
 /** How one frame shows the map and its points; lengths on the screen are in CSS pixels. */
@@ -70,8 +83,10 @@ export function sightOf(view: View, lens: Lens, width: number, height: number, n
 }
 
 /** Where a place is on the canvas, in CSS pixels; nothing when its point lies outside the picture. */
-export function project({ x, y, height: up }: Place, sight: Sight): [x: number, y: number] | undefined {
-  const { matrix: m, width, height, radius } = sight;
+export function project(
+  { x, y, height: up }: Spot,
+  { matrix: m, width, height, radius }: Pick<Sight, 'matrix' | 'width' | 'height' | 'radius'>,
+): [x: number, y: number] | undefined {
   const depth = m[3]! * x + m[7]! * up + m[11]! * y + m[15]!;
   if (depth <= 0) return undefined;
   const across = (m[0]! * x + m[4]! * up + m[8]! * y + m[12]!) / depth;
@@ -84,8 +99,9 @@ export function project({ x, y, height: up }: Place, sight: Sight): [x: number, 
 /** Above the summit of Mont Blanc. */
 const highest = 4850 * metre;
 
-/** Whether no mountain stands between a place and the camera. */
-export function isSeen({ x, y, height }: Place, { eye, free }: Sight, surface: Surface): boolean {
+/** Whether no mountain hides a name from the camera. */
+export function isSeen({ x, y, height, isInFront }: PlacedName, { eye, free }: Sight, surface: Surface): boolean {
+  if (isInFront) return true;
   const [east, up, south] = [eye[0] - x, eye[1] - height, eye[2] - y];
   const whole = Math.hypot(east, up, south);
   // Longer and longer steps, because a mountain farther away hides more.
@@ -98,21 +114,27 @@ export function isSeen({ x, y, height }: Place, { eye, free }: Sight, surface: S
   return true;
 }
 
-/** The closest name that can be seen within so many pixels. */
+/**
+ * The closest name that can be seen within so many pixels. A faded one counts as farther away, or a press beside a
+ * larger point would often open it.
+ */
 export function nameAt([x, y]: readonly [number, number], reach: number, places: Places, sight: Sight, surface: Surface) {
   return places
     .map((place) => {
       const at = project(place, sight);
-      return { place, way: at ? Math.hypot(at[0] - x, at[1] - y) : Infinity };
+      const way = at ? Math.hypot(at[0] - x, at[1] - y) : Infinity;
+      return { place, way, rank: way + (place.isFaded ? sight.chosenRadius : 0) };
     })
     .filter(({ way }) => way <= reach)
-    .sort((a, b) => a.way - b.way)
+    .sort((a, b) => a.rank - b.rank)
     .find(({ place }) => isSeen(place, sight, surface))?.place;
 }
 
 const vertexShader = `#version 300 es
-// The look is 1 or 0 for an approximate position, for the chosen point and for a grey one.
-in vec3 place, colour, look;
+// The look is 1 or 0 for an approximate position, for the chosen point, for one with a thin edge and for one before
+// all ground.
+in vec3 place;
+in vec4 colour, look;
 uniform mat4 matrix;
 uniform vec3 eye;
 uniform vec2 canvas;
@@ -120,12 +142,12 @@ uniform vec2 canvas;
 uniform vec2 radii;
 uniform float free, widestEdge;
 out vec2 at;
-flat out vec3 fill;
+flat out vec4 fill;
 flat out float inner, radius, approximate;
 void main() {
   fill = colour;
   approximate = look.x;
-  radius = mix(radii.x, radii.y, look.y);
+  radius = look.w > .5 ? radii.y * mix(.75, 1., look.y) : radii.x;
   inner = radius - widestEdge;
   // From afar the full edges of so many points would cover the ground and the river.
   if (look.z > look.y) radius = inner + min(widestEdge, inner / 2.);
@@ -134,8 +156,7 @@ void main() {
   // On its way to the camera a point stays at the same place of the screen.
   gl_Position = matrix * vec4(place + normalize(eye - place) * free, 1.);
   gl_Position.xy += at * 2. / canvas * gl_Position.w;
-  // Before all ground, because its name shows there too.
-  if (look.y > .5) gl_Position.z = -gl_Position.w;
+  if (look.w > .5) gl_Position.z = -gl_Position.w;
 }`;
 
 /** In CSS pixels; parts a red point from the red river. */
@@ -144,25 +165,26 @@ const widestEdge = 1.5;
 const fragmentShader = `#version 300 es
 precision highp float;
 in vec2 at;
-flat in vec3 fill;
+flat in vec4 fill;
 flat in float inner, radius, approximate;
 out vec4 colour;
 void main() {
   float way = length(at);
   float filled = clamp(inner - way + .5, 0., 1.);
   if (approximate > .5) filled *= clamp(way - .55 * inner + .5, 0., 1.);
-  colour = vec4(mix(vec3(1.), fill, filled), 1.) * clamp(radius - way + .5, 0., 1.);
+  colour = vec4(mix(vec3(1.), fill.rgb, filled), 1.) * clamp(radius - way + .5, 0., 1.) * fill.a;
 }`;
 
-const attributes = [['place', 3], ['colour', 3], ['look', 3]] as const;
-const numbersEach = 9;
+const attributes = [['place', 3], ['colour', 4], ['look', 4]] as const;
+const numbersEach = 11;
 
 function numbersOf(places: Places) {
   // What is drawn later covers what was drawn before.
   return new Float32Array(
-    [...places].reverse().flatMap(({ x, y, height, colour, approximate, isChosen }) => {
+    [...places].reverse().flatMap(({ x, y, height, colour, approximate, isChosen, isInFront, isFaded }) => {
       const [red, green, blue] = [1, 3, 5].map((at) => parseInt(colour.slice(at, at + 2), 16) / 255);
-      return [x, height, y, red!, green!, blue!, +approximate, +isChosen, +(colour === grey)];
+      const look = [approximate, isChosen, isFaded || colour === grey, isInFront].map(Number);
+      return [x, height, y, red!, green!, blue!, isFaded ? 0.28 : 1, ...look];
     }),
   );
 }

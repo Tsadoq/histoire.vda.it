@@ -1,3 +1,6 @@
+export const groups = ['themes', 'kinds', 'languages'] as const;
+export type Group = (typeof groups)[number];
+
 /** The part of `names.json` that says which ids and values there are. */
 interface Names {
   id: string[];
@@ -14,7 +17,7 @@ interface Address {
 }
 
 export interface State extends Address {
-  colourBy: 'themes' | 'kinds' | 'languages';
+  colourBy: Group;
   /** Which explanation of the open name shows, from 0. */
   explanation: number;
   view: 'explanation' | 'related' | 'cut';
@@ -29,9 +32,17 @@ interface Step {
   visit: number;
   /** How many steps this visit made to get here. */
   step: number;
+  /** In which view the card of this step shows its name. */
+  view: State['view'];
 }
 
 const formKey = 'filter-form';
+
+/** A group in which nothing is chosen colours nothing, so another one with a choice takes its place. */
+function colouring(state: State): Group {
+  if (state[state.colourBy].length) return state.colourBy;
+  return groups.find((group) => state[group].length > 1) ?? groups.find((group) => state[group].length) ?? state.colourBy;
+}
 
 /** Reads the part of an address from `#` on. What this dataset does not know is left out. */
 export function fromAddress(hash: string, { id, words }: Names): Address {
@@ -55,10 +66,13 @@ export function openState(names: Names) {
   let here: Step;
   /** Set while the browser goes back to step 0, which takes it some time. The address waits until then. */
   let returning: ReturnType<typeof setTimeout> | undefined;
+  /** A step can come from another version of the page, which had other views or none. */
+  const viewHere = (): State['view'] =>
+    here.view === 'related' || here.view === 'cut' ? here.view : 'explanation';
   const arrive = () => {
-    here = history.state ?? { visit: Date.now(), step: 0 };
+    here = history.state ?? { visit: Date.now(), step: 0, view: 'explanation' };
     history.replaceState(here, '');
-    return fromAddress(location.hash, names);
+    return { ...fromAddress(location.hash, names), view: viewHere() };
   };
 
   // The storage throws where the visitor has forbidden it; the form then lasts as long as the page.
@@ -71,29 +85,32 @@ export function openState(names: Names) {
     ...arrive(),
     colourBy: 'themes',
     explanation: 0,
-    view: 'explanation',
     form,
   };
+  state.colourBy = colouring(state);
 
   const change = (changed: Partial<State>) => {
     const otherName = 'name' in changed && changed.name !== state.name;
     state = { ...state, ...(otherName && { explanation: 0, view: 'explanation' }), ...changed };
+    // Not after every change, or a group chosen by hand could not stay before it has a value.
+    if (groups.some((group) => group in changed)) state.colourBy = colouring(state);
   };
-  const write = ({ name, themes, kinds, languages }: Address, step = here) => {
+  const write = ({ name, themes, kinds, languages, view }: State, number = here.step) => {
     const parts = new URLSearchParams(name && { nom: name });
     for (const theme of themes) parts.append('theme', theme);
     for (const kind of kinds) parts.append('kind', kind);
     for (const language of languages) parts.append('language', language);
     const url = new URL(location.href);
     url.hash = `${parts}`;
-    if (url.hash === location.hash) return;
+    if (url.hash === location.hash && view === here.view) return;
+    const step = { ...here, step: number, view };
     // WebKit throws after 100 calls in 10 seconds. The next change then writes the address.
     try {
-      history[step === here ? 'replaceState' : 'pushState'](step, '', url);
+      history[number === here.step ? 'replaceState' : 'pushState'](step, '', url);
       here = step;
     } catch {}
   };
-  const addStep = () => write(state, { ...here, step: here.step + 1 });
+  const addStep = () => write(state, here.step + 1);
   const endReturn = () => {
     returning = undefined;
     write({ ...state, name: undefined });
@@ -112,7 +129,7 @@ export function openState(names: Names) {
       here = history.state;
       if (returned) return endReturn();
       // The step may be older than a filter chosen beside the card, which outlives the card.
-      change({ name: fromAddress(location.hash, names).name });
+      change({ name: fromAddress(location.hash, names).name, view: viewHere() });
       write(state);
     }
     tell();

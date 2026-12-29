@@ -27,12 +27,15 @@ const address = (language: Language) => new URL(`/${language}/${path}`, Astro.si
 ---
 
 <!doctype html>
-<html lang={lang}>
+{/* Only what has the same name on both pages changes into the other, so nothing moves when the language changes. */}
+<html lang={lang} style={`view-transition-name: page-${lang}; --valley: valley-${lang}; --cover: cover-${lang}`}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="git-tree" content={tree} />
     <Font cssVariable="--font-geologica" preload />
+    {/* The valley changes into the one on the new page only if that is there when the page is first painted. */}
+    {fullScreen && <link rel="expect" href="#still" blocking="render" />}
     <title>{title ? `${title} | ${frame.siteTitle}` : frame.siteTitle}</title>
     {languages.map((language) => (
       <link rel="alternate" hreflang={language} href={address(language)} />
@@ -55,6 +58,24 @@ const address = (language: Language) => new URL(`/${language}/${path}`, Astro.si
       <MailLink class="frame-link" />
       {fullScreen && <LanguageSwitch lang={lang} path={path} keepsState />}
     </footer>
+    {fullScreen && (
+      <script>
+        const link = document.querySelector<HTMLAnchorElement>('.home')!;
+
+        // Back in the history, past all steps on this page, the home page is where the visitor left it.
+        // Older browsers follow the link, to the top of the home page.
+        window.navigation?.addEventListener('navigate', (event) => {
+          if (event.navigationType !== 'push' || event.destination.url !== link.href) return;
+          const home = navigation
+            .entries()
+            .slice(0, navigation.currentEntry!.index)
+            .findLast(({ url }) => url && new URL(url).pathname === link.pathname);
+          if (!home) return;
+          event.preventDefault();
+          navigation.traverseTo(home.key);
+        });
+      </script>
+    )}
   </body>
 </html>
 
@@ -116,7 +137,7 @@ const address = (language: Language) => new URL(`/${language}/${path}`, Astro.si
   .full-screen main {
     /* Holds everything inside, whatever its `position` and `z-index`, so that nothing can cover the frame. */
     contain: strict;
-    container-type: inline-size;
+    container-type: size;
   }
 
   .full-screen header {

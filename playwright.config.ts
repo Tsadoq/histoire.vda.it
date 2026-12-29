@@ -15,6 +15,8 @@ export default defineConfig({
   testDir: 'tests',
   testMatch: '**/*.spec.ts',
   fullyParallel: true,
+  // A forgotten `test.only` would leave out all other tests and still pass.
+  forbidOnly: !!process.env.CI,
   // One lost connection to a real address must not fail the whole run.
   retries: siteUrl ? 2 : 0,
   use: {

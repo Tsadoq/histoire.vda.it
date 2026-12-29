@@ -17,7 +17,7 @@ LANGUAGES = ["it", "fr", "en"]
 FILES = [f"{number:02}.json" for number in range(64)]
 
 ALWAYS = {"text", "details", "languages", "theme", "links"}
-WHEN_KNOWN = {"word", "source", "given", "note"}
+WHEN_KNOWN = {"word", "source", "given", "note", "group"}
 
 type Explanation = dict[str, Any]
 type Explanations = dict[str, list[Explanation]]
@@ -177,6 +177,7 @@ def test_an_explanation_has_what_the_card_shows(written: dict[str, Explanations]
             "theme": "landform",
             "source": "Suter, Noms de lieux de Suisse romande, Savoie et environs (cita: Boyer)",
             "links": ["http://www.henrysuter.ch/glossaires/topoE0.html"],
+            "group": 1,
         },
         {
             "text": "The name recalls the collapse of the peak that destroyed the alpine pastures"
@@ -188,6 +189,7 @@ def test_an_explanation_has_what_the_card_shows(written: dict[str, Explanations]
             "theme": "event_or_legend",
             "source": "Abbé Henry, Histoire de la Vallée d'Aoste",
             "links": [],
+            "group": 1,
         },
     ]
 
@@ -206,6 +208,45 @@ def test_the_place_itself_and_the_firmest_come_first(
         for id, order in {"vda-01657": saint_rhemy, "vda-01667": la_salle}.items():
             shown = [plain(explanation["details"]) for explanation in places[id]]
             assert shown == [details[claim][language] for claim in order]
+
+
+def groups_of(explanations: list[Explanation]) -> list[int | None]:
+    return [explanation.get("group") for explanation in explanations]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_explanations_that_say_the_same_have_one_group(
+    written: dict[str, Explanations], dataset: dict[str, Any], language: str
+) -> None:
+    places = written[language]
+    # Sources that say the same do not always follow each other.
+    assert groups_of(places["vda-00107"]) == [1, 2, 1, 3, 3, 3, 2]
+    assert groups_of(places["vda-00174"]) == [3, 2, 4, 2, 1]
+    # They may be compatible too, or all the same.
+    assert groups_of(places["vda-01657"]) == [1, 1, 1, 3, 1, 2, 3]
+    assert groups_of(places["vda-00380"]) == [1, 1, 1]
+    # One of the second group is not shown.
+    assert groups_of(places["vda-00054"]) == [1, 2, 1, 3]
+
+    for place in dataset["places"]:
+        # Where two claims of a place have the same texts, they are in one group.
+        group_of = {
+            (claim["explanation"][language], claim["details"][language]): number
+            for number, group in enumerate(place["explanation_groups"], 1)
+            for claim in place["claims"]
+            if claim["id"] in group["claim_ids"]
+        }
+        shown = places[place["id"]]
+        assert groups_of(shown) == [
+            group_of.get((plain(each["text"]), plain(each["details"]))) for each in shown
+        ], place["id"]
+
+
+def test_a_place_with_one_explanation_has_no_group(written: dict[str, Explanations]) -> None:
+    for places in written.values():
+        assert Counter(
+            len(explanations) for explanations in places.values() if "group" not in explanations[0]
+        ) == {1: 2097}
 
 
 def test_only_another_name_is_given(written: dict[str, Explanations]) -> None:

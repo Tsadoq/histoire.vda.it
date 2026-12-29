@@ -5,6 +5,12 @@ import { metre } from './view';
 /** Side of the squares, in cells, whose mean height the camera goes by: about 1.5 km. */
 const square = 12;
 
+/** In map units. */
+export interface Place {
+  x: number;
+  y: number;
+}
+
 /** Answers where the ground is and how high, in map units. */
 export interface Surface {
   /** 0 outside the region, beyond the cells at its edge. */
@@ -13,6 +19,12 @@ export interface Surface {
   broadHeight(x: number, y: number): number;
   /** The place itself, or the closest one on the edge of the region when it lies outside. */
   closestInside(x: number, y: number): [x: number, y: number];
+}
+
+/** The ground on which a place stands: its own, or where it has none that of the closest edge of the region. */
+export function groundOf(surface: Surface, { x, y }: Place) {
+  const at: readonly [x: number, y: number] = surface.height(x, y) ? [x, y] : surface.closestInside(x, y);
+  return { at, height: surface.height(...at) };
 }
 
 export function createSurface({ columns, rows, metres }: Heights, walls: Ground['walls']): Surface {

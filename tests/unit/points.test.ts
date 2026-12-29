@@ -12,7 +12,7 @@ const ground = 1000 * metre;
 
 const lens: Lens = { focal: 1000, x: 300, y: 200 };
 const [width, height] = [700, 500];
-const flat: View = { x: 500, y: wallY - 40, height: ground, distance: 200, azimuth: 0, pitch: 0.3 };
+const flat: View = { x: 500, y: wallY - 40, height: ground, distance: 200, azimuth: 0, pitch: 0.3, right: 0, down: 0 };
 
 const name = (id: string, x: number, y: number): ShownName => ({ id, name: id, x, y, approximate: false, colour: '#000000' });
 const placed = (...names: ShownName[]) => placeNames(names, undefined, land);
@@ -30,6 +30,23 @@ test('names get the height of the ground, or of its closest edge, and the chosen
   expect(chosenOf('another')).toEqual([]);
   expect(chosenOf('beyond').map(({ id }) => id)).toEqual(['beyond']);
   expect(placeNames(names, 'beyond', island).map(({ id }) => id)).toEqual(['beyond', 'inside', 'outside']);
+});
+
+test('related names come after the chosen one, and all others fade, also where no related one has a place', () => {
+  const related = (id: string) => ({ ...name(id, 500, 400), isRelated: true });
+  const others = [name('one', 100, 400), name('two', 200, 400)];
+  const unrelated = others.map((other) => ({ ...other, isRelated: false }));
+  const lookOf = (names: ShownName[], chosen?: string) =>
+    placeNames(names, chosen, land).map(({ id, isFaded }) => [id, isFaded]);
+  expect(lookOf([unrelated[0]!, related('a'), unrelated[1]!, related('b'), related('open')], 'open')).toEqual([
+    ['open', false],
+    ['a', false],
+    ['b', false],
+    ['one', true],
+    ['two', true],
+  ]);
+  expect(lookOf(unrelated)).toEqual([['one', true], ['two', true]]);
+  expect(lookOf(others, 'two')).toEqual([['two', false], ['one', false]]);
 });
 
 test('a place lands on the canvas where the camera sees it', () => {
@@ -150,6 +167,21 @@ test('the closest name in reach is the one that counts', () => {
   expect(idAt(at, 14, placed())).toBeUndefined();
 });
 
+test('a press beside a related point is for that one, not for a faded one', () => {
+  const sight = look({ ...flat, y: wallY + 60, pitch: 1.5 });
+  // Three pixels beside it, and 25.
+  const others = [name('beside', 500.6, wallY + 60), name('away', 505, wallY + 60)];
+  const unrelated = others.map((other) => ({ ...other, isRelated: false }));
+  const related = name('related', 500, wallY + 60);
+  const [x, y] = project(only(500, wallY + 60), sight)!;
+  const idAt = (right: number, ...names: ShownName[]) => nameAt([x + right, y], 14, placed(...names), sight, land)?.id;
+
+  expect(idAt(4, ...unrelated, { ...related, isRelated: true })).toBe('related');
+  expect(idAt(25, ...unrelated, { ...related, isRelated: true })).toBe('away');
+  // Otherwise none is faded, and the closest one counts.
+  expect(idAt(4, ...others, related)).toBe('beside');
+});
+
 test('a hidden name leaves its place to the next one that can be seen', () => {
   // A picture that also holds the top of the wall.
   const sight = sightOf(flat, { ...lens, y: 900 }, width, 1400, 1);
@@ -164,4 +196,7 @@ test('a hidden name leaves its place to the next one that can be seen', () => {
   const reach = Math.hypot(seen[0] - at[0], seen[1] - at[1]) + 1;
   expect(nameAt(at, reach, places, sight, land)?.id).toBe('seen');
   expect(nameAt(at, 2, places, sight, land)).toBeUndefined();
+
+  // A related name shows before the wall, and so can be pressed.
+  expect(nameAt(at, 2, placed({ ...hidden, isRelated: true }), sight, land)?.id).toBe('hidden');
 });

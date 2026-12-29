@@ -1,0 +1,29 @@
+.related-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.related-names button {
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #fff;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  text-align: start;
+}
+
+.related-names button:hover {
+  border-color: var(--accent);
+}
+
+.related-names span {
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 0.8125rem;
+}

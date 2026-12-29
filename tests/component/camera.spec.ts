@@ -1,9 +1,12 @@
 import { test, type Page } from '@playwright/test';
 import { languages } from '../../src/languages';
+import { mapSize } from '../../src/map/ground';
+import { metre } from '../../src/map/view';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
 import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
+import { heights, matrixOf, openMapAlone, settle, spotsOf, type KeptWindow } from './map-alone';
 
 test.describe.configure({ timeout: 3 * patience });
 // The camera then takes its new place at once.
@@ -106,7 +109,7 @@ async function cameraOf(page: Page) {
   return cameraFrom((await matricesOf(page)).at(-1)!, await sizeOf(page));
 }
 
-/** A photo of what the camera sees. */
+/** A photo of what the camera sees, with what can be told from it, and the camera at that moment. */
 async function showPicture(page: Page) {
   const show = (withPicture: boolean) =>
     page.evaluate((on) => {
@@ -118,11 +121,11 @@ async function showPicture(page: Page) {
   const { width, height } = page.viewportSize()!;
   await page.setViewportSize({ width, height: height - 1 });
   await expect.poll(async () => (await sizeOf(page)).height).toBeLessThan(height);
-  await cameraOf(page);
-  const photo = await measure(await photograph(page, 'canvas.map'));
+  const camera = await cameraOf(page);
+  const photo = await photograph(page, 'canvas.map');
   await show(false);
   await page.setViewportSize({ width, height });
-  return photo;
+  return { ...(await measure(photo)), photo, camera };
 }
 
 /** So close that nothing below reaches an edge of the valley, also on a narrow screen. */
@@ -537,14 +540,14 @@ test('the valley stays in sight however far the map is moved, zoomed, turned and
   };
 
   await pressOften('-');
-  await expectValley(0.1);
+  await expectValley(0.07); // 0.097 or more
   // To a corner of the map and then close, where the smallest part of the valley is in sight.
   for (const [right, down] of [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const) {
     await dragFar(right, down);
-    await expectValley(0.02); // 0.046 or more
+    await expectValley(0.02); // 0.074 or more
     await pressOften('+');
     await dragFar(right, down);
-    await expectValley(0.1); // 0.46 or more
+    await expectValley(0.1); // 0.32 or more
     await pressOften('-');
   }
 
@@ -623,6 +626,99 @@ test('the buttons bring the map closer, farther and back to the whole valley', a
     const { width, height } = (await button(name).boundingBox())!;
     expect(Math.min(width, height), name).toBeGreaterThanOrEqual(44);
   }
+});
+
+/** Points of the ground all along the border of the region, as the map has them: east, high, south. */
+function borderOfValley() {
+  const { columns, rows, metres } = heights;
+  const pointAt = (column: number, row: number) => [
+    (column / (columns - 1)) * mapSize.width,
+    metres[row * columns + column]! * metre,
+    (row / (rows - 1)) * mapSize.height,
+  ];
+  const isInside = (column: number, row: number) => metres[row * columns + column]! > 0;
+  const every = (step: number, end: number) => Array.from({ length: Math.ceil(end / step) }, (_, at) => at * step);
+  const ends = (cells: [column: number, row: number][]) => {
+    const inside = cells.filter((cell) => isInside(...cell));
+    // Not the outermost cells, which the coarser ground of phones cuts off.
+    return inside.length > 20 ? [inside.at(4)!, inside.at(-5)!] : [];
+  };
+  return [
+    ...every(10, columns).flatMap((column) => ends(every(1, rows).map((row) => [column, row]))),
+    ...every(10, rows).flatMap((row) => ends(every(1, columns).map((column) => [column, row]))),
+  ].map((cell) => pointAt(...cell));
+}
+
+test('from as far away as the map goes, the whole valley is in the picture', async ({ page }) => {
+  await openMap(page);
+  const button = (name: string) => page.getByRole('main').getByRole('button', { name, exact: true });
+  const start = await cameraOf(page);
+  let farthest = start;
+  for (let clicks = 0, before = 0; clicks < 20 && farthest.distance > before * 1.0001; clicks++) {
+    before = farthest.distance;
+    await button(texts.farther).click();
+    farthest = await cameraOf(page);
+  }
+  expect(farthest.distance / start.distance).toBeCloseTo(1.35, 2);
+  expectChange(start, farthest, ['distance']);
+  await page.mouse.move(...(await middleOf(page))(40, 30));
+  await page.mouse.wheel(0, 400);
+  expectChange(farthest, await cameraOf(page), []);
+
+  const { photo, camera } = await showPicture(page);
+  const { data, width, height } = await pixelsOf(photo);
+  /** The blue behind the map shows where nothing is drawn. */
+  const isDrawn = (x: number, y: number) => {
+    const [r, g, b] = data.subarray((y * width + x) * 3);
+    return x >= 0 && y >= 0 && x < width && y < height && !(r! < 40 && g! < 40 && b! > 215);
+  };
+  const around = [-2, -1, 0, 1, 2];
+  const missing = borderOfValley().filter((point) => {
+    const [x, y] = camera.place(point).map(Math.floor) as Point;
+    return !around.some((right) => around.some((down) => isDrawn(x + right, y + down)));
+  });
+  expect(missing.map((point) => point.map(Math.round)), 'points of the border that are not in the picture').toEqual([]);
+
+  await button(texts.wholeValley).click();
+  expectChange(start, await cameraOf(page), []);
+});
+
+test('names all over the valley show in the part that a card would leave free on a tablet, and "whole valley" brings back the start view', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await openMapAlone(page);
+  const size = await sizeOf(page);
+  const camera = async () => {
+    await settle(page);
+    return cameraFrom(await matrixOf(page), size);
+  };
+  const start = await camera();
+
+  const places = [{ x: 60, y: 330 }, { x: 940, y: 330 }];
+  const part = { left: 0, top: 72, right: 684, bottom: size.height };
+  await page.evaluate(
+    ([places, part]) => (window as unknown as KeptWindow).kept.map.flyToAll(places, part),
+    [places, part] as const,
+  );
+  const far = await camera();
+  expect(far.distance / start.distance).toBeGreaterThan(1.4);
+  for (const [x] of await spotsOf(page, places)) {
+    expect(x).toBeGreaterThan(part.left + 20);
+    expect(x).toBeLessThan(part.right - 20);
+  }
+
+  await canvasOf(page).focus();
+  await page.keyboard.press('-');
+  expectChange(far, await camera(), []);
+  await page.mouse.move(300, 400);
+  await canvasOf(page).evaluate((canvas) => {
+    canvas.addEventListener('wheel', () => (document.title = 'Turned'), { once: true });
+  });
+  await page.mouse.wheel(0, 300);
+  await expect(page).toHaveTitle('Turned');
+  expectChange(far, await camera(), []);
+
+  await page.evaluate(() => (window as unknown as KeptWindow).kept.map.flyHome());
+  expectChange(start, await camera(), []);
 });
 
 test('the buttons lie on the map in low windows too', async ({ page }) => {

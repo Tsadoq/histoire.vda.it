@@ -1,0 +1,81 @@
+/* From one page to the next, the browser moves the valley of the first to its place on the second. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+.scene.names img,
+.still {
+  view-transition-name: var(--valley);
+  view-transition-class: valley;
+}
+
+/* What lies on them. */
+.scene.names .drawing,
+.map {
+  view-transition-name: var(--cover);
+  view-transition-class: cover;
+}
+
+/*
+ * In a later scene the valley takes part unseen. Chromium leaves a hidden picture out, and the valley of the map would
+ * appear at once. WebKit does not count the opacity of what is around a picture.
+ */
+:root:active-view-transition .scene.names .pictures {
+  visibility: visible !important;
+
+  * {
+    opacity: inherit;
+  }
+}
+
+/* During the change this picture stands for the valley, also when the visitor has moved the map. */
+:root:active-view-transition .still {
+  visibility: visible;
+  transition: none;
+}
+
+/* The valley moves above the rest of its page and would cover what lies on it, which therefore comes afterwards. */
+:root:active-view-transition main :is(.filter-bar, .sentence-area, .side-panel, .card, .map-labels, .map-buttons, .map-message) {
+  opacity: 0;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.5s;
+}
+
+::view-transition-old(.valley),
+::view-transition-new(.valley) {
+  height: 100%;
+}
+
+/* Stays whole under the new one, which WebKit may not paint in time. */
+:root:not(:has(.journey))::view-transition-old(.valley) {
+  animation-name: none;
+}
+
+/* On the way back it goes late: a later scene has another valley, which shows as this one fades. */
+:root:has(.journey)::view-transition-old(.valley) {
+  animation-timing-function: ease-in;
+}
+
+::view-transition-new(.valley) {
+  /* The browser animates this too, to add the shades of the two up. */
+  mix-blend-mode: normal !important;
+}
+
+/* It would not move with the valley. Alone it shows, or it would blink when the language changes. */
+::view-transition-old(.cover),
+::view-transition-new(.cover) {
+  display: none;
+}
+
+::view-transition-new(.cover):only-child {
+  display: block;
+}
+
+::view-transition-old(*):only-child,
+::view-transition-new(*):only-child {
+  animation-name: none;
+}

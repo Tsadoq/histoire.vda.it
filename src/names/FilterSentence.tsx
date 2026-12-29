@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Language } from '../languages';
 import { written } from '../number';
 import CloseButton from './CloseButton';
+import ColourChoice from './ColourChoice';
+import type { Paint } from './colours';
 import { useCloseOnEscape, useCloseOutside } from './closing';
 import {
   countValues,
@@ -25,6 +27,7 @@ interface Props {
   names: FilterNames;
   language: Language;
   texts: FilterTexts;
+  paint: Paint;
 }
 
 const wordId = (group: Group, at: number) => `sentence-${group}-${at}`;
@@ -36,7 +39,7 @@ const markAtStart = /^[,.]/;
 const capitalised = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /** The filter as a sentence, in which each marked word opens a list of the values that can take its place. */
-export default function FilterSentence({ state, names, language, texts }: Props) {
+export default function FilterSentence({ state, names, language, texts, paint }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
   /** The word whose list is open, by its place among the words of its group. */
@@ -116,7 +119,11 @@ export default function FilterSentence({ state, names, language, texts }: Props)
     const at = value ? choice[group].indexOf(value) : 0;
     const expanded = open?.group === group && Math.min(open.at, lastOf(group)) === at;
     return (
-      <span key={wordId(group, at)} class={value ? 'sentence-word chosen' : 'sentence-word'}>
+      <span
+        key={wordId(group, at)}
+        class={value ? 'sentence-word chosen' : 'sentence-word'}
+        style={value && paint(group, value)}
+      >
         <button
           id={wordId(group, at)}
           class="sentence-open"
@@ -175,30 +182,34 @@ export default function FilterSentence({ state, names, language, texts }: Props)
             <h2 id="sentence-list-title">{filter.headings[open.group]}</h2>
             <CloseButton label={closeText} onClick={close} />
           </header>
-          <ul
-            ref={list}
-            role="listbox"
-            aria-labelledby="sentence-list-title"
-            aria-multiselectable
-            aria-activedescendant={optionId(active)}
-            tabIndex={0}
-            onKeyDown={press}
-          >
-            {options!.map(({ value, text, count, chosen, empty }, at) => (
-              <li
-                key={value}
-                id={optionId(at)}
-                class={at === active ? 'active' : undefined}
-                role="option"
-                aria-selected={chosen}
-                aria-disabled={empty || undefined}
-                onClick={() => choose(at)}
-              >
-                {capitalised(text)}
-                {count !== undefined && <small> {written(language, count)}</small>}
-              </li>
-            ))}
-          </ul>
+          {/* In a low window both scroll together, or the options would have too little room. */}
+          <div class="sentence-options">
+            <ColourChoice state={state} texts={texts.names} />
+            <ul
+              ref={list}
+              role="listbox"
+              aria-labelledby="sentence-list-title"
+              aria-multiselectable
+              aria-activedescendant={optionId(active)}
+              tabIndex={0}
+              onKeyDown={press}
+            >
+              {options!.map(({ value, text, count, chosen, empty }, at) => (
+                <li
+                  key={value}
+                  id={optionId(at)}
+                  class={at === active ? 'active' : undefined}
+                  role="option"
+                  aria-selected={chosen}
+                  aria-disabled={empty || undefined}
+                  onClick={() => choose(at)}
+                >
+                  {capitalised(text)}
+                  {count !== undefined && <small> {written(language, count)}</small>}
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       )}
     </div>

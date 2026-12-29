@@ -3,15 +3,16 @@ import Page from '../../../layouts/Page.astro';
 import { getStaticPaths } from '../../../languages';
 import App from '../../../names/App';
 import { texts } from '../../../texts';
+import '../../../styles/transition.css';
 
 export { getStaticPaths };
 
 const { lang } = Astro.params;
-const { home, names, themes, kinds, languageGroups, languageNotKnown } = texts[lang];
+const { home, names, themes, kinds, languageGroups, languageNotKnown, noPoint } = texts[lang];
 ---
 
 <Page lang={lang} title={home.pages.names.title} fullScreen>
-  <App language={lang} texts={names} values={{ themes, kinds, languageGroups, languageNotKnown }} client:load />
+  <App language={lang} texts={names} values={{ themes, kinds, languageGroups, languageNotKnown, noPoint }} client:load />
   <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </Page>
 

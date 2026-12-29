@@ -1,0 +1,16 @@
+.colour-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--soft);
+  font: var(--text-small) var(--font-geologica);
+}
+
+.colour-choice .switch {
+  flex-wrap: wrap;
+}
+
+.colour-choice label {
+  padding: 0 12px;
+}

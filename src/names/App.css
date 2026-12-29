@@ -7,8 +7,26 @@
   width: 100%;
 }
 
+/*
+ * As large as the room allows, without the empty part at the top of the picture. The picture of the home page has none,
+ * and the browser lays one on the other when the page opens.
+ */
 .still {
-  object-fit: contain;
+  --empty: 0.08;
+  --rest: calc(1 - var(--empty));
+  inset: var(--top) 0 0;
+  width: min(100cqw, (100cqh - var(--top)) * var(--shape));
+  margin: auto;
+  aspect-ratio: calc(var(--shape) / var(--rest));
+  object-fit: cover;
+  object-position: bottom;
+  translate: 0 calc(50% * var(--empty) / var(--rest));
+}
+
+@media (max-width: 860px) {
+  .still {
+    --empty: 0.02;
+  }
 }
 
 /* Stays under the canvas until that covers it, or the background would shine through both. */

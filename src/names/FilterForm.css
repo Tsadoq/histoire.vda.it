@@ -3,46 +3,7 @@
   position: absolute;
   top: 18px;
   right: 24px;
-  display: flex;
-  padding: 3px;
-  border-radius: 23px;
-  background: #e3e3e8;
   box-shadow: var(--lifted);
-}
-
-.filter-form label {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 20px;
-  font-weight: 500;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.filter-form label:has(:checked) {
-  background: #fff;
-}
-
-/* Stays in its place, so that a screen reader and a finger find it there. */
-.filter-form input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border-radius: 20px;
-  appearance: none;
-  cursor: inherit;
-}
-
-@media (hover: hover) {
-  .filter-form label:hover {
-    color: var(--accent);
-  }
 }
 
 @media (max-width: 860px) {

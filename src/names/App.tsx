@@ -3,19 +3,24 @@ import type { Language } from '../languages';
 import { zoomStep } from '../map/input';
 import { load, startMap, type MapState, type NamesMap } from '../map/map';
 import { grey, type ShownName } from '../map/points';
-import { smallScreen, startTop } from '../map/view';
+import { smallScreen, starts, startTop } from '../map/view';
 import smallAvif from '../pictures/map-small.avif';
 import smallWebp from '../pictures/map-small.webp';
 import wideAvif from '../pictures/map-wide.avif';
 import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
 import Card from './Card';
+import { openColours } from './colours';
+import CutView from './CutView';
 import FilterButtons from './FilterButtons';
 import FilterForm from './FilterForm';
 import FilterSentence from './FilterSentence';
-import { filterNames, type FilterNames } from './filter';
+import { filterNames, groups, valuesOf, type FilterNames } from './filter';
 import Icon from './Icon';
 import NameList from './NameList';
+import type { RelatedColumns } from './related';
+import RelatedNames, { useRelated } from './RelatedNames';
+import { markRelated, useRelatedOnMap } from './relatedOnMap';
 // With its ending, or a disk that ignores case gives `search.ts`.
 import Search from './Search.tsx';
 import { openState, type State } from './state';
@@ -24,7 +29,7 @@ import './App.css';
 interface Props {
   language: Language;
   texts: Texts['names'];
-  values: Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown'>;
+  values: Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown' | 'noPoint'>;
 }
 
 /** What the map needs of `names.json`: a list for each column, with one entry for each name. */
@@ -62,7 +67,7 @@ const wellKnown = new Set([
  * The names that have a position. The best known, then municipalities, then the highest peaks come first, so they are
  * written first.
  */
-function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNames): ShownName[] {
+function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNames): (ShownName & { row: number })[] {
   return id
     .flatMap((id, row) => {
       const [across, down] = [x[row], y[row]];
@@ -71,7 +76,7 @@ function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNam
       const first = wellKnown.has(name[row]!) ? 20_000 : 0;
       const rank = first + (kind === 'municipality' ? 10_000 : kind === 'peak' ? height[row]! : 0);
       const approximate = words.status[status[row]!] === 'approximate';
-      return [{ id, name: name[row]!, x: across, y: down, approximate, colour: grey, rank }];
+      return [{ row, id, name: name[row]!, x: across, y: down, approximate, colour: grey, rank }];
     })
     .sort((a, b) => b.rank - a.rank);
 }
@@ -80,9 +85,12 @@ function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNam
 type Names = Parameters<typeof openState>[0] &
   FilterNames &
   MapNames &
+  RelatedColumns &
   Parameters<typeof Search>[0]['names'] &
   Parameters<typeof NameList>[0]['names'] &
   Parameters<typeof Card>[0]['names'];
+
+const wide = starts.wide.picture;
 
 /** The program of the names page. */
 export default function App({ language, texts, values }: Props) {
@@ -94,8 +102,8 @@ export default function App({ language, texts, values }: Props) {
   const [opened, setOpened] = useState<{ names: Names; state: ReturnType<typeof openState> } | null>();
   // Draws the page again after every change of the state.
   const [, setNow] = useState<State>();
+  const [colours] = useState(openColours);
   const choose = useRef((_id: string) => {});
-  choose.current = (id) => opened?.state.set({ name: id });
 
   useEffect(() => {
     startMap(canvas.current!, setMap, { labels: labels.current!, choose: (id) => choose.current(id) }).then((started) => {
@@ -107,7 +115,11 @@ export default function App({ language, texts, values }: Props) {
     load<Names>('/data/names.json', (file) => file.json()).then(
       (names) => {
         const state = openState(names);
-        state.subscribe(setNow);
+        colours.follow(state.get());
+        state.subscribe((next) => {
+          colours.follow(next);
+          setNow(next);
+        });
         setOpened({ names, state });
       },
       () => setOpened(null),
@@ -116,13 +128,30 @@ export default function App({ language, texts, values }: Props) {
 
   const onMap = useMemo(() => opened && namesOnMap(opened.names), [opened]);
   const now = opened?.state.get();
+  const found = useRelated(opened?.names, now?.view === 'related' ? now.name : undefined);
+  const { related } = found;
+  // A related name opens in the same view, from the map and from the card.
+  choose.current = (name) => opened?.state.set({ name, ...(related?.names.includes(name) && { view: 'related' }) });
+
+  /** Missing without a position. */
+  const openName = onMap?.find(({ id }) => id === now?.name);
+  const hasGround = openName && camera.current?.hasGround(openName.x, openName.y);
+  const canCut = !!hasGround && map !== 'notAvailable';
+
   useEffect(() => {
     if (map !== 'drawn' || !now) return;
     const { names } = opened!;
-    const shown = new Set(filterNames(names, now).map((row) => names.id[row]));
-    // The open name has its point also when the filter leaves it out.
-    camera.current?.show(onMap!.filter(({ id }) => shown.has(id) || id === now.name), now.name);
-  }, [map, onMap, now]);
+    // The open name and those related to it have their points also when the filter leaves them out.
+    const shown = new Set([now.name, ...(related?.names ?? []), ...filterNames(names, now).map((row) => names.id[row])]);
+    const points = onMap!
+      .filter(({ id }) => shown.has(id))
+      .map((point) => ({ ...point, colour: colours.of(valuesOf(names, point.row)[now.colourBy]) }));
+    const isFiltered = groups.some((group) => now[group].length > 0);
+    const viewUsesMap = (!!now.name && now.view === 'related') || (canCut && now.view === 'cut');
+    camera.current?.show(markRelated(points, now.name, related, isFiltered), now.name);
+    camera.current?.mute(isFiltered || viewUsesMap);
+  }, [map, onMap, now, related, canCut]);
+  useRelatedOnMap(map === 'drawn' ? camera.current : undefined, onMap, now?.name, related);
 
   useEffect(() => {
     // A panel that the visitor has opened in the meantime stays.
@@ -142,8 +171,9 @@ export default function App({ language, texts, values }: Props) {
         <source media={smallScreen} type="image/webp" srcset={smallWebp.src} />
         <source type="image/avif" srcset={wideAvif.src} />
         <img
+          id="still"
           class={map === 'drawn' ? 'still replaced' : 'still'}
-          style={{ top: startTop, height: `calc(100% - ${startTop}px)` }}
+          style={{ '--top': `${startTop}px`, '--shape': wide.width / wide.height }}
           src={wideWebp.src}
           alt=""
           fetchpriority="high"
@@ -159,7 +189,7 @@ export default function App({ language, texts, values }: Props) {
             texts={{ ...values, names: texts }}
           />
           <FilterForm state={opened.state} texts={texts.filter.form} />
-          <Filter {...opened} language={language} texts={{ ...values, names: texts }} />
+          <Filter {...opened} paint={colours.paint} language={language} texts={{ ...values, names: texts }} />
         </>
       )}
       <canvas
@@ -177,7 +207,13 @@ export default function App({ language, texts, values }: Props) {
           <button aria-label={texts.map.farther} onClick={() => camera.current!.flyBy({ closer: 1 / zoomStep })}>
             <Icon path="M3 10h14" />
           </button>
-          <button aria-label={texts.map.wholeValley} onClick={() => camera.current!.flyHome()}>
+          <button
+            aria-label={texts.map.wholeValley}
+            onClick={() => {
+              opened?.state.set({ name: undefined });
+              camera.current!.flyHome();
+            }}
+          >
             <Icon path="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5" />
           </button>
         </div>
@@ -187,7 +223,23 @@ export default function App({ language, texts, values }: Props) {
           {problem}
         </p>
       )}
-      {opened && <Card {...opened} language={language} texts={{ ...values, names: texts }} />}
+      {opened && (
+        <Card
+          {...opened}
+          language={language}
+          texts={{ ...values, names: texts }}
+          hasGround={hasGround}
+          cut={canCut && <CutView map={camera.current!} name={openName!} texts={texts.cut} />}
+        >
+          <RelatedNames
+            {...found}
+            names={opened.names}
+            texts={texts}
+            language={language}
+            open={choose.current}
+          />
+        </Card>
+      )}
     </>
   );
 }

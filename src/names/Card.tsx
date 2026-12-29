@@ -5,8 +5,10 @@ import { written } from '../number';
 import type { Texts } from '../texts';
 import CloseButton from './CloseButton';
 import { useExplanations, type Explanation } from './explanations';
+import Failed from './Failed';
 import OldWord from './OldWord';
-import type { openState } from './state';
+import type { openState, State } from './state';
+import Steps from './Steps';
 import './Card.css';
 
 type Kind = keyof Texts['kinds'];
@@ -19,15 +21,26 @@ interface Props {
     kind: number[];
     height: (number | null)[];
     status: number[];
-    words: { kind: Kind[]; status: string[] };
+    agreement: number[];
+    words: { kind: Kind[]; status: string[]; agreement: string[] };
   };
-  texts: Pick<Texts, 'names' | 'themes' | 'kinds' | 'languageGroups'>;
+  texts: Pick<Texts, 'names' | 'themes' | 'kinds' | 'languageGroups' | 'noPoint'>;
   language: Language;
+  /** Whether the terrain reaches the open name. Missing without a position, and until the map has loaded. */
+  hasGround?: boolean;
+  /** What the view of the cut shows, where the ground can be opened. */
+  cut?: ComponentChildren;
+  /** What the view of the related names shows. */
+  children?: ComponentChildren;
 }
 
 /** The card of the open name. Without one it shows nothing. */
-export default function Card({ state, ...rest }: Props) {
-  const [{ name: id, explanation }, setNow] = useState(state.get);
+export default function Card(props: Props) {
+  const { state, names, texts, cut } = props;
+  const [now, setNow] = useState(state.get);
+  const { name: id } = now;
+  // The map can go while the cut is open, and a step back can ask for one that is not there.
+  const view = now.view === 'cut' && !cut ? 'explanation' : now.view;
   const section = useRef<HTMLElement>(null);
   /** What had the focus before the card opened. */
   const before = useRef<HTMLElement>(null);
@@ -59,7 +72,6 @@ export default function Card({ state, ...rest }: Props) {
 
   if (!id) return null;
 
-  const { names, texts } = rest;
   const row = names.id.indexOf(id);
   const name = names.name[row]!;
   return (
@@ -69,8 +81,9 @@ export default function Card({ state, ...rest }: Props) {
       style={{ '--longest-word': Math.max(...name.split(/[ -]/).map((word) => word.length)) }}
       aria-label={name}
       tabIndex={-1}
+      data-view={view}
     >
-      <OpenCard key={id} row={row} number={explanation} {...rest} />
+      <OpenCard key={id} row={row} now={{ ...now, view }} {...props} />
       <CloseButton label={texts.names.close} onClick={close} />
     </section>
   );
@@ -85,14 +98,16 @@ function returnFocus(card: HTMLElement | null, before: HTMLElement | null) {
   if (isInCard()) document.querySelector<HTMLElement>('canvas.map')!.focus();
 }
 
-interface OpenProps extends Omit<Props, 'state'> {
+interface OpenProps extends Props {
   /** Where the names have it. */
   row: number;
-  /** Which of its explanations shows, from 0. */
-  number: number;
+  now: State;
 }
 
-function OpenCard({ row, number, names, texts, language }: OpenProps) {
+const views = ['explanation', 'related', 'cut'] as const;
+
+function OpenCard({ row, now, state, names, texts, language, hasGround, cut, children }: OpenProps) {
+  const { explanation: number, view } = now;
   const { explanations, hasFailed, tryAgain } = useExplanations(names.id[row]!, language);
   const kind = names.words.kind[names.kind[row]!]!;
   const explanation = explanations?.[number];
@@ -100,6 +115,21 @@ function OpenCard({ row, number, names, texts, language }: OpenProps) {
 
   return (
     <div class="card-content">
+      <div class="card-views" role="group" aria-label={card.views.label}>
+        {views.filter((each) => each !== 'cut' || cut).map((each) => (
+          <button
+            key={each}
+            aria-pressed={each === view}
+            onClick={({ currentTarget }) => {
+              // A screen reader or voice control can press it while the focus is in the filter, which may hide now.
+              currentTarget.focus();
+              state.set({ view: each });
+            }}
+          >
+            {card.views[each]}
+          </button>
+        ))}
+      </div>
       <OldWord
         // Starts anew with each explanation, and when the first one has come.
         key={explanation ? number : 'none'}
@@ -108,38 +138,51 @@ function OpenCard({ row, number, names, texts, language }: OpenProps) {
         name={names.name[row]!}
         text={card.oldWord}
       />
-      <Height names={names} row={row} text={texts.names.cut.height} language={language} />
-      <div aria-live="polite">
-        {explanation && <ShownExplanation key={number} explanation={explanation} kind={kind} texts={texts} />}
-        {hasFailed && (
-          <>
-            <p class="card-message">{card.failed}</p>
-            <button
-              class="card-again"
-              onClick={({ currentTarget }) => {
-                // The button goes away, and would take the focus with it.
-                currentTarget.closest('section')!.focus();
-                tryAgain();
-              }}
-            >
-              {texts.names.tryAgain}
-            </button>
-          </>
-        )}
-        {!explanations && !hasFailed && <p class="card-message card-loading">{card.loading}</p>}
+      {view === 'cut' && cut}
+      <Height names={names} row={row} text={texts.names.cut.height} language={language} now={now} />
+      {/* Hidden and not taken away, so that it comes back as the visitor left it. */}
+      <div hidden={view !== 'explanation'}>
+        <Reason names={names} row={row} texts={texts} hasGround={hasGround} />
+        <div aria-live="polite">
+          {explanations && (
+            <Steps
+              explanations={explanations}
+              number={number}
+              isDisputed={names.words.agreement[names.agreement[row]!] === 'conflicting'}
+              choose={(explanation) => state.set({ explanation })}
+              show={(at) => <ShownExplanation key={at} explanation={explanations[at]!} kind={kind} texts={texts} />}
+              texts={card}
+            />
+          )}
+          {hasFailed && <Failed text={card.failed} again={texts.names.tryAgain} tryAgain={tryAgain} />}
+          {!explanations && !hasFailed && <p class="card-message card-loading">{card.loading}</p>}
+        </div>
       </div>
+      {view === 'related' && children}
     </div>
   );
 }
 
-/** Nothing for water, mostly streams and glaciers without a single height, and where the position is not exact. */
-function Height({ names, row, text, language }: Pick<Props, 'names' | 'language'> & { row: number; text: string }) {
+/**
+ * Nothing for water, mostly streams and glaciers without a single height. Where the position is not exact, only the view
+ * of the cut shows it.
+ */
+function Height({ names, row, text, language, now: { view } }: Pick<OpenProps, 'names' | 'row' | 'language' | 'now'> & { text: string }) {
   const { height, status, kind, words } = names;
-  const isExact = words.status[status[row]!] === 'located' && words.kind[kind[row]!] !== 'water';
+  const isExact = words.status[status[row]!] === 'located';
+  const isShown = words.kind[kind[row]!] !== 'water' && (view === 'cut' || (view === 'explanation' && isExact));
   // `names.json` has 0 for a place outside the terrain.
-  return isExact && height[row] ? (
+  return isShown && height[row] ? (
     <p class="card-height">{text.replace('{height}', written(language, height[row]))}</p>
   ) : null;
+}
+
+/** Says why the name has no point, or else why the ground cannot be opened there. */
+function Reason({ names, row, texts, hasGround }: Pick<OpenProps, 'names' | 'row' | 'texts' | 'hasGround'>) {
+  const { status, words } = names;
+  const noPoint: Record<string, string> = texts.noPoint;
+  const reason = noPoint[words.status[status[row]!]!] ?? (hasGround === false && texts.names.cut.outside);
+  return reason ? <p class="card-note">{reason}</p> : null;
 }
 
 interface ExplanationProps {

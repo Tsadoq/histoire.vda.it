@@ -483,7 +483,7 @@ for (const form of ['buttons', 'sentence']) {
     await page.goto('/fr/noms-et-origines/#theme=animal&theme=plant&theme=event_or_legend&kind=mountain&language=latin');
     await rowsOf(page, 'fr').first().getByRole('button').click();
     const card = page.getByRole('main').getByRole('region');
-    await expect(card.locator('.card-text')).toBeVisible();
+    await expect(card.locator('.card-text').first()).toBeVisible();
     const message = page.getByText(texts.fr.names.map.notAvailable, { exact: true });
     const filter = page.getByRole('main').locator(form === 'sentence' ? '.sentence' : '.filter-line');
     const cross = { name: texts.fr.names.close, exact: true };
