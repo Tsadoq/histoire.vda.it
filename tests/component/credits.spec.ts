@@ -146,12 +146,14 @@ for (const language of languages) {
       }
     });
 
-    test('leads to the names of the map, which are under the ODbL too', async ({ page, request }) => {
+    test('says that the files made from the place names are under the ODbL too', async ({ page, request }) => {
       const file = entry(page, 'Aosta Valley Place Names').getByRole('link', { name: 'names.json', exact: true });
 
       await expect(main(page).getByText(credits.namesFile.replace('{file}', 'names.json'))).toBeVisible();
       await expect(file).toHaveAttribute('href', '/data/names.json');
-      expect((await request.get('/data/names.json')).status()).toBe(200);
+      for (const served of ['names.json', 'families.json', `explanations/${language}/00.json`]) {
+        expect((await request.get(`/data/${served}`)).status(), served).toBe(200);
+      }
     });
 
     test('names the sources without a licence, and shows none for them', async ({ page }) => {

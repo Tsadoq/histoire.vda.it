@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import explanations
+import families
 import fetch
 import font
 import heights
@@ -20,6 +21,7 @@ STEPS: list[Callable[[dict[str, Any], Path], None]] = [
     heights.write_heights,
     names.write_names,
     explanations.write_explanations,
+    families.write_families,
 ]
 
 

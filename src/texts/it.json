@@ -363,7 +363,7 @@
     "licence": "Licenza",
     "termsOfUse": "Condizioni d’uso",
     "modified": "Dati modificati",
-    "namesFile": "La mappa usa una versione ridotta di questi dati, con l’aggiunta delle quote, anch’essa con licenza ODbL: {file}",
+    "namesFile": "La mappa usa una versione ridotta di questi dati, nella quale sono state aggiunte le quote e sono stati raggruppati i nomi che derivano dalla stessa parola. I file di questa versione hanno anch’essi licenza ODbL, per esempio {file}",
     "corrections": "Per segnalare un errore, scrivi a {email}.",
     "uses": {
       "placeNames": "Nomi, spiegazioni e posizioni dei luoghi",

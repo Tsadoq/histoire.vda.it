@@ -363,7 +363,7 @@
     "licence": "Licence",
     "termsOfUse": "Conditions d’utilisation",
     "modified": "Données modifiées",
-    "namesFile": "La carte utilise une version réduite de ces données, avec les altitudes ajoutées, elle aussi sous licence ODbL : {file}",
+    "namesFile": "La carte utilise une version réduite de ces données, dans laquelle les altitudes ont été ajoutées et les noms issus du même mot regroupés. Les fichiers de cette version sont eux aussi sous licence ODbL, par exemple {file}",
     "corrections": "Pour signaler une erreur, écrivez à {email}.",
     "uses": {
       "placeNames": "Noms, explications et positions des lieux",

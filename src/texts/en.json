@@ -363,7 +363,7 @@
     "licence": "Licence",
     "termsOfUse": "Terms of use",
     "modified": "Data modified",
-    "namesFile": "The map uses a shorter version of this data, with heights added, which is also under the ODbL: {file}",
+    "namesFile": "The map uses a shorter version of this data, with heights added and names that come from the same word grouped. The files of this version are also under the ODbL, for example {file}",
     "corrections": "To report a mistake, write to {email}.",
     "uses": {
       "placeNames": "Names, explanations and positions of places",
