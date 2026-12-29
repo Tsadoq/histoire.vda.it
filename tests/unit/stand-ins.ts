@@ -171,7 +171,7 @@ interface JobResult {
   outputs: Record<string, string>;
 }
 
-// GitHub reads a missing output as an empty text.
+// GitHub reads a missing output or variable as an empty text.
 const outputs = (values = {}) => new Proxy(values, { get: (all: any, name) => all[name] ?? '' });
 
 /** Reads GitHub's expressions, whose operators and texts mean the same in JavaScript. `results` are those before. */
@@ -226,7 +226,7 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
     for (const { id } of job.steps) {
       if (id) steps[id] = { outcome: 'skipped', conclusion: 'skipped', outputs: outputs() };
     }
-    const { fill, holds } = reader({ steps, needs, secrets, github, runner: { temp: folder } }, () => [result]);
+    const { fill, holds } = reader({ steps, needs, secrets, vars: outputs(), github, runner: { temp: folder } }, () => [result]);
     // Each job gets a new machine, without what the job before installed or built.
     if (Object.keys(needs).length > 0) {
       for (const left of ['uv-installed', 'public', 'wrangler.ndjson']) {

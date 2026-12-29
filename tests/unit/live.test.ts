@@ -143,7 +143,7 @@ test('the actions are those of the pull request, and an old run that is started 
 
   expect(checkout).toEqual({
     uses: checkoutInPullRequest!.uses,
-    with: { ...checkoutInPullRequest!.with, ref: 'main' },
+    with: { 'persist-credentials': false, ref: 'main' },
   });
   expect(others).toEqual(othersInPullRequest);
 });

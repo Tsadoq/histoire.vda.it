@@ -5,7 +5,7 @@ const address = mergedPullRequest.previewUrl;
 
 // Compared as a whole: GitHub stops at the first step that fails, unless a key such as `if` or
 // `continue-on-error` says otherwise, and a key such as `env` could hand the secrets to every step.
-test('each level starts only after the one before it, and only the upload gets the secrets', () => {
+test('each level starts only after the one before it, and each secret goes to one step only', () => {
   const env = { SITE_URL: '${{ steps.upload.outputs.url }}' };
 
   expect(pullRequest).toEqual({
@@ -18,8 +18,14 @@ test('each level starts only after the one before it, and only the upload gets t
       test: {
         'runs-on': expect.any(String),
         'timeout-minutes': expect.any(Number),
+        // The second right lets the last step ask GitHub for a token, with which it signs in to Anthropic.
+        permissions: { contents: 'read', 'id-token': 'write' },
         steps: [
-          { uses: expect.stringMatching(/^actions\/checkout@/), with: { 'persist-credentials': false } },
+          {
+            uses: expect.stringMatching(/^actions\/checkout@/),
+            // With the commit before the merge, so that the last step can tell what the pull request changes.
+            with: { 'persist-credentials': false, 'fetch-depth': 2 },
+          },
           { uses: expect.stringMatching(/^actions\/setup-node@/), with: expect.anything() },
           { uses: expect.stringMatching(/^astral-sh\/setup-uv@/), with: expect.anything() },
           { run: 'npm ci' },
@@ -41,6 +47,18 @@ test('each level starts only after the one before it, and only the upload gets t
           },
           { run: 'npm run test:smoke', env },
           { run: 'npm run test:e2e', env },
+          {
+            name: expect.any(String),
+            // Names, not keys: none of them opens anything.
+            env: {
+              ...env,
+              ANTHROPIC_FEDERATION_RULE_ID: '${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}',
+              ANTHROPIC_ORGANIZATION_ID: '${{ vars.ANTHROPIC_ORGANIZATION_ID }}',
+              ANTHROPIC_SERVICE_ACCOUNT_ID: '${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}',
+              ANTHROPIC_WORKSPACE_ID: '${{ vars.ANTHROPIC_WORKSPACE_ID }}',
+            },
+            run: 'node scripts/inspect.ts',
+          },
         ],
       },
     },

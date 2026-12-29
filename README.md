@@ -15,6 +15,29 @@ npm run build
 
 `npm run test:e2e` fails when a page downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
 
+## The look at the changed pages
+
+The last step for a pull request, `scripts/inspect.ts`, takes pictures of the pages that the change touches, on a desktop and a phone, and asks Claude Sonnet for visible faults: cut text, a missing part, an overlap, unreadable text. A change to shared code touches every page.
+
+No key is stored for this. The step shows Claude a token in which GitHub states the repository and the event, and gets access for a few minutes ([Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)). In the [Claude Console](https://platform.claude.com) this needs an issuer for GitHub Actions, a service account, a workspace of its own with a monthly spend limit, and a federation rule that accepts only pull requests of this repository, with the audience `https://api.anthropic.com` and the scope `workspace:inference`, which allows calls to the models and nothing else. The rule must be for that one workspace: with a rule for all, a pull request could choose another, where the limit does not hold. Four repository variables, which are not secret, name them:
+
+| Variable | Content |
+| --- | --- |
+| `ANTHROPIC_FEDERATION_RULE_ID` | the id of the rule, `fdrl_…` |
+| `ANTHROPIC_ORGANIZATION_ID` | the id of the organization in the Claude Console |
+| `ANTHROPIC_SERVICE_ACCOUNT_ID` | the id of the service account, `svac_…` |
+| `ANTHROPIC_WORKSPACE_ID` | the id of the workspace, `wrkspc_…` |
+
+Everyone who can push a branch to this repository can spend money on Claude, up to the limit of the workspace. So can the code of every package that the run installs, because GitHub gives the right to sign in to a whole job, not to one step.
+
+A look at every page sends 90 pictures and costs about 35 cents. When it finds faults, the second look costs again, so a run can reach about 95 cents. Each push to the pull request is a new run. These prices are calculated, not measured.
+
+- Red: two looks found the same kind of fault in the same picture, or a page did not open. The message names the page. Correct the fault, or run the job again if there is none.
+- A notice: only one look found the fault. It blocks nothing; open the page and see for yourself.
+- A warning: the look did not take place or did not finish, for example because the sign-in failed, the monthly limit is spent or the service failed. It blocks nothing, and the message says why.
+
+When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel, is not in the pictures until the script opens it. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
+
 ## The still picture of the map
 
 The names page shows a still picture until its 3D map is drawn. It is a photo of the map's own first frame, so that nothing jumps when the map takes its place. After a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`), take it again and commit the four files `src/pictures/map-*`:
@@ -37,7 +60,7 @@ npx wrangler deploy
 
 The last command makes `dist/` public at once and prints the address. `npx wrangler deploy --dry-run` shows what would be uploaded and needs no account.
 
-The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. This workflow and the one that runs after a merge need two repository secrets:
+The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. This workflow and the one that runs after a merge need these two repository secrets; the pull requests also need the variables for [the look at the changed pages](#the-look-at-the-changed-pages):
 
 | Secret | Content |
 | --- | --- |
@@ -46,7 +69,7 @@ The GitHub workflow for pull requests uploads each tested build to Cloudflare as
 
 That role can upload a version, put it online, go back to an older one, and connect the Worker to other storage of the account. It cannot create a Worker or change its domain. Everyone who can push a branch to this repository can use the token, also to put a version online before a merge.
 
-GitHub gives no secrets to a pull request from a fork or from Dependabot, so its run stops before the upload. To test it in full, first read the whole change, above all `.github/`, `scripts/`, `package.json`, the lock files, `wrangler.jsonc` and everything that the build and the tests run: from the next step on, its code runs with the token. Then push the commits of a fork to a new branch of this repository and open a pull request from it; on a branch of Dependabot, push a commit of your own.
+GitHub gives no secrets to a pull request from a fork or from Dependabot, so its run stops before the upload. To test it in full, first read the whole change, above all `.github/`, `scripts/`, `package.json`, the lock files, `wrangler.jsonc` and everything that the build and the tests run: from the next step on, its code runs with the token and can spend money on Claude. Then push the commits of a fork to a new branch of this repository and open a pull request from it; on a branch of Dependabot, push a commit of your own.
 
 After a merge, the workflow "Live site" puts the version that passed its tests in the pull request online. If there is none for exactly these files and the newest dataset release, it builds and tests `main` again first. Then it runs the smoke tests on histoire.vda.it.
 

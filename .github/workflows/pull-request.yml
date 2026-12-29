@@ -12,12 +12,19 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Up to ten of them wait for Claude in the last step.
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      # For the last step, which signs in to Claude as this workflow. GitHub gives it to a whole job, never to one step.
+      id-token: write
     steps:
       # Takes the merge with the target branch, which holds the same files later only if the pull request is up to date.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # With the commit before the merge, so that the last step can tell what the pull request changes.
+          fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -52,3 +59,13 @@ jobs:
       - run: npm run test:e2e
         env:
           SITE_URL: ${{ steps.upload.outputs.url }}
+
+      # A fault that two looks report or a page that does not open makes it red; a spent limit or a service that fails does not.
+      - name: Let Claude look at the changed pages
+        run: node scripts/inspect.ts
+        env:
+          SITE_URL: ${{ steps.upload.outputs.url }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
