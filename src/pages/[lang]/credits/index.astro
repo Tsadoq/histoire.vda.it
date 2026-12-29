@@ -1,4 +1,5 @@
 ---
+import MailLink from '../../../components/MailLink.astro';
 import TextWithLink from '../../../components/TextWithLink.astro';
 import Page from '../../../layouts/Page.astro';
 import { getStaticPaths, type Language } from '../../../languages';
@@ -10,10 +11,13 @@ const { lang } = Astro.params;
 const { credits, frame } = texts[lang];
 const { uses, changes, ownWork } = credits;
 
-const mail = 'mail@histoire.vda.it';
 const odbl = { name: 'ODbL 1.0', url: 'https://opendatacommons.org/licenses/odbl/1-0/' };
 const by = { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' };
 const bySa = { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/' };
+const polyForm = {
+  name: 'PolyForm Noncommercial 1.0.0',
+  url: 'https://polyformproject.org/licenses/noncommercial/1.0.0',
+};
 const swisstopo = 'https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices';
 
 // The licence of BD TOPO asks for the date of the data: this edition was the current one when it was read.
@@ -164,7 +168,7 @@ const sources: Source[] = [
                 <a href={licence.url}>{licence.name}</a>
               </p>
               {change && <p>{credits.modified}. {change}.</p>}
-              {file && <TextWithLink text={file.text} href={file.url} link={file.name} />}
+              {file && <TextWithLink text={file.text}><a href={file.url}>{file.name}</a></TextWithLink>}
             </div>
           )}
         </li>
@@ -173,14 +177,10 @@ const sources: Source[] = [
 
     <section>
       <h2>{frame.siteTitle}</h2>
-      <TextWithLink
-        text={ownWork.licence}
-        href="https://polyformproject.org/licenses/noncommercial/1.0.0"
-        link="PolyForm Noncommercial 1.0.0"
-      />
+      <TextWithLink text={ownWork.licence}><a href={polyForm.url}>{polyForm.name}</a></TextWithLink>
       <p>{ownWork.notCovered}</p>
-      <TextWithLink text={ownWork.commercial} href={`mailto:${mail}`} link={mail} />
-      <TextWithLink text={credits.corrections} href={`mailto:${mail}`} link={mail} />
+      <TextWithLink text={ownWork.commercial}><MailLink /></TextWithLink>
+      <TextWithLink text={credits.corrections}><MailLink /></TextWithLink>
     </section>
   </div>
 </Page>
