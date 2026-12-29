@@ -3,7 +3,7 @@ import { languages } from '../../src/languages';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutTransitions } from './map';
+import { address, canvasOf, expect, expectMap, holdMap, measure, patience, photograph, pixelsOf, withoutTransitions } from './map';
 
 test.describe.configure({ timeout: 3 * patience });
 
@@ -77,17 +77,6 @@ const withoutWebGL2 = (page: Page) =>
   page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
   });
-
-/** Keeps the heights, and so the map, from arriving until the returned function is called. */
-async function holdMap(page: Page) {
-  let release!: () => void;
-  const released = new Promise<void>((resolve) => (release = resolve));
-  await page.route('**/data/heights.bin', async (route) => {
-    await released;
-    await route.continue();
-  });
-  return release;
-}
 
 /** A photo of the still picture, once the browser has painted it, which WebKit does some time after loading it. */
 async function photographStill(page: Page) {

@@ -1,5 +1,6 @@
 import { expect as playwrightExpect, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import it from '../../src/texts/it.json' with { type: 'json' };
 
 // Without a graphics card, a busy machine can take many seconds to show the first frame of the map.
 export const patience = 30_000;
@@ -40,6 +41,56 @@ export async function pixelsOf(photo: string) {
     .raw()
     .toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
+}
+
+/** How many pixels of two photos have not exactly the same colour. */
+export async function differentPixels(...photos: [string, string]) {
+  const [one, other] = await Promise.all(photos.map(pixelsOf));
+  if (one!.width !== other!.width || one!.height !== other!.height) return Infinity;
+  let count = 0;
+  for (let at = 0; at < one!.data.length; at += 3) {
+    if (one!.data.compare(other!.data, at, at + 3, at, at + 3)) count++;
+  }
+  return count;
+}
+
+/** Waits until the map looks as in the photo, to the pixel. */
+export const expectPicture = (page: Page, photo: string) =>
+  expect.poll(async () => differentPixels(photo, await photograph(page, 'canvas.map')), 'pixels that differ').toBe(0);
+
+/** A photo of the map once it no longer changes. */
+export async function photographAtRest(page: Page) {
+  let photo = await photograph(page, 'canvas.map');
+  await expect(async () => {
+    const before = photo;
+    photo = await photograph(page, 'canvas.map');
+    expect(await differentPixels(before, photo)).toBe(0);
+  }).toPass({ timeout: patience });
+  return photo;
+}
+
+/** A photo of what the map shows after an act that changes the view much. */
+export async function photographAfter(page: Page, act: () => Promise<void>) {
+  const before = await photograph(page, 'canvas.map');
+  await act();
+  // The first new frame can be late, or the camera on its way for some time.
+  await expect.poll(async () => differentPixels(before, await photograph(page, 'canvas.map'))).toBeGreaterThan(10_000);
+  return photographAtRest(page);
+}
+
+/** Comes closer, and returns a photo of what the map then shows. */
+export const comeCloser = (page: Page) =>
+  photographAfter(page, () => page.getByRole('button', { name: it.names.map.closer, exact: true }).click());
+
+/** Keeps the heights, and so the map, from arriving until the returned function is called. */
+export async function holdMap(page: Page) {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/data/heights.bin', async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
 }
 
 /** What can be told from a photo by numbers; shares are between 0 and 1, shades between 0 and 255. */
