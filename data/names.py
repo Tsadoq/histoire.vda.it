@@ -44,11 +44,16 @@ def group_of_each_language() -> dict[str, str]:
     return {language: group for group, languages in groups.items() for language in languages}
 
 
-def origins(place: Place, group_of: dict[str, str]) -> dict[str, list[str]]:
-    """The themes and language groups of the explanations that the site shows."""
-    shown = [
+def shown_claims(place: Place) -> list[dict[str, Any]]:
+    """The explanations that the site shows: all but those that their source does not support."""
+    return [
         claim for claim in place["claims"] if claim["verification"]["verdict"] != "not_supported"
     ]
+
+
+def origins(place: Place, group_of: dict[str, str]) -> dict[str, list[str]]:
+    """The themes and language groups of the explanations that the site shows."""
+    shown = shown_claims(place)
     languages = {language for claim in shown for language in claim["origin_languages"]}
     if lacking := sorted(languages - group_of.keys()):
         raise SystemExit(
