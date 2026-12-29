@@ -1,4 +1,4 @@
-import type { Surface } from './surface';
+import { groundOf, type Surface } from './surface';
 import { buildProgram } from './terrain';
 import { matrixOf, metre, type Lens, type View } from './view';
 
@@ -18,7 +18,8 @@ export interface ShownName {
 }
 
 interface Place extends ShownName {
-  /** Of the ground there, in map units; outside the region that of its closest edge. */
+  /** The ground on which it stands, in map units; outside the region that is the closest edge. */
+  ground: readonly [x: number, y: number];
   height: number;
   isChosen: boolean;
 }
@@ -29,8 +30,8 @@ export type Places = readonly Place[];
 export function placeNames(names: readonly ShownName[], chosen: string | undefined, surface: Surface): Places {
   return names
     .map((name) => {
-      const height = surface.height(...surface.closestInside(name.x, name.y));
-      return { ...name, height, isChosen: name.id === chosen };
+      const { at: ground, height } = groundOf(surface, name);
+      return { ...name, ground, height, isChosen: name.id === chosen };
     })
     .sort((a, b) => +b.isChosen - +a.isChosen);
 }

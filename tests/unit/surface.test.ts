@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { groundOf } from '../../src/map/surface';
 import { metre } from '../../src/map/view';
 import { surfaceOf } from './drawn-surface';
 
@@ -35,6 +36,20 @@ test('a place outside the region moves to the closest one on its edge', () => {
   for (const [surface, [x, y], expected] of places) {
     expect(surface.closestInside(x, y), `${x}, ${y}`).toEqual(expected.map((value) => expect.closeTo(value, 2)));
   }
+});
+
+test('a place stands on ground of its own, also beside the edge, and without any on the closest edge', () => {
+  const corner = surfaceOf(['.1', '19']);
+  const beside = { x: 300, y: 0.3 * 646.505 };
+  expect(corner.closestInside(beside.x, beside.y)).not.toEqual([beside.x, beside.y]);
+  const own = groundOf(corner, beside);
+  expect(own.at).toEqual([beside.x, beside.y]);
+  // The cell of 9,000 m counts too; on the edge the ground is 1,000 m high.
+  expect(own.height).toBeCloseTo(((0.21 * 2 + 0.09 * 9) / 0.51) * 1000 * metre);
+
+  const outside = groundOf(west, { x: 1000, y: 646.505 / 4 });
+  expect(outside.at).toEqual([500, 646.505 / 4].map((value) => expect.closeTo(value, 2)));
+  expect(outside.height).toBeCloseTo(4000 * metre);
 });
 
 test('the height of the wider area leaves out a single ridge and what lies outside', () => {

@@ -4,12 +4,13 @@ import riverAvif from '../pictures/river.avif';
 import riverWebp from '../pictures/river.webp';
 import { createCamera, type Camera } from './camera';
 import { keepContext } from './context';
+import { bestDirection, buildCut, createCutWalls, type Cut, type Place } from './cut';
 import { buildGround, type Ground } from './ground';
 import { readHeights } from './heights';
 import { listen } from './input';
 import { createLabels } from './labels';
 import { createPoints, nameAt, placeNames, sightOf, type Places, type ShownName, type Sight } from './points';
-import { createSurface } from './surface';
+import { createSurface, type Surface } from './surface';
 import { createTerrain, type Pictures } from './terrain';
 import { smallScreen, startLens, starts } from './view';
 
@@ -61,6 +62,12 @@ export interface NamesMap extends Camera {
   show(names: readonly ShownName[], chosen?: string): void;
   /** Whether the terrain reaches this place, in map units. */
   hasGround(x: number, y: number): boolean;
+  /**
+   * Opens the ground at a place inside the region, in place of a cut before, and returns the direction. Without one it
+   * takes the best one, on the side that is closer to the present view.
+   */
+  openCut(place: Place, direction?: number): number;
+  closeCut(): void;
 }
 
 /**
@@ -69,13 +76,15 @@ export interface NamesMap extends Camera {
  */
 function buildScene(gl: WebGL2RenderingContext, ground: Ground, pictures: Pictures) {
   const drawTerrain = createTerrain(gl, ground, pictures);
+  const drawCutWalls = createCutWalls(gl);
   const drawPoints = createPoints(gl);
   gl.enable(gl.DEPTH_TEST);
 
-  return (sight: Sight, distance: number, places: Places) => {
+  return (sight: Sight, distance: number, places: Places, cut?: Cut) => {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawTerrain(sight.matrix, distance);
+    drawTerrain(sight.matrix, distance, cut);
+    if (cut) drawCutWalls(cut, sight);
     drawPoints(places, sight);
   };
 }
@@ -108,13 +117,24 @@ export async function startMap(
 
   const start = () => (small.matches ? starts.small : starts.wide);
   const lens = () => startLens(start().picture, canvas.clientWidth, canvas.clientHeight);
+  let cut: Cut | undefined;
+  /** The ground as it is drawn: lower than `surface` exactly where the cut leaves it out. */
+  const openedSurface: Surface = {
+    ...surface,
+    height(x, y) {
+      const height = surface.height(x, y);
+      return cut?.covers(x, y) ? Math.min(height, cut.floor) : height;
+    },
+  };
   let places: Places = [];
+  /** Those of `places` whose ground is drawn. */
+  let standing: Places = [];
   let sight: Sight | undefined;
   let nextFrame = 0;
   const changed = () => {
     nextFrame ||= requestAnimationFrame(draw);
   };
-  const names = createLabels(labels, surface, changed);
+  const names = createLabels(labels, openedSurface, changed);
   const draw = (now: number) => {
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
@@ -130,12 +150,12 @@ export async function startMap(
     if (canvas.height !== down) canvas.height = down;
 
     sight = sightOf(view, lens(), width, height, places.length);
-    drawScene(sight, view.distance, places);
-    names.write(places, sight);
+    drawScene(sight, view.distance, standing, cut);
+    names.write(standing, sight);
     report('drawn');
   };
   const camera = createCamera({
-    surface,
+    surface: openedSurface,
     home: () => start().view,
     lens,
     changed,
@@ -177,15 +197,31 @@ export async function startMap(
 
   listen(canvas, camera, (at, reach) => {
     // A written name is larger than the points around it, which could be meant only by chance.
-    const id = names.idAt(at) ?? (sight && nameAt(at, reach, places, sight, surface)?.id);
+    const id = names.idAt(at) ?? (sight && nameAt(at, reach, standing, sight, openedSurface)?.id);
     if (id) choose(id);
   });
+  const showStanding = () => {
+    standing = places.filter(({ ground, height }) => openedSurface.height(...ground) >= height);
+    changed();
+  };
   return {
     ...camera,
+    hasGround: (x, y) => surface.height(x, y) > 0,
+
     show(names, chosen) {
       places = placeNames(names, chosen, surface);
-      changed();
+      showStanding();
     },
-    hasGround: (x, y) => surface.height(x, y) > 0,
+
+    openCut(place, direction = bestDirection(surface, place, camera.viewAt(performance.now()).azimuth)) {
+      cut = buildCut(surface, place, direction);
+      showStanding();
+      return direction;
+    },
+
+    closeCut() {
+      cut = undefined;
+      showStanding();
+    },
   };
 }

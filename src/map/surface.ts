@@ -15,6 +15,12 @@ export interface Surface {
   closestInside(x: number, y: number): [x: number, y: number];
 }
 
+/** The ground on which a place stands: its own, or where it has none that of the closest edge of the region. */
+export function groundOf(surface: Surface, { x, y }: { x: number; y: number }) {
+  const at: readonly [x: number, y: number] = surface.height(x, y) ? [x, y] : surface.closestInside(x, y);
+  return { at, height: surface.height(...at) };
+}
+
 export function createSurface({ columns, rows, metres }: Heights, walls: Ground['walls']): Surface {
   const wide = Math.ceil(columns / square);
   const sums = new Float64Array(wide * Math.ceil(rows / square));

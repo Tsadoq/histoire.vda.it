@@ -1,3 +1,4 @@
+import type { Cut } from './cut';
 import type { Ground } from './ground';
 
 /** The greys that lie over the ground; both show the map with a margin of 40 units on every side. */
@@ -9,20 +10,33 @@ export interface Pictures {
 const vertexShader = `#version 300 es
 in vec3 corner;
 uniform mat4 matrix;
+uniform bool pressed;
+uniform float cutFloor;
 out vec3 place;
 void main() {
   place = corner;
-  gl_Position = matrix * vec4(corner, 1.);
+  gl_Position = matrix * vec4(corner.x, pressed ? cutFloor : corner.y, corner.z, 1.);
 }`;
 
 const fragmentShader = `#version 300 es
 precision highp float;
 in vec3 place;
 uniform sampler2D relief, river;
-uniform bool walls;
-uniform float riverEdge;
+uniform bool walls, pressed, hasCut;
+uniform float riverEdge, cutFloor;
+// Where the cut is, the sine and cosine of its direction, and how far it reaches to the sides and to the front.
+uniform vec2 cutPlace, cutDirection, cutSize;
 out vec4 colour;
 void main() {
+  vec2 way = place.xz - cutPlace;
+  float right = dot(way, vec2(cutDirection.y, -cutDirection.x));
+  float before = dot(way, cutDirection);
+  bool isOpened = hasCut && abs(right) < cutSize.x && before > 0. && before < cutSize.y && place.y > cutFloor;
+  if (isOpened != pressed) discard;
+  if (pressed) {
+    colour = vec4(vec3(.99), 1.);
+    return;
+  }
   if (walls) {
     float grey = mix(.70, .93, clamp((place.y + 4.) / 60., 0., 1.));
     colour = vec4(grey, grey, grey + .008, 1.);
@@ -30,7 +44,9 @@ void main() {
   }
   vec2 at = (place.xz + 40.) / vec2(1080., 726.505);
   float water = smoothstep(riverEdge - .06, riverEdge + .06, texture(river, at).r);
-  colour = vec4(mix(vec3(texture(relief, at).r), vec3(.784, .063, .18), water), 1.);
+  float grey = mix(texture(relief, at).r, 1., hasCut ? .06 : 0.);
+  // Beside a cut the river is grey, so that the only red line is the profile.
+  colour = vec4(mix(vec3(grey), hasCut ? vec3(.62, .64, .68) : vec3(.784, .063, .18), water), 1.);
 }`;
 
 export function buildProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
@@ -53,6 +69,9 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
   const program = buildProgram(gl, vertexShader, fragmentShader);
   const uniform = (name: string) => gl.getUniformLocation(program, name);
   const [matrixAt, wallsAt, riverEdgeAt] = [uniform('matrix'), uniform('walls'), uniform('riverEdge')];
+  const pressedAt = uniform('pressed');
+  const [cutPlaceAt, cutDirectionAt, cutSizeAt] = [uniform('cutPlace'), uniform('cutDirection'), uniform('cutSize')];
+  const [cutFloorAt, hasCutAt] = [uniform('cutFloor'), uniform('hasCut')];
   gl.useProgram(program);
   gl.uniform1i(uniform('relief'), 0);
   gl.uniform1i(uniform('river'), 1);
@@ -87,7 +106,7 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
   const error = gl.getError();
   if (error) throw new Error(`WebGL error ${error} while the map was put on the graphics card.`);
 
-  return (matrix: Float32Array, distance: number) => {
+  return (matrix: Float32Array, distance: number, cut?: Cut) => {
     gl.useProgram(program);
     textures.forEach((texture, unit) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -98,9 +117,23 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
     const closeness = Math.max(0, Math.min(1, (1100 - distance) / 750));
     gl.uniform1f(riverEdgeAt, 0.62 + 0.28 * closeness);
 
+    gl.uniform1i(hasCutAt, cut ? 1 : 0);
+    if (cut) {
+      gl.uniform2f(cutPlaceAt, cut.x, cut.y);
+      gl.uniform2f(cutDirectionAt, Math.sin(cut.direction), Math.cos(cut.direction));
+      gl.uniform2f(cutSizeAt, cut.reach, cut.depth);
+      gl.uniform1f(cutFloorAt, cut.floor);
+    }
+
     gl.uniform1i(wallsAt, 0);
     gl.bindVertexArray(surface);
     gl.drawElements(gl.TRIANGLES, ground.triangles.length, gl.UNSIGNED_INT, 0);
+    if (cut) {
+      // The floor is the opened ground once more, pressed flat, so it ends where the ground does.
+      gl.uniform1i(pressedAt, 1);
+      gl.drawElements(gl.TRIANGLES, ground.triangles.length, gl.UNSIGNED_INT, 0);
+      gl.uniform1i(pressedAt, 0);
+    }
     gl.uniform1i(wallsAt, 1);
     gl.bindVertexArray(walls);
     gl.drawArrays(gl.TRIANGLES, 0, ground.walls.length / 3);
