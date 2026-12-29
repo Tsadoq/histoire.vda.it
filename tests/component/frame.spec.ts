@@ -95,6 +95,14 @@ for (const language of languages) {
       }
       await expect(mailLink).toHaveAttribute('href', `mailto:${mail}`);
 
+      await page.goto(address);
+      const look = (target: Locator) =>
+        target.evaluate((element) => {
+          const { color, fontWeight, minHeight, padding, textDecorationLine } = getComputedStyle(element);
+          return { color, fontWeight, minHeight, padding, textDecorationLine };
+        });
+      expect(await look(mailLink)).toEqual(await look(link(page, frame.credits)));
+
       await link(page, frame.credits).press('Enter');
       await expect(page).toHaveURL(`/${language}/credits/`);
     });

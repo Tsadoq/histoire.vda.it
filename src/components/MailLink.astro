@@ -1,0 +1,19 @@
+---
+/**
+ * The mail address as a link. Its HTML holds every character as a character reference, which browsers
+ * resolve and simple collectors of addresses do not.
+ */
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+const address = 'mail@histoire.vda.it';
+const asReferences = (text: string) => text.replace(/./g, (character) => `&#${character.charCodeAt(0)};`);
+
+// The whole link as HTML: in an attribute, Astro would escape the `&` of each reference.
+const start = className ? `<a class="${className}"` : '<a';
+const link = `${start} href="${asReferences(`mailto:${address}`)}">${asReferences(address)}</a>`;
+---
+
+<Fragment set:html={link} />

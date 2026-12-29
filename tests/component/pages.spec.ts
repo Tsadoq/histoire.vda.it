@@ -5,6 +5,9 @@ import { paths } from '../pages';
 
 const languages = ['it', 'fr', 'en'];
 
+/** The mail address, also with an `@` in the writing of HTML or of a URL, and the start of its link. */
+const plainMail = /mailto|mail(@|%40|&(#0*64|#x0*40|commat);)|(@|%40|&(#0*64|#x0*40|commat);)histoire\.vda\.it/gi;
+
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 
 test('each page exists in each language', () => {
@@ -49,6 +52,12 @@ for (const path of [...paths, '404.html']) {
         const target = await request.get(new URL(link.split(' ')[1]!).pathname);
         expect(target.status(), link).toBe(200);
       }
+    });
+
+    test(`/${language}/${path} is sent without the mail address in plain text`, async ({ request }) => {
+      const response = await request.get(`/${language}/${path}`);
+      expect(response.status()).toBe(200);
+      expect((await response.text()).match(plainMail) ?? []).toEqual([]);
     });
   }
 }

@@ -4,12 +4,15 @@ import {
   former,
   live,
   onlyFormer,
+  otherTree,
   type Outcome,
   pullRequest,
   runWorkflow,
   stepsOf,
   tested,
+  tree,
   uploaded,
+  version,
   type World,
 } from './stand-ins';
 
@@ -81,11 +84,110 @@ test.each<[string, Outcome, Partial<World>]>([
 
 // The smoke tests alone would pass on the version before, which has the same files.
 test('the version before comes back when the site never shows the new release', slow, () => {
-  const { result, online, commands } = runWorkflow(live, { online: tested, newestRelease: '1.3.0', late: 100_000 });
+  const { result, online, commands } = runWorkflow(live, { online: tested, newestRelease: '1.3.0', oldAnswers: Array(300).fill([0]) });
 
   expect(commands).toContainEqual(deploy(uploaded));
   expect(commands).not.toContain(smokeTests);
   expect({ result, online }).toEqual({ result: 'failure', online: tested });
+});
+
+/** How long the workflow waits after the switch, and what it asks the site for until then. */
+function waitIn(calls: ReturnType<typeof runWorkflow>['calls']) {
+  const switched = calls.findIndex(({ command }) => command.startsWith('npx wrangler versions deploy '));
+  const after = calls.slice(switched);
+  const start = after[0]!.second;
+  const end = after.findIndex(({ command }) => command === smokeTests || command.startsWith('npx wrangler rollback '));
+  const requests = after.slice(0, end).flatMap(({ second, command }) => {
+    const address = /^curl .*https:\/\/histoire\.vda\.it([^\s?]*)/.exec(command)?.[1];
+    return address ? [{ second: second - start, address }] : [];
+  });
+  return { seconds: after[end]!.second - start, requests };
+}
+
+// Differs from the new version in its pages and in its release, so that an old answer shows at every address.
+const olderInAll = {
+  versions: [version(former, '08:10', '70/attempts/1', otherTree, '1.1.0'), version(tested, '10:10', '71/attempts/2')],
+  oldAnswers: [],
+};
+
+test('the smoke tests start after one minute in which every answer shows the new version', slow, () => {
+  const { result, errors, calls } = runWorkflow(live, olderInAll);
+  const { seconds, requests } = waitIn(calls);
+
+  expect(result, errors).toBe('success');
+  expect(seconds).toBeGreaterThanOrEqual(60);
+  expect(seconds).toBeLessThanOrEqual(75);
+  // A round is what comes without a longer pause.
+  const rounds: string[][] = [];
+  for (const [index, { second, address }] of requests.entries()) {
+    if (index === 0 || second - requests[index - 1]!.second > 2) rounds.push([]);
+    rounds.at(-1)!.push(address);
+  }
+  expect(rounds.length).toBeGreaterThanOrEqual(6);
+  for (const addresses of rounds) {
+    expect(addresses).toContain('/data/release.json');
+    const pages = addresses.filter((address) => address.endsWith('/'));
+    expect(new Set(pages).size).toBeGreaterThanOrEqual(2);
+  }
+});
+
+test.each([
+  ['just after the first new one', 5],
+  ['late in the minute', 50],
+])('an old answer %s starts the minute again', slow, (_, second) => {
+  const { result, online, errors, calls } = runWorkflow(live, { ...olderInAll, oldAnswers: [[second]] });
+  const { seconds } = waitIn(calls);
+
+  expect(seconds, errors).toBeGreaterThanOrEqual(second + 60);
+  expect(seconds).toBeLessThanOrEqual(second + 85);
+  expect({ result, online }).toEqual({ result: 'success', online: tested });
+});
+
+// Five runs of the workflow.
+test('an old answer at any address that the wait asks for starts the minute again', { timeout: 5 * slow.timeout }, () => {
+  const { requests } = waitIn(runWorkflow(live, olderInAll).calls);
+  const addresses = [...new Set(requests.map(({ address }) => address))];
+
+  expect(addresses.length).toBeGreaterThanOrEqual(3);
+  for (const address of addresses) {
+    const { errors, calls } = runWorkflow(live, { ...olderInAll, oldAnswers: [[30, address]] });
+    expect({ address, waitsOn: waitIn(calls).seconds >= 90 }, errors).toEqual({ address, waitsOn: true });
+  }
+});
+
+// A version uploaded by hand can hold changes that no commit has, and its pages say so.
+test('a page with the files of main and changes beside them is an old answer', slow, () => {
+  const { errors, calls } = runWorkflow(live, {
+    versions: [version(former, '08:10', '70/attempts/1', `${tree}-dirty`), version(tested, '10:10', '71/attempts/2')],
+    // Two: the release, which both versions have, can be the one that a wait asks for first.
+    oldAnswers: [[30], [30]],
+  });
+
+  expect(waitIn(calls).seconds, errors).toBeGreaterThanOrEqual(90);
+});
+
+test.each([
+  ['any request', undefined],
+  ['the request for the release', '/data/release.json'],
+])('%s without an answer starts the minute again', slow, (_, address) => {
+  const { result, online, errors, calls } = runWorkflow(live, { ...olderInAll, noAnswers: [[30, address]] });
+
+  expect(waitIn(calls).seconds, errors).toBeGreaterThanOrEqual(90);
+  expect({ result, online }).toEqual({ result: 'success', online: tested });
+});
+
+test('the version before comes back when no minute is full after five minutes', slow, () => {
+  // Often enough that no minute before the last one is full either.
+  const oldAnswers = [40, 80, 120, 160, 200, 240].map((second): [number] => [second]);
+  const { result, online, errors, commands, calls, printed } = runWorkflow(live, { ...olderInAll, oldAnswers });
+  const { seconds } = waitIn(calls);
+
+  expect(commands, errors).not.toContain(smokeTests);
+  expect(seconds).toBeGreaterThanOrEqual(300);
+  expect(seconds).toBeLessThanOrEqual(315);
+  expect(printed).toContain('::error::https://histoire.vda.it does not show the new version.');
+  expect(commands.at(-1)).toMatch(new RegExp(`^npx wrangler rollback ${former}\\b`));
+  expect({ result, online }).toEqual({ result: 'failure', online: former });
 });
 
 // README.md tells the reader to trust this step when it is green.

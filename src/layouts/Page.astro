@@ -1,6 +1,7 @@
 ---
 import { Font } from 'astro:assets';
 import LanguageSwitch from '../components/LanguageSwitch.astro';
+import MailLink from '../components/MailLink.astro';
 import { defaultLanguage, languages, type Language } from '../languages';
 import { tree } from '../stamp';
 import { texts } from '../texts';
@@ -51,7 +52,7 @@ const address = (language: Language) => new URL(`/${language}/${path}`, Astro.si
     <main><slot /></main>
     <footer>
       <a class="frame-link" href={`/${lang}/credits/`}>{frame.credits}</a>
-      <a class="frame-link" href="mailto:mail@histoire.vda.it">mail@histoire.vda.it</a>
+      <MailLink class="frame-link" />
       {fullScreen && <LanguageSwitch lang={lang} path={path} keepsState />}
     </footer>
   </body>

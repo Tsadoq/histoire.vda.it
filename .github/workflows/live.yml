@@ -102,12 +102,25 @@ jobs:
           RELEASE: ${{ steps.upload.outputs.release || steps.decision.outputs.release }}
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
-          for _ in {1..30}; do
+          # Seconds in which every answer must show the new version. A margin: after a switch we measured old answers
+          # for at least 27 seconds. Cloudflare's documentation says "up to a few seconds", and that neither a fixed wait
+          # nor a test from one location proves that every location has the change.
+          unbroken=60
+          shows_new() {
+            # One curl for each address, so that each asks over a new connection.
+            for page in it/ fr/noms-et-origines/ en/credits/; do
+              [[ "$(curl --silent --show-error --max-time 10 "https://histoire.vda.it/$page")" == \
+                *"content=\"$tree\""* ]] || return
+            done
             # The version before can have the same files with an older release.
-            if [[ "$(curl --silent --max-time 10 https://histoire.vda.it/it/)" == *"$tree"* &&
-              "$(curl --silent --max-time 10 https://histoire.vda.it/data/release.json | jq -r .release)" == "$RELEASE" ]]; then
-              exit
-            fi
+            [[ "$(curl --silent --show-error --max-time 10 https://histoire.vda.it/data/release.json | jq -r .release)" == \
+              "$RELEASE" ]]
+          }
+          old=$(date +%s)
+          end=$((old + 300))
+          while now=$(date +%s) && ((now < end)); do
+            shows_new || old=$(date +%s)
+            ((now - old < unbroken)) || exit 0
             sleep 5
           done
           echo '::error::https://histoire.vda.it does not show the new version.'

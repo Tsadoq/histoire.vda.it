@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { written } from '../../src/components/home/number';
+import { written } from '../../src/number';
 import { languages } from '../../src/languages';
 import { texts } from '../../src/texts';
 

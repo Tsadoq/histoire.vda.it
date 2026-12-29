@@ -85,7 +85,7 @@ When a run of "Live site" is red or cancelled, open it. If the step "Put the ver
 
 Required Notice: Copyright Matteo Villosio (https://histoire.vda.it)
 
-The code, texts and design of this site are under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use needs an agreement: write to mail@histoire.vda.it.
+The code, texts and design of this site are under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use needs an agreement: write to &#109;&#97;&#105;&#108;&#64;&#104;&#105;&#115;&#116;&#111;&#105;&#114;&#101;&#46;&#118;&#100;&#97;&#46;&#105;&#116;.
 
 The licence does not cover these files, which keep their own:
 
