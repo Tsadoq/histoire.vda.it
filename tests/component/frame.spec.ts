@@ -202,6 +202,8 @@ test('the switch on the full screen keeps the part of the address after #', asyn
   await page.goto(`/it/${names}#nom=vda-00014&theme=animal`);
   await switchTo(page, 'it', 'fr').click();
   await expect(page).toHaveURL(`/fr/${names}#nom=vda-00014&theme=animal`);
+  // The new page's script must have run before the key press.
+  await page.waitForLoadState();
 
   // The page writes its state there while the visitor uses it, and no event tells of that.
   const state = '#nom=vda-00015&theme=animal';

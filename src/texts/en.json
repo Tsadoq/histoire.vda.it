@@ -361,28 +361,37 @@
   "credits": {
     "intro": "This page lists the sources of the data, texts and images on this site, with their licences and what was changed.",
     "licence": "Licence",
+    "termsOfUse": "Terms of use",
     "modified": "Data modified",
+    "namesFile": "The map uses a shorter version of this data, with heights added, which is also under the ODbL: {file}",
     "corrections": "To report a mistake, write to {email}.",
     "uses": {
       "placeNames": "Names, explanations and positions of places",
-      "openStreetMap": "Positions of places",
+      "openStreetMap": "Positions of places and castles",
       "igmSintesi": "Positions of places",
       "terrain": "Relief on the home page and on the map",
       "regionOpenData": "Place names, watercourses, lakes, glaciers and pastures",
       "igmToponyms": "Names and positions",
       "geoNames": "Names and positions",
-      "municipalBorders": "Borders of the municipalities",
       "fourThousanders": "List of summits above 4,000 m",
       "swisstopo": "Some positions, read from the Swiss national map",
       "ignFrance": "Some positions, from French place names",
       "henry": "Some explanations, retold from the 1929 book",
       "citedWorks": "Works that explain the names: each card cites its own",
+      "webPages": "Some positions, from web pages: Aosta Valley Place Names cites each one",
       "font": "Typeface of the site",
-      "legends": "Places of the 20 legends on the home page"
+      "legends": "Names and municipalities of 19 legends on the home page",
+      "devilsBridge": "Municipality of the legend “The devil’s bridge” on the home page"
     },
     "changes": {
-      "terrain": "Heights reduced to a coarser grid and multiplied by 1.6",
-      "placeData": "Data matched to the names; points chosen and extents calculated where possible"
+      "terrain": "Heights reduced to a coarser grid, relief exaggerated; river, valleys, Roman road and sight lines calculated",
+      "placeData": "Data matched to the names; points chosen and extents calculated where possible",
+      "summits": "Four summits chosen; positions converted to the units of the map"
+    },
+    "ownWork": {
+      "licence": "The code, texts and design of this site may be used for noncommercial purposes under the {licence} licence.",
+      "commercial": "Commercial use needs an agreement: write to {email}.",
+      "notCovered": "This does not cover the place names and their explanations, the positions, the relief or the typeface: they keep the licences listed above."
     }
   },
   "notFound": {

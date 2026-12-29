@@ -41,6 +41,23 @@ textarea {
   outline-offset: 2px;
 }
 
+.text-page {
+  padding: clamp(48px, 6vw, 88px) clamp(20px, 6vw, 96px);
+}
+
+.text-page > h1 {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(1.75rem, 3vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.text-page > h1 + p {
+  max-width: 36em;
+  margin: 20px 0 0;
+}
+
 .glass {
   background: #ffffffe6;
   backdrop-filter: blur(26px) saturate(1.7);

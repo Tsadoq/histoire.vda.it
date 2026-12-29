@@ -18,6 +18,9 @@ AXES = {"wght": (400, 600), "CRSV": None, "SHRP": None, "slnt": None}
 # The mail address and what a visitor types in the search are in none of the texts.
 KEYBOARD = string.ascii_letters + string.digits + string.punctuation + " "
 
+# In the credit lines of the publishers, which stand in the pages as they are and not in the texts.
+CREDIT_SIGNS = "©®"
+
 
 def write_font(dataset: dict[str, Any], output: Path) -> None:
     texts = [
@@ -34,7 +37,7 @@ def write_font(dataset: dict[str, Any], output: Path) -> None:
 
     options = subset.Options(hinting=False)
     subsetter = subset.Subsetter(options)
-    subsetter.populate(unicodes=needed, text=KEYBOARD)
+    subsetter.populate(unicodes=needed, text=KEYBOARD + CREDIT_SIGNS)
     subsetter.subset(font)
     font = instancer.instantiateVariableFont(font, AXES)
     font.flavor = "woff2"

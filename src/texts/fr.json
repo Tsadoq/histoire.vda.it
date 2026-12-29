@@ -361,28 +361,37 @@
   "credits": {
     "intro": "Cette page indique les sources des données, des textes et des images du site, avec leurs licences et les modifications apportées.",
     "licence": "Licence",
+    "termsOfUse": "Conditions d’utilisation",
     "modified": "Données modifiées",
+    "namesFile": "La carte utilise une version réduite de ces données, avec les altitudes ajoutées, elle aussi sous licence ODbL : {file}",
     "corrections": "Pour signaler une erreur, écrivez à {email}.",
     "uses": {
       "placeNames": "Noms, explications et positions des lieux",
-      "openStreetMap": "Positions des lieux",
+      "openStreetMap": "Positions des lieux et des châteaux",
       "igmSintesi": "Positions des lieux",
       "terrain": "Relief de la page d’accueil et de la carte",
       "regionOpenData": "Noms de lieux, cours d’eau, lacs, glaciers et pâturages",
       "igmToponyms": "Noms et positions",
       "geoNames": "Noms et positions",
-      "municipalBorders": "Limites des communes",
       "fourThousanders": "Liste des sommets de plus de 4 000 m",
       "swisstopo": "Quelques positions, relevées sur la carte nationale suisse",
       "ignFrance": "Quelques positions, tirées des toponymes français",
       "henry": "Quelques explications, réécrites à partir du livre de 1929",
       "citedWorks": "Ouvrages qui expliquent les noms : chaque fiche cite le sien",
+      "webPages": "Quelques positions, tirées de pages web : Aosta Valley Place Names cite chaque page",
       "font": "Police de caractères du site",
-      "legends": "Lieux des 20 légendes sur la page d’accueil"
+      "legends": "Noms et communes de 19 légendes de la page d’accueil",
+      "devilsBridge": "Commune de la légende « Le pont du diable » sur la page d’accueil"
     },
     "changes": {
-      "terrain": "Altitudes réduites à une grille plus large et multipliées par 1,6",
-      "placeData": "Données associées aux noms ; points choisis et étendues calculées quand c’était possible"
+      "terrain": "Altitudes ramenées à une grille moins fine, relief exagéré ; rivière, vallées, voie romaine et lignes de vue calculées",
+      "placeData": "Données associées aux noms ; points choisis et étendues calculées quand c’était possible",
+      "summits": "Quatre sommets choisis ; positions converties dans les unités de la carte"
+    },
+    "ownWork": {
+      "licence": "Le code, les textes et le design de ce site peuvent être utilisés à des fins non commerciales sous la licence {licence}.",
+      "commercial": "L’utilisation commerciale nécessite un accord : écrivez à {email}.",
+      "notCovered": "Cela ne couvre pas les noms de lieux et leurs explications, les positions, le relief ni la police de caractères : ils conservent les licences indiquées ci-dessus."
     }
   },
   "notFound": {

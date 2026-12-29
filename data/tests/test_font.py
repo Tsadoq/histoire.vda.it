@@ -139,6 +139,13 @@ def test_what_a_visitor_can_type_is_in_the_font(
     assert codes(keyboard - in_font(cut(dataset).font)) == set()
 
 
+def test_the_signs_in_the_credit_lines_of_publishers_are_in_the_font(
+    cut: Callable[[dict[str, Any]], Cut], dataset: dict[str, Any]
+) -> None:
+    dataset["places"] = []
+    assert codes(set("©®") - in_font(cut(dataset).font)) == set()
+
+
 def test_the_same_dataset_gives_the_same_file(
     cut: Callable[[dict[str, Any]], Cut],
     dataset: dict[str, Any],

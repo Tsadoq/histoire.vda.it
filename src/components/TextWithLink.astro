@@ -1,0 +1,19 @@
+---
+/** A text whose placeholder, such as `{email}`, becomes a link. */
+interface Props {
+  text: string;
+  href: string;
+  link: string;
+}
+
+const { text, href, link } = Astro.props;
+const [before, after] = text.split(/\{\w+\}/);
+---
+
+<p>{before}<a href={href}>{link}</a>{after}</p>
+
+<style>
+  p {
+    margin: 0;
+  }
+</style>
