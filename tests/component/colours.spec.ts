@@ -334,7 +334,7 @@ test('where the system sets the colours, the values keep theirs, and each switch
   await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
   await withoutMap(page);
   const themes = ['plant', 'animal'];
-  await openPage(page, 'buttons', { themes, kinds: ['water'] });
+  await openPage(page, 'buttons', { name: 0, themes, kinds: ['water'] });
   const groundOf = (element: Locator) => element.evaluate((element) => getComputedStyle(element).backgroundColor);
   const expectMarked = async (side: Locator) =>
     expect(await groundOf(side.locator('..'))).not.toBe(await groundOf(side.locator('../..')));
@@ -347,6 +347,13 @@ test('where the system sets the colours, the values keep theirs, and each switch
   const kind = (pressed: boolean) =>
     page.getByRole('group', { name: texts.filter.headings.kinds, exact: true }).getByRole('button', { pressed }).first();
   expect(await groundOf(kind(true))).not.toBe(await groundOf(kind(false)));
+  const view = (pressed: boolean) =>
+    page.getByRole('group', { name: texts.card.views.label, exact: true }).getByRole('button', { pressed }).first();
+  const looksOf = (element: Locator) =>
+    element.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color]);
+  // The open view of the card looks as the chosen side of a switch does.
+  expect(await looksOf(view(true))).toEqual(await looksOf(form(page, 'buttons').locator('..')));
+  expect(await groundOf(view(false))).not.toBe(await groundOf(view(true)));
 
   await form(page, 'sentence').press('Space');
   for (const theme of themes) {

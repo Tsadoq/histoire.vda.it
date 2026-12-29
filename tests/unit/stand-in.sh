@@ -111,8 +111,8 @@ case "$command" in
   'gh api '*)
     path=${2#/}
     run=${path#"repos/$GITHUB_REPOSITORY/actions/runs/"}
-    if [[ "$run" == "$GITHUB_RUN_ID/jobs?per_page=100" && $# == 4 && "$3" == --jq ]]; then
-      jq '{total_count: length, jobs: .}' machines.json | jq --raw-output "$4"
+    if [[ "$run" == "$GITHUB_RUN_ID/jobs?per_page=100" && ($# == 2 || $# == 4 && "$3" == --jq) ]]; then
+      jq '{total_count: length, jobs: .}' machines.json | jq --raw-output "${4:-.}"
     elif [[ $# -gt 2 ]]; then
       node "$GITHUB_STAND_IN" "${@:2}"
     elif [[ "$path" == repos/Tsadoq/aosta-valley-toponyms/releases/latest ]]; then

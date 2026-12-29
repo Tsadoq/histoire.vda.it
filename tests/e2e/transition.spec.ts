@@ -267,6 +267,7 @@ test('no valley flashes on the way from a later scene to the map and back', asyn
 
 test('the valley of a dark scene is painted, also after the way back from the map', async ({ page, browserName }) => {
   test.skip(browserName !== 'webkit', 'only WebKit leaves pictures out, and Chromium does not always film');
+  test.skip(process.platform !== 'darwin', 'on Linux WebKit leaves none out, so the test would prove nothing');
   await withoutMap(page);
   await page.goto('/it/');
   // A screenshot makes WebKit paint what it had left out, so the page is filmed instead.

@@ -104,9 +104,15 @@ export default function App({ language, texts, values }: Props) {
   const [, setNow] = useState<State>();
   const [colours] = useState(openColours);
   const choose = useRef((_id: string) => {});
+  /** The name that was pressed on the map last. */
+  const pressed = useRef<string>(undefined);
 
   useEffect(() => {
-    startMap(canvas.current!, setMap, { labels: labels.current!, choose: (id) => choose.current(id) }).then((started) => {
+    const chooseOnMap = (id: string) => {
+      pressed.current = id;
+      choose.current(id);
+    };
+    startMap(canvas.current!, setMap, { labels: labels.current!, choose: chooseOnMap }).then((started) => {
       camera.current = started;
     });
   }, []);
@@ -137,6 +143,15 @@ export default function App({ language, texts, values }: Props) {
   const openName = onMap?.find(({ id }) => id === now?.name);
   const hasGround = openName && camera.current?.hasGround(openName.x, openName.y);
   const canCut = !!hasGround && map !== 'notAvailable';
+  const viewUsesMap = !!now?.name && (now.view === 'related' || (canCut && now.view === 'cut'));
+
+  useEffect(() => {
+    // One that was pressed on the map shows there already.
+    const isInSight = now?.name === pressed.current;
+    pressed.current = undefined;
+    // The map would go on showing the ground around the name before, unless the visitor has moved it there.
+    if (now?.name && !isInSight && !viewUsesMap && !camera.current?.isMoved()) camera.current?.flyHome();
+  }, [now?.name]);
 
   useEffect(() => {
     if (map !== 'drawn' || !now) return;
@@ -147,7 +162,6 @@ export default function App({ language, texts, values }: Props) {
       .filter(({ id }) => shown.has(id))
       .map((point) => ({ ...point, colour: colours.of(valuesOf(names, point.row)[now.colourBy]) }));
     const isFiltered = groups.some((group) => now[group].length > 0);
-    const viewUsesMap = (!!now.name && now.view === 'related') || (canCut && now.view === 'cut');
     camera.current?.show(markRelated(points, now.name, related, isFiltered), now.name);
     camera.current?.mute(isFiltered || viewUsesMap);
   }, [map, onMap, now, related, canCut]);

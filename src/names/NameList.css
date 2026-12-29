@@ -26,6 +26,8 @@
   align-items: baseline;
   column-gap: 12px;
   position: relative;
+  /* Tall enough for the close button, which would otherwise cover the first letter. */
+  min-height: 48px;
   padding: 10px 62px 4px 24px;
 }
 

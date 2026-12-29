@@ -88,6 +88,8 @@
   white-space: nowrap;
   -webkit-text-stroke: 4px #ffffffeb;
   paint-order: stroke;
+  /* The map keeps its colours where the system sets those of the page. */
+  forced-color-adjust: none;
   /* Moves with the map without being painted again. */
   will-change: transform;
 }

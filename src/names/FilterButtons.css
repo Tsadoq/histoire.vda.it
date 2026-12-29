@@ -290,6 +290,17 @@
   }
 }
 
+/* Between the panel and a card only scraps of the row are left. The focus comes back to its button. */
+@media (max-height: 500px) {
+  main:has(.filter-panel):has(.card) .filter-bar:not(:focus-within) {
+    opacity: 0;
+
+    * {
+      pointer-events: none;
+    }
+  }
+}
+
 @media (max-width: 500px) and (max-height: 500px) {
   /* `.glass` alone is as specific, and may come later. */
   .filter-panel.glass {

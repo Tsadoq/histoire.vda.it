@@ -78,8 +78,8 @@ def supported(dataset: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
 
 
 def plain(text: str) -> str:
-    """A text as the dataset has it, with ordinary spaces."""
-    return text.replace("\N{NO-BREAK SPACE}", " ")
+    """A text as the dataset has it, with ordinary spaces and without joiners."""
+    return text.replace("\N{NO-BREAK SPACE}", " ").replace("\N{WORD JOINER}", "")
 
 
 def only(dataset: dict[str, Any], id: str) -> dict[str, Any]:
@@ -352,6 +352,18 @@ def test_french_signs_stay_on_the_line_of_their_word(written: dict[str, Explanat
             assert [text for text in texts if re.search(" [:;!?»]|« ", text)] == []
         else:
             assert [text for text in texts if "\N{NO-BREAK SPACE}" in text] == []
+
+
+def test_an_ending_stays_with_its_hyphen(written: dict[str, Explanations]) -> None:
+    assert written["it"]["vda-01025"][0]["text"] == (
+        "Il nome viene da un nome di dominio gallo-romano derivato dal gentilizio Linius,"
+        " con il suffisso valdostano -\N{WORD JOINER}od."
+    )
+    for places in written.values():
+        for id, explanations in places.items():
+            for explanation in explanations:
+                for field in ["text", "details"]:
+                    assert not re.search(r"(?<!\w)-\w", explanation[field]), id
 
 
 def test_a_missing_value_is_left_out(written: dict[str, Explanations]) -> None:

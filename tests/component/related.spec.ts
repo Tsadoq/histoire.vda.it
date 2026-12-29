@@ -436,7 +436,7 @@ test('a phone or tablet that is turned shows the related names again', async ({ 
   }
 });
 
-test('after the related names a window of another size leaves the visitors where they are', async ({ page }) => {
+test('after the related names a window of another size, or another name, leaves the visitors where they moved the map', async ({ page }) => {
   const card = await open(page, montClapier);
   await viewOf(card, 'related').click();
   const ends = [montClapier, placed(itsRelatives).at(-1)!];
@@ -457,6 +457,13 @@ test('after the related names a window of another size leaves the visitors where
   await page.setViewportSize({ width, height: height - 40 });
   await expect.poll(async () => (await canvasOf(page).boundingBox())!.height).toBeLessThan(height - 30);
   expect((await wayBetween()) / before).toBeGreaterThan(0.8);
+
+  const moved = await matrixOf(page);
+  const another = placed(names.id).find((id) => ![montClapier, ...itsRelatives].includes(id))!;
+  await goTo(page, `nom=${another}`);
+  await expect(viewOf(cardOf(page, another), 'explanation')).toHaveAttribute('aria-pressed', 'true');
+  await settle(page);
+  expect(await matrixOf(page), 'with another name').toEqual(moved);
 });
 
 test('when the browser drops the map and gives it back, the visitors are still where they were', async ({ page }) => {
@@ -634,6 +641,7 @@ test('a word whose list hides with the sentence leaves the focus to the card', a
 
 test('the list of names leaves the related names as they are, until another name is chosen in it', async ({ page }) => {
   const card = await open(page, montClapier);
+  const wholeValley = await matrixOf(page);
   await viewOf(card, 'related').click();
   const onMap = placed(itsRelatives);
   await expectInView(page, [montClapier, ...onMap]);
@@ -655,6 +663,19 @@ test('the list of names leaves the related names as they are, until another name
   await expect(viewOf(next, 'explanation')).toHaveAttribute('aria-pressed', 'true');
   await expect(listedIn(next)).toHaveCount(0);
   await expect.poll(async () => (await redOf(await photo(page))).pixels.length, 'red pixels').toBe(0);
+  const expectWholeValley = () =>
+    expect(async () => {
+      await settle(page);
+      expect(await matrixOf(page)).toEqual(wholeValley);
+    }).toPass({ timeout: patience });
+  // Not the ground around the name before.
+  await expectWholeValley();
+
+  await page.goBack();
+  await expectInView(page, [montClapier, ...onMap]);
+  await page.goForward();
+  await expect(next).toBeVisible();
+  await expectWholeValley();
 });
 
 test('the river leaves the red to the names while a filter value is chosen or the related names are open', async ({ page }) => {
@@ -764,9 +785,12 @@ test('a press on a related point opens its card in the same view, and one on ano
   // A mountain can hide one, which then has no point to press and leaves the ground there white.
   const darkness = await darknessAt(await photo(page), spots);
   const another = faded.find((id, at) => free[at] && darkness[at]! > 30 && isApart(id, [relative, ...placed(others)], 40))!;
+  const there = await matrixOf(page);
   await pressPoint(another);
   await expect.poll(() => openName(page)).toBe(another);
   await expect(viewOf(cardOf(page, another), 'explanation')).toHaveAttribute('aria-pressed', 'true');
+  await settle(page);
+  expect(await matrixOf(page), 'the point stays where it was pressed').toEqual(there);
 });
 
 test.describe('with motion', () => {

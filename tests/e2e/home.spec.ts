@@ -461,14 +461,14 @@ const plainSettings: Setting[] = [
   { where: 'with letters too large for words and valley together', width: 390, height: 844, letters: 32 },
 ];
 
-async function openPlain(page: Page, { width, height, media, letters }: Setting) {
+async function openPlain(page: Page, { width, height, media, letters }: Setting, language?: Language) {
   const { browserName } = test.info().project.use;
   test.skip(page.viewportSize()!.width > 900, 'the window has a size of its own here');
   test.skip(letters !== undefined && browserName !== 'chromium', 'only in Chromium can a test change the size of the letters');
   await page.setViewportSize({ width, height });
   await page.emulateMedia({ media });
   if (letters) await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: letters } });
-  await open(page);
+  await open(page, language);
 }
 
 for (const setting of plainSettings) {
@@ -1011,6 +1011,33 @@ for (const size of windows) {
       await dots.nth(index).focus();
       await expectFocus(dots.nth(index), colours[scene]);
       await expectScene(page, scene);
+    }
+  });
+}
+
+for (const width of [390, 320]) {
+  test(`the name of the site and the languages leave room for each other in large letters at ${width}x844`, async ({ page }) => {
+    for (const letters of [16, 20, 24, 32]) {
+      for (const language of languages) {
+        await openPlain(page, { where: '', width, height: 844, letters }, language);
+        const where = `letters of ${letters} px in ${language}`;
+        const name = await page.getByRole('heading', { level: 1 }).evaluate((heading) => {
+          // The heading itself is as wide as the page.
+          const words = document.createRange();
+          words.selectNodeContents(heading);
+          const { x, y, width, height } = words.getBoundingClientRect();
+          return { x, y, width, height };
+        });
+        const switcher = page.getByRole('navigation', { name: texts[language].frame.languageSwitch, exact: true });
+        const links = await boxesOf(switcher.getByRole('link'));
+        expect(links).toHaveLength(languages.length - 1);
+        for (const box of [name, ...links]) {
+          expect(Math.min(box.x, box.y, width - box.x - box.width), `inside the window with ${where}`).toBeGreaterThanOrEqual(0);
+        }
+        for (const link of links) expect(apart(name, link), `the name lies beside the languages with ${where}`).toBe(true);
+        const { title } = (await watch(page))[0]!.scenes.names;
+        for (const box of [name, ...links]) expect(apart(box, title.box), `the title lies below with ${where}`).toBe(true);
+      }
     }
   });
 }

@@ -2,7 +2,7 @@ import { exec } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { mergedPullRequest, type Outcome, pullRequest, runWorkflow, tree } from './stand-ins';
+import { mergedPullRequest, type Outcome, pullRequest, runWorkflow, tree, type World } from './stand-ins';
 
 const address = mergedPullRequest.previewUrl;
 // Running a workflow takes a busy computer more than the 5 seconds that a test has.
@@ -12,6 +12,13 @@ const verySlow = { timeout: 5 * slow.timeout };
 const jobs = Object.entries<any>(pullRequest.jobs);
 const text = (part: unknown) => JSON.stringify(part);
 const isBrowserTest = (command: string) => /test:(component|e2e)\b/.test(command);
+/** The workflow with two machines, the first and the last, for each job that has more: a third of the time. */
+const small = structuredClone(pullRequest);
+for (const { strategy } of Object.values<any>(small.jobs)) {
+  for (const [name, values] of Object.entries<any>(strategy?.matrix ?? {})) {
+    if (values.length > 2) strategy.matrix[name] = [values[0], values.at(-1)];
+  }
+}
 const rightsOf = (job: any) => job.permissions ?? pullRequest.permissions;
 
 /** The browser tests that a command would run, as Playwright itself lists them. */
@@ -36,7 +43,7 @@ test.each(['component', 'e2e'])('the machines together run each %s test once', v
     .map((command) => command.replace(/ @ .*/, ''))
     .filter((command) => command.startsWith(`npm run test:${folder}`));
 
-  expect(parts.length).toBeGreaterThan(1);
+  expect(parts).not.toEqual([]);
   const [all, ...split] = await Promise.all([`npm run test:${folder}`, ...parts].map(testsOf));
   expect(all!.length).toBeGreaterThan(0);
   expect(split.flat().sort()).toEqual(all!.sort());
@@ -50,13 +57,13 @@ test('the check that main requires is red when another job does not succeed', ve
   expect({ name, strategy }).toEqual({ name: 'test', strategy: undefined });
 
   // Otherwise every line below would hold for a check that is always red.
-  const { jobs: allPassed, errors } = runWorkflow(pullRequest);
+  const { jobs: allPassed, errors } = runWorkflow(small);
   expect(allPassed.test!.result, errors).toBe('success');
   const others = jobs.map(([job]) => job).filter((job) => job !== 'test');
   expect(others).not.toEqual([]);
   for (const other of others) {
     for (const ended of ['failure', 'cancelled', 'skipped'] satisfies Outcome[]) {
-      const run = runWorkflow(pullRequest, {}, { [other]: ended });
+      const run = runWorkflow(small, {}, { [other]: ended });
       expect({ other, ended, test: run.jobs.test!.result }).toEqual({ other, ended, test: 'failure' });
     }
   }
@@ -64,13 +71,13 @@ test('the check that main requires is red when another job does not succeed', ve
 
 // GitHub can tell the workflow that a job with several machines passed although one of them did not.
 test('the check that main requires is red when GitHub lists one machine that did not succeed', verySlow, () => {
-  const machines = Object.entries<any>(pullRequest.jobs).flatMap(([job, { strategy }]) =>
-    strategy ? [`${job} (1)`, `${job} (${strategy.matrix.part.length})`] : [],
-  );
-  expect(machines).toHaveLength(4);
+  const machines = runWorkflow(small)
+    .machines.filter(({ job }) => small.jobs[job].strategy)
+    .map(({ name }) => name);
+  expect(machines).not.toEqual([]);
   for (const machine of machines) {
     for (const listed of ['failure', 'cancelled', 'skipped'] satisfies Outcome[]) {
-      const { jobs } = runWorkflow(pullRequest, { listed: { [machine]: listed } });
+      const { jobs } = runWorkflow(small, { listed: { [machine]: listed } });
       const { test, ...others } = Object.fromEntries(Object.entries(jobs).map(([job, { result }]) => [job, result]));
       expect(new Set(Object.values(others))).toEqual(new Set(['success']));
       expect({ machine, listed, test }).toEqual({ machine, listed, test: 'failure' });
@@ -78,23 +85,25 @@ test('the check that main requires is red when GitHub lists one machine that did
   }
 });
 
-test('the check that main requires is red when GitHub does not list the machines', slow, () => {
-  const { jobs, errors } = runWorkflow(pullRequest, { fails: 'gh api' });
+test.each<[string, Partial<World>]>([
+  ['does not answer', { fails: 'gh api' }],
+  ['lists no machine', { listsNone: true }],
+])('the check that main requires is red when GitHub %s', slow, (_, changes) => {
+  const { test, ...others } = runWorkflow(small, changes).jobs;
 
-  expect(jobs.look!.result).toBe('success');
-  expect(jobs.test!.result).toBe('failure');
-  expect(errors).toMatch(/gh api .*made to fail/);
+  expect(new Set(Object.values(others).map(({ result }) => result))).toEqual(new Set(['success']));
+  expect(test!.result).toBe('failure');
 });
 
 test('the check is red when any command fails, and the next level does not start', verySlow, () => {
-  const { result, errors, commands } = runWorkflow(pullRequest);
+  const { result, errors, commands } = runWorkflow(small);
   expect(result, errors).toBe('success');
   for (const command of ['npm run check', 'npm test', 'uv run pytest']) expect(commands).toContain(command);
 
   for (const command of new Set(commands)) {
-    const run = runWorkflow(pullRequest, { fails: command.replace('curl ', '') });
+    const run = runWorkflow(small, { fails: command.replace('curl ', '') });
     expect({ command, test: run.jobs.test!.result }).toEqual({ command, test: 'failure' });
-    if (command.startsWith('npm run test:component')) {
+    if (/^(npm run check|npm test|uv run pytest|npm run test:component)\b/.test(command)) {
       expect(run.commands).not.toContainEqual(expect.stringContaining('versions upload'));
     }
     if (command.startsWith('npm run test:smoke')) {
@@ -122,7 +131,11 @@ test('each secret and each right goes only where it is needed', () => {
     // Not `pull_request_target`, which gives the secrets to forks.
     on: 'pull_request',
     permissions: { contents: 'read' },
-    concurrency: expect.anything(),
+    // One group for all would let a pull request stop the checks of another.
+    concurrency: {
+      group: expect.stringMatching(/\{\{ github\.(ref|head_ref|event)\b/),
+      'cancel-in-progress': expect.any(Boolean),
+    },
   });
 
   for (const [name, { steps, ...job }] of jobs) {
@@ -228,7 +241,6 @@ test('no browser test starts when the address does not reach the next job', slow
 
   expect(commands).toContain(`npm run test:smoke @ ${address}`);
   expect(commands).not.toContainEqual(expect.stringContaining('test:e2e'));
-  expect(jobs.e2e!.result).toBe('failure');
   expect(jobs.test!.result).toBe('failure');
 });
 

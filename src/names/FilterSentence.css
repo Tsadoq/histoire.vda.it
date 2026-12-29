@@ -75,8 +75,6 @@ main:has(.list-panel) {
 }
 
 .sentence-open {
-  /* Leaves room behind a word that fills the line, for a comma or, below, for the cross too. */
-  max-width: calc(100% - 12px);
   letter-spacing: inherit;
   text-align: left;
   text-decoration: underline dotted #8e8e96 3px;
@@ -85,6 +83,7 @@ main:has(.list-panel) {
 }
 
 .chosen .sentence-open {
+  /* Leaves room behind a word that fills the line, for the cross and a comma. */
   max-width: calc(100% - 46px);
   text-decoration-style: solid;
   text-decoration-color: var(--value, var(--ink));
