@@ -15,7 +15,7 @@ import { matrixOf, smallScreen, startLens, starts, type Lens, type View } from '
 export type MapState = 'drawn' | 'failed' | 'notAvailable';
 
 /** Asks up to five times, with longer and longer pauses, 6 seconds in all. */
-async function load<Content>(address: string, read: (file: Response) => Promise<Content>): Promise<Content> {
+export async function load<Content>(address: string, read: (file: Response) => Promise<Content>): Promise<Content> {
   for (let pause = 400; ; pause *= 2) {
     try {
       const file = await fetch(address);

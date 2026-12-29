@@ -73,6 +73,7 @@
   "names": {
     "close": "Chiudi",
     "tryAgain": "Riprova",
+    "failed": "I nomi non si sono caricati. Controlla la connessione.",
     "notOnMap": "non sulla mappa",
     "themeLabel": "Tema",
     "kindLabel": "Tipo di luogo",
@@ -348,7 +349,7 @@
     }
   },
   "languageNotKnown": {
-    "name": "Non nota",
+    "name": "Lingua non nota",
     "inSentence": "viene da una lingua non nota"
   },
   "noPoint": {

@@ -7,11 +7,16 @@ import { texts } from '../../../texts';
 export { getStaticPaths };
 
 const { lang } = Astro.params;
-const { home, names } = texts[lang];
+const { home, names, themes, kinds, languageGroups, languageNotKnown } = texts[lang];
 ---
 
 <Page lang={lang} title={home.pages.names.title} fullScreen>
-  <App texts={{ map: names.map }} client:load />
+  <App
+    language={lang}
+    texts={{ map: names.map, failed: names.failed, filter: names.filter, close: names.close }}
+    values={{ themes, kinds, languageGroups, languageNotKnown }}
+    client:load
+  />
   <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </Page>
 

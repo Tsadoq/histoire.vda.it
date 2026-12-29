@@ -104,13 +104,12 @@ h1 {
   margin-top: 8px;
   /* Room for the focus ring. */
   padding: 0 8px;
-  border: 0;
   border-radius: 6px;
-  background: none;
   color: var(--soft);
   font-weight: 500;
   font-size: 1.125rem;
   letter-spacing: -0.012em;
+  cursor: default;
 }
 
 .closed small {

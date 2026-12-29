@@ -64,22 +64,8 @@
   place-items: center;
   width: 46px;
   height: 46px;
-  padding: 0;
-  border: 0;
   border-radius: 14px;
-  background: none;
   outline-offset: -3px;
-  cursor: pointer;
-  /* Two quick taps are two steps, not the browser's own zoom. */
-  touch-action: manipulation;
-}
-
-.map-buttons path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* Beside the link in the header, where it covers no part of the valley. */
