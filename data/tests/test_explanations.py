@@ -1,6 +1,7 @@
 import contextlib
 import copy
 import json
+import re
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -76,6 +77,11 @@ def supported(dataset: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def plain(text: str) -> str:
+    """A text as the dataset has it, with ordinary spaces."""
+    return text.replace("\N{NO-BREAK SPACE}", " ")
+
+
 def only(dataset: dict[str, Any], id: str) -> dict[str, Any]:
     """The dataset with one of its places."""
     [place] = [place for place in dataset["places"] if place["id"] == id]
@@ -88,7 +94,7 @@ def test_unsupported_explanations_are_gone(
 ) -> None:
     claims = {claim["id"]: claim for place in dataset["places"] for claim in place["claims"]}
     texts = {
-        text
+        plain(text)
         for explanations in written[language].values()
         for explanation in explanations
         for text in [explanation["text"], explanation["details"]]
@@ -198,7 +204,7 @@ def test_the_place_itself_and_the_firmest_come_first(
     la_salle = ["D1879", "H0012", "D1878", "G0040"]
     for language, places in written.items():
         for id, order in {"vda-01657": saint_rhemy, "vda-01667": la_salle}.items():
-            shown = [explanation["details"] for explanation in places[id]]
+            shown = [plain(explanation["details"]) for explanation in places[id]]
             assert shown == [details[claim][language] for claim in order]
 
 
@@ -254,8 +260,8 @@ def test_facts_equal_those_of_the_dataset(
         id: sorted(
             (
                 [
-                    explanation["text"],
-                    explanation["details"],
+                    plain(explanation["text"]),
+                    plain(explanation["details"]),
                     explanation.get("word"),
                     explanation["languages"],
                     explanation["theme"],
@@ -287,6 +293,24 @@ def test_facts_equal_those_of_the_dataset(
         )
         for id, claims in supported.items()
     }
+
+
+def test_french_signs_stay_on_the_line_of_their_word(written: dict[str, Explanations]) -> None:
+    assert written["fr"]["vda-01935"][0]["text"] == (
+        "Arpetta est un diminutif de arp\N{NO-BREAK SPACE}:"
+        " «\N{NO-BREAK SPACE}petit alpage\N{NO-BREAK SPACE}»."
+    )
+    for language, places in written.items():
+        texts = [
+            explanation[field]
+            for explanations in places.values()
+            for explanation in explanations
+            for field in ["text", "details"]
+        ]
+        if language == "fr":
+            assert [text for text in texts if re.search(" [:;!?»]|« ", text)] == []
+        else:
+            assert [text for text in texts if "\N{NO-BREAK SPACE}" in text] == []
 
 
 def test_a_missing_value_is_left_out(written: dict[str, Explanations]) -> None:

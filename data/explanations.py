@@ -24,6 +24,9 @@ def text_of(claim: Claim, field: str, language: str) -> str:
     text = claim[field].get(language)
     if not text:
         raise SystemExit(f"{claim['id']} has no {field} in the language {language}")
+    if language == "fr":
+        # Keeps the signs that French parts from a word by a space on the line of that word.
+        text = re.sub(r" (?=[:;!?»])|(?<=«) ", "\N{NO-BREAK SPACE}", text)
     return text
 
 

@@ -11,19 +11,7 @@ const { home, names, themes, kinds, languageGroups, languageNotKnown } = texts[l
 ---
 
 <Page lang={lang} title={home.pages.names.title} fullScreen>
-  <App
-    language={lang}
-    texts={{
-      map: names.map,
-      failed: names.failed,
-      filter: names.filter,
-      close: names.close,
-      search: names.search,
-      notOnMap: names.notOnMap,
-    }}
-    values={{ themes, kinds, languageGroups, languageNotKnown }}
-    client:load
-  />
+  <App language={lang} texts={names} values={{ themes, kinds, languageGroups, languageNotKnown }} client:load />
   <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </Page>
 

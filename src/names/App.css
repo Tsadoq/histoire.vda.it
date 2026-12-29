@@ -99,6 +99,9 @@
   .filter-bar ~ .map-message {
     top: auto;
     bottom: 30px;
+  }
+
+  .filter-bar ~ .map-message:not(:has(+ .card)) {
     z-index: 2;
   }
 }

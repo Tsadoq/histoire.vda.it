@@ -9,6 +9,7 @@ import smallWebp from '../pictures/map-small.webp';
 import wideAvif from '../pictures/map-wide.avif';
 import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
+import Card from './Card';
 import FilterButtons from './FilterButtons';
 import type { FilterNames } from './filter';
 import Icon from './Icon';
@@ -19,12 +20,15 @@ import './App.css';
 
 interface Props {
   language: Language;
-  texts: Pick<Texts['names'], 'map' | 'failed' | 'filter' | 'close' | 'search' | 'notOnMap'>;
+  texts: Texts['names'];
   values: Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown'>;
 }
 
 /** What the parts of the page read of `names.json`. */
-type Names = Parameters<typeof openState>[0] & FilterNames & Parameters<typeof Search>[0]['names'];
+type Names = Parameters<typeof openState>[0] &
+  FilterNames &
+  Parameters<typeof Search>[0]['names'] &
+  Parameters<typeof Card>[0]['names'];
 
 /** The program of the names page. */
 export default function App({ language, texts, values }: Props) {
@@ -97,6 +101,7 @@ export default function App({ language, texts, values }: Props) {
           {problem}
         </p>
       )}
+      {opened && <Card {...opened} language={language} texts={{ ...values, names: texts }} />}
     </>
   );
 }
