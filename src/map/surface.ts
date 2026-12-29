@@ -7,7 +7,7 @@ const square = 12;
 
 /** Answers where the ground is and how high, in map units. */
 export interface Surface {
-  /** 0 outside the region. */
+  /** 0 outside the region, beyond the cells at its edge. */
   height(x: number, y: number): number;
   /** The height of the wider area, so that the camera does not follow every ridge. */
   broadHeight(x: number, y: number): number;
@@ -43,8 +43,14 @@ export function createSurface({ columns, rows, metres }: Heights, walls: Ground[
     return column >= 0 && column < columns && !!metres[row * columns + column];
   };
 
+  const inside = Uint8Array.from(metres, (height) => (height ? 1 : 0));
+
   return {
-    height: (x, y) => between(metres, columns, columnOf(x), rowOf(y)) * metre,
+    height(x, y) {
+      const [column, row] = [columnOf(x), rowOf(y)];
+      // Many summits stand on the border, where cells outside, which have no height, must not pull them down.
+      return (between(metres, columns, column, row) / (between(inside, columns, column, row) || 1)) * metre;
+    },
 
     broadHeight(x, y) {
       const [column, row] = [(columnOf(x) + 0.5) / square - 0.5, (rowOf(y) + 0.5) / square - 0.5];

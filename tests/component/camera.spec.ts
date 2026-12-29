@@ -3,7 +3,7 @@ import { languages } from '../../src/languages';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutTransitions } from './map';
+import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
 
 test.describe.configure({ timeout: 3 * patience });
 // The camera then takes its new place at once.
@@ -22,6 +22,7 @@ interface Frames {
 /** Opens the map and follows its camera. Until `showPicture` the frames stay empty and cost no time. */
 async function openMap(page: Page) {
   await withoutTransitions(page);
+  await withoutNames(page);
   await page.addInitScript(() => {
     const frames: Frames = { matrices: [], withPicture: false };
     Object.assign(window, { frames });
@@ -627,7 +628,7 @@ test('the buttons bring the map closer, farther and back to the whole valley', a
 test('the buttons lie on the map in low windows too', async ({ page }) => {
   await openMap(page);
   // A page at 400 %, phones on their side, and the lowest windows around the change to a column.
-  for (const [width, height] of [[320, 256], [427, 240], [667, 300], [320, 340], [320, 360]] as const) {
+  for (const [width, height] of [[320, 256], [427, 240], [568, 232], [667, 300], [320, 340], [320, 360]] as const) {
     await page.setViewportSize({ width, height });
     await expect.poll(async () => (await sizeOf(page)).width).toBe(width);
     const map = (await canvasOf(page).boundingBox())!;

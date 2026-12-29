@@ -9,6 +9,13 @@ export const zoomStep = 1.6;
 const together = 10;
 /** The same for a pinch, as the change of the way between the fingers plus that of its length: 4 pixels of each finger. */
 const against = 16;
+/** Pixels that a pointer may slip between press and release and still choose. */
+const slipLimit = 6;
+/** How far from a point a press still chooses it, in pixels. */
+const reach = { finger: 26, other: 14 };
+
+/** Chooses the name that is closest to a place on the canvas, within so many pixels. */
+export type Choose = (at: Point, reach: number) => void;
 
 type Pair = readonly [Point, Point];
 
@@ -39,11 +46,13 @@ function gestureOf(landed: Pair, at: Pair): 'pinch' | 'tilt' | undefined {
   return apart + Math.abs(to.length - from.length) - shared >= against ? 'pinch' : undefined;
 }
 
-function listenToPointers(canvas: HTMLCanvasElement, camera: Camera) {
+function listenToPointers(canvas: HTMLCanvasElement, camera: Camera, choose: Choose) {
   /** The mouse button or the fingers that are down: at most two, with where they landed and where they are. */
   const down = new Map<number, { landed: Point; at: Point }>();
   let gesture: 'move' | 'turn' | 'pinch' | 'tilt' | undefined;
   let lastMoved = 0;
+  /** The farthest that the pointer was from where it landed. */
+  let slip = 0;
 
   const placeOf = ({ clientX, clientY }: MouseEvent): Point => {
     const { left, top } = canvas.getBoundingClientRect();
@@ -60,6 +69,8 @@ function listenToPointers(canvas: HTMLCanvasElement, camera: Camera) {
     }
     camera.stop();
     const at = placeOf(event);
+    // A second finger never chooses, and neither does the first one after it.
+    slip = down.size ? Infinity : 0;
     down.set(event.pointerId, { landed: at, at });
     gesture = event.button === 2 || event.ctrlKey ? 'turn' : 'move';
     if (down.size === 2) {
@@ -80,6 +91,7 @@ function listenToPointers(canvas: HTMLCanvasElement, camera: Camera) {
     const before = finger.at;
     const after = placeOf(event);
     finger.at = after;
+    slip = Math.max(slip, Math.hypot(after[0] - finger.landed[0], after[1] - finger.landed[1]));
 
     if (!other) {
       if (gesture === 'turn') camera.turn((after[0] - before[0]) * turnSpeed, (after[1] - before[1]) * tiltSpeed);
@@ -95,7 +107,12 @@ function listenToPointers(canvas: HTMLCanvasElement, camera: Camera) {
   const lift = ({ pointerId }: PointerEvent) => {
     if (down.delete(pointerId)) gesture = 'move';
   };
-  addEventListener('pointerup', lift);
+  addEventListener('pointerup', (event) => {
+    if (down.has(event.pointerId) && gesture === 'move' && slip <= slipLimit) {
+      choose(placeOf(event), event.pointerType === 'touch' ? reach.finger : reach.other);
+    }
+    lift(event);
+  });
   addEventListener('pointercancel', lift);
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -141,8 +158,8 @@ function listenToKeys(canvas: HTMLCanvasElement, camera: Camera) {
   });
 }
 
-/** Lets pointers, wheel and keys on the canvas move the camera. */
-export function listen(canvas: HTMLCanvasElement, camera: Camera) {
-  listenToPointers(canvas, camera);
+/** Lets pointers, wheel and keys on the canvas move the camera, and a click or a tap choose a name. */
+export function listen(canvas: HTMLCanvasElement, camera: Camera, choose: Choose) {
+  listenToPointers(canvas, camera, choose);
   listenToKeys(canvas, camera);
 }

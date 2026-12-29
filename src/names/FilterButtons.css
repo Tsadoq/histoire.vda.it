@@ -1,0 +1,288 @@
+.filter-bar {
+  position: absolute;
+  top: 68px;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  /* The map can be moved between the buttons. */
+  pointer-events: none;
+}
+
+.filter-bar button,
+.filter-panel button {
+  font-weight: 500;
+}
+
+.filter-row > button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.filter-row {
+  display: flex;
+  gap: 8px;
+  /* Room for the shadows and the focus ring, which the scrolling would cut. */
+  padding: 6px 24px 12px;
+  overflow-x: auto;
+  /* A focused button does not stop under the first one, which stays in place. */
+  scroll-padding: 0 24px 0 160px;
+  scrollbar-width: none;
+}
+
+.filter-row > button,
+.filter-line > * {
+  pointer-events: auto;
+}
+
+.filter-open,
+.filter-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 17px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--lifted);
+}
+
+.filter-open {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.filter-open b {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #fff;
+  font: 600 0.8125rem/22px var(--font-geologica);
+  text-align: center;
+}
+
+.filter-value small {
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.filter-value span {
+  font-size: 1.1875rem;
+  line-height: 1;
+}
+
+.filter-panel .filter-value {
+  gap: 7px;
+  min-height: 40px;
+  padding: 4px 14px;
+  background: #ececf0;
+  box-shadow: none;
+  font-size: 0.9375rem;
+}
+
+.filter-value[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.filter-bar [aria-disabled],
+.filter-panel [aria-disabled] {
+  color: #a0a0a6;
+  cursor: default;
+}
+
+.filter-value[aria-pressed='true'] small,
+.filter-value[aria-disabled] small {
+  color: inherit;
+}
+
+.filter-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  min-height: 36px;
+  margin-left: 24px;
+  padding: 0 16px;
+  border-radius: 18px;
+  font: var(--text-small) var(--font-geologica);
+}
+
+.filter-line [role='status'] {
+  padding: 6px 0;
+}
+
+.filter-line button {
+  min-height: 36px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.filter-panel:focus {
+  outline: none;
+}
+
+.filter-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 4px 24px;
+}
+
+.filter-groups {
+  flex: 1;
+  min-height: 0;
+  padding: 0 24px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+
+.filter-panel h3 {
+  margin: 14px 0 10px;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  letter-spacing: -0.02em;
+}
+
+.filter-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.filter-panel footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--line);
+}
+
+.filter-panel footer button {
+  min-height: 44px;
+  padding: 0 6px;
+}
+
+.filter-panel footer .filter-show {
+  padding: 0 22px;
+  border-radius: 22px;
+  background: var(--ink);
+  color: #fff;
+}
+
+@media (hover: hover) {
+  .filter-open:hover,
+  .filter-value[aria-pressed='false']:not([aria-disabled]):hover,
+  .filter-line button:hover {
+    color: var(--accent);
+  }
+}
+
+@media (max-width: 860px) {
+  .filter-bar {
+    top: 56px;
+  }
+
+  .filter-row {
+    gap: 7px;
+    padding: 6px 14px 10px;
+    scroll-padding: 0 14px 0 140px;
+  }
+
+  .filter-row > button {
+    padding: 0 15px;
+  }
+
+  .filter-line {
+    /* Leaves the buttons of the map free. */
+    max-width: calc(100% - 88px);
+    margin-left: 14px;
+  }
+
+  .filter-panel header {
+    padding: 8px 10px 0 20px;
+  }
+
+  .filter-groups {
+    padding: 0 20px 14px;
+  }
+
+  .filter-panel .filter-value {
+    min-height: 44px;
+  }
+
+  .filter-panel footer {
+    padding: 8px 20px;
+  }
+}
+
+/* Here the buttons of the map stand at the bottom left, and large letters bring the line down to them. */
+@media (min-width: 500.02px) and (max-width: 860px) and (max-height: 359.98px) {
+  main:not(:has(.side-panel, .map-message)) .filter-line {
+    max-width: calc(100% - 184px);
+    margin-left: 170px;
+  }
+}
+
+/* The panel lies over the line, which would shine through. A screen reader still says it. */
+@media (min-width: 860.02px) and (min-height: 700.02px) {
+  main:has(.side-panel) .filter-line {
+    opacity: 0;
+  }
+}
+
+/* Beside the panel, a card would cover the line. */
+@media (min-width: 860.02px) and (max-width: 1399.98px) and (min-height: 500.02px) and (max-height: 700px) {
+  main:has(.side-panel):has(.card) .filter-line {
+    opacity: 0;
+  }
+}
+
+/* With little height, only the title keeps its place. The line says the number, unless the panel covers it too. */
+@media (max-height: 500px), (max-width: 860px) and (max-height: 700px) {
+  .filter-panel {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* The title covers what the keyboard would bring under it. */
+    scroll-padding-top: 4.5rem;
+  }
+
+  .filter-panel header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #fff;
+  }
+
+  .filter-groups {
+    overflow: visible;
+  }
+}
+
+/* In a low window the row goes on beside the panel. */
+@media (max-height: 500px), (min-width: 860.02px) and (max-height: 700px) {
+  main:has(.side-panel) .filter-bar {
+    left: calc(var(--panel-left) + var(--panel-width));
+  }
+}
+
+@media (max-width: 500px) and (max-height: 500px) {
+  /* `.glass` alone is as specific, and may come later. */
+  .filter-panel.glass {
+    background: #fff;
+  }
+
+  main:has(.side-panel) .filter-bar {
+    left: 0;
+  }
+}

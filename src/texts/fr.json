@@ -73,6 +73,7 @@
   "names": {
     "close": "Fermer",
     "tryAgain": "Réessayer",
+    "failed": "Les noms n’ont pas pu se charger. Vérifiez votre connexion.",
     "notOnMap": "pas sur la carte",
     "themeLabel": "Thème",
     "kindLabel": "Type de lieu",
@@ -282,7 +283,7 @@
     },
     "terrain": {
       "name": "Terrain",
-      "inSentence": "les rochers et les pentes"
+      "inSentence": "les vallées et les rochers"
     },
     "building": {
       "name": "Bâtiments",
@@ -348,7 +349,7 @@
     }
   },
   "languageNotKnown": {
-    "name": "Inconnue",
+    "name": "Langue inconnue",
     "inSentence": "vient d’une langue inconnue"
   },
   "noPoint": {

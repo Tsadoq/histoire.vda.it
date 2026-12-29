@@ -4,6 +4,7 @@ import { languages, type Language } from '../../src/languages';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
+import { tabTo } from './keyboard';
 
 // Without a graphics card, a busy machine can take many seconds to show the first frame of the map.
 const patience = 30_000;
@@ -28,17 +29,6 @@ const alwaysThere = (page: Page, language: Language) => [
     .filter((other) => other !== language)
     .map((other) => switchTo(page, language, other)),
 ];
-
-async function tabTo(page: Page, target: Locator) {
-  await expect(target).toHaveCount(1);
-  // As in Safari on a Mac, where Tab alone passes over links.
-  const key = test.info().project.use.browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
-  for (let presses = 0; presses < 100; presses++) {
-    await page.keyboard.press(key);
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-  }
-  throw new Error(`${key} does not reach ${target}`);
-}
 
 /** Fails when `target` is not whole on the screen or something lies over it. */
 async function expectInReach(target: Locator) {

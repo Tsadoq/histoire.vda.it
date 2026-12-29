@@ -73,6 +73,7 @@
   "names": {
     "close": "Close",
     "tryAgain": "Try again",
+    "failed": "The names did not load. Check your connection.",
     "notOnMap": "not on the map",
     "themeLabel": "Theme",
     "kindLabel": "Kind of place",
@@ -282,7 +283,7 @@
     },
     "terrain": {
       "name": "Terrain",
-      "inSentence": "rocks and slopes"
+      "inSentence": "valleys and rocks"
     },
     "building": {
       "name": "Buildings",
@@ -348,7 +349,7 @@
     }
   },
   "languageNotKnown": {
-    "name": "Not known",
+    "name": "Language not known",
     "inSentence": "comes from an unknown language"
   },
   "noPoint": {

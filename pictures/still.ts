@@ -1,4 +1,4 @@
-/** Takes the pictures that the names page shows until its map is drawn, from the first frame of the map itself. */
+/** Takes the pictures that the names page shows until its map is drawn, from the map itself without its names. */
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { dev } from 'astro';
@@ -16,6 +16,7 @@ try {
     // Without the foot the map has exactly the room that the picture takes, and draws it in its own size.
     // It draws twice as many pixels as that, for smooth edges after the picture is made smaller.
     const page = await browser.newPage({ viewport: { width, height: startTop + height }, deviceScaleFactor: 2 });
+    await page.route('**/data/names.json', (route) => route.abort());
     await page.goto(`http://localhost:${server.address.port}/it/noms-et-origines/`);
     await page.locator('footer').evaluate((footer) => footer.remove());
     await page.locator('canvas.map.drawn').waitFor();

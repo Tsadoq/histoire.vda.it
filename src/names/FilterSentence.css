@@ -1,0 +1,370 @@
+/* The sentence and, below it, the list of a word, between the header and the buttons of the map. */
+.sentence-area {
+  position: absolute;
+  top: 74px;
+  right: 24px;
+  bottom: max(96px, var(--message-room));
+  left: 24px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(560px, 46vw);
+  /* The map can be moved beside the sentence. */
+  pointer-events: none;
+}
+
+/* Beside the open list of names, which says their number too. */
+main:has(.list-panel) {
+  .sentence-area {
+    left: calc(var(--panel-left) + var(--panel-width) + 16px);
+  }
+
+  .sentence {
+    display: block;
+    overflow-y: auto;
+  }
+}
+
+/* Between the list and a card. */
+@media (min-width: 860.02px) {
+  main:has(.list-panel):has(.card) .sentence-area {
+    right: calc(40px + min(480px, 40vw));
+  }
+}
+
+/* No room for three things side by side. */
+@media (min-width: 860.02px) and (max-width: 1399.98px), (max-height: 500px) {
+  main:has(.list-panel):has(.card) .sentence-area {
+    visibility: hidden;
+  }
+}
+
+.sentence,
+.sentence-list {
+  border-radius: 26px;
+  pointer-events: auto;
+}
+
+.sentence {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 24px 8px;
+}
+
+/* Scrolls by itself, so that the number of names stays in sight. */
+.sentence p {
+  /* Room for the focus ring. */
+  margin: 0 -8px;
+  padding: 8px 8px 5px;
+  scroll-padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  font-weight: 600;
+  font-size: clamp(1.6875rem, 2.5vw, 2.25rem);
+  line-height: 1.3;
+  letter-spacing: -0.045em;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.sentence-word {
+  white-space: nowrap;
+}
+
+.sentence-open {
+  /* Leaves room behind a word that fills the line, for a comma or, below, for the cross too. */
+  max-width: calc(100% - 12px);
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: underline dotted #8e8e96 3px;
+  text-underline-offset: 0.18em;
+  white-space: normal;
+}
+
+.chosen .sentence-open {
+  max-width: calc(100% - 46px);
+  text-decoration-style: solid;
+  text-decoration-color: var(--value, var(--ink));
+}
+
+.sentence-remove {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: #ececf0;
+  vertical-align: middle;
+}
+
+/* A larger area for a finger, but only to the sides: above and below are the buttons of the next lines. */
+.sentence-remove::after {
+  position: absolute;
+  inset: 0 -6px;
+  content: '';
+}
+
+.sentence-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 44px;
+}
+
+.sentence-foot button {
+  min-height: 44px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sentence-list {
+  /* Gives way before the sentence does, down to its smallest height. */
+  flex: 0 1000 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: min(50%, 300px);
+  overflow: hidden;
+}
+
+.sentence-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 0 24px;
+}
+
+.sentence-list h2 {
+  margin: 0;
+  color: var(--soft);
+  font-weight: 500;
+  font-size: 1.0625rem;
+}
+
+.sentence-list ul {
+  margin: 0;
+  padding: 0 10px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.sentence-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 5px 14px 5px 42px;
+  border-radius: 12px;
+  font-weight: 500;
+  font-size: 1.25rem;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  cursor: pointer;
+}
+
+.sentence-list [aria-selected='true'] {
+  font-weight: 600;
+}
+
+.sentence-list small {
+  margin-left: auto;
+  padding-left: 14px;
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 0.9375rem;
+  letter-spacing: 0;
+}
+
+.sentence-list [aria-disabled],
+.sentence-list [aria-disabled] small {
+  color: #a0a0a6;
+  cursor: default;
+}
+
+/* The tick of a chosen value. */
+.sentence-list [aria-selected='true']::before {
+  position: absolute;
+  left: 18px;
+  width: 7px;
+  height: 14px;
+  border: solid currentColor;
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-2px) rotate(42deg);
+  content: '';
+}
+
+.sentence-list ul:focus-visible .active {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+@media (hover: hover) {
+  .sentence-area button:hover,
+  .sentence-list li:not([aria-disabled]):hover {
+    color: var(--accent);
+  }
+}
+
+@media (max-width: 860px) {
+  .sentence-area {
+    top: 62px;
+    /* Leaves the buttons of the map free. */
+    right: 68px;
+    bottom: max(30px, var(--message-room));
+    left: 14px;
+    max-width: none;
+  }
+
+  .sentence {
+    padding: 4px 16px 2px;
+    border-radius: 22px;
+  }
+
+  .sentence p {
+    font-size: 1.375rem;
+  }
+
+  .sentence-open {
+    text-decoration-thickness: 2px;
+  }
+
+  .sentence-list header {
+    padding-left: 20px;
+  }
+
+  .sentence-list ul {
+    padding: 0 6px 10px;
+  }
+}
+
+/* The list comes from below, over the whole width. */
+@media (max-width: 860px) and (min-height: 500.02px) {
+  .sentence-area {
+    bottom: var(--message-room);
+  }
+
+  .sentence {
+    /* Leaves the lower half to the list. */
+    max-height: calc(50% - 40px);
+  }
+
+  /* The list of names lies over the whole width too. */
+  main:has(.list-panel) {
+    .sentence-area {
+      left: 14px;
+      bottom: calc(var(--message-room) + var(--panel-height) + 8px);
+    }
+
+    .sentence {
+      max-height: 100%;
+    }
+  }
+
+  /* Ends above the card. */
+  main:has(.card):not(:has(.list-panel, .sentence-list)) {
+    .sentence-area {
+      bottom: calc(var(--message-room) + var(--card-height) + 8px);
+    }
+
+    .sentence {
+      max-height: 100%;
+    }
+  }
+
+  .sentence-list {
+    flex: none;
+    /* The buttons of the map end 262 px from the top. */
+    height: min(60%, 100% - 208px + var(--message-room));
+    margin: auto -68px 0 -14px;
+    /* The lowest strip belongs to the credit, which lies over it. */
+    padding-bottom: 24px;
+    border-radius: 26px 26px 0 0;
+  }
+}
+
+/* A low window, such as a phone on its side: the list stands beside the sentence. */
+@media (max-height: 500px) {
+  .sentence-area {
+    flex-direction: row;
+    align-items: flex-start;
+    max-width: 900px;
+  }
+
+  .sentence {
+    flex: 0 1 50%;
+    max-height: 100%;
+  }
+
+  main:has(.list-panel) .sentence {
+    flex: 1;
+  }
+
+  .sentence p {
+    font-size: 1.25rem;
+  }
+
+  .sentence-list {
+    flex: 1;
+    height: 100%;
+    border-radius: 20px;
+  }
+}
+
+@media (max-width: 860px) and (max-height: 359.98px) {
+  .sentence-area {
+    right: 14px;
+  }
+
+  /* Beside the card, and above the buttons of the map. */
+  main:has(.card):not(:has(.list-panel, .sentence-list, .map-message)) {
+    .sentence-area {
+      right: calc(44vw + 8px);
+      bottom: 96px;
+      left: 14px;
+    }
+
+    .sentence {
+      flex: 1;
+    }
+  }
+
+  /* Here the buttons of the map stand at the bottom left. */
+  :where(main:not(:has(.map-message))) .sentence-area {
+    left: 170px;
+  }
+
+  main:has(.sentence-area):not(:has(.map-message)) {
+    --panel-width: 33vw;
+  }
+
+  /* Too low for a line that scrolls above a line that stays. */
+  .sentence {
+    display: block;
+    overflow-y: auto;
+  }
+}
+
+/* A page at 400 % has no room for the list beside the sentence. */
+@media (max-width: 500px) and (max-height: 500px) {
+  .sentence-area {
+    left: 14px;
+  }
+
+  .sentence {
+    flex: 1;
+  }
+
+  .sentence-list {
+    position: absolute;
+    inset: 0;
+  }
+}

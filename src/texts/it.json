@@ -73,6 +73,7 @@
   "names": {
     "close": "Chiudi",
     "tryAgain": "Riprova",
+    "failed": "I nomi non si sono caricati. Controlla la connessione.",
     "notOnMap": "non sulla mappa",
     "themeLabel": "Tema",
     "kindLabel": "Tipo di luogo",
@@ -282,7 +283,7 @@
     },
     "terrain": {
       "name": "Terreno",
-      "inSentence": "le rocce e i pendii"
+      "inSentence": "le valli e le rocce"
     },
     "building": {
       "name": "Edifici",
@@ -348,7 +349,7 @@
     }
   },
   "languageNotKnown": {
-    "name": "Non nota",
+    "name": "Lingua non nota",
     "inSentence": "viene da una lingua non nota"
   },
   "noPoint": {

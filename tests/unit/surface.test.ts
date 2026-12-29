@@ -1,14 +1,6 @@
 import { expect, test } from 'vitest';
-import { buildGround } from '../../src/map/ground';
-import { createSurface } from '../../src/map/surface';
 import { metre } from '../../src/map/view';
-
-/** Heights drawn as a map: a digit is so many times 1,000 m, and `.` is outside. */
-function surfaceOf(map: string[]) {
-  const metres = Uint16Array.from(map.join('').replaceAll('.', '0'), (digit) => Number(digit) * 1000);
-  const heights = { columns: map[0]!.length, rows: map.length, metres };
-  return createSurface(heights, buildGround(heights, 1).walls);
-}
+import { surfaceOf } from './drawn-surface';
 
 // Cells lie 500 units apart to the east and 323.25 to the south.
 const west = surfaceOf(['13.', '15.', '15.']);
@@ -20,6 +12,9 @@ test('the height between the cells follows the ground', () => {
   expect(west.height(500, 646.505 / 4)).toBeCloseTo(4000 * metre);
   expect(west.height(250, 646.505)).toBeCloseTo(3000 * metre);
   expect(west.height(250, 646.505 / 4)).toBeCloseTo(2500 * metre);
+  // Between the last cell and the outside, which has no height.
+  expect(west.height(600, 0)).toBeCloseTo(3000 * metre);
+  expect(west.height(625, 646.505 / 4)).toBeCloseTo(4000 * metre);
   for (const [x, y] of [[1000, 300], [-600, 300], [300, -400], [300, 1000]] as const) expect(west.height(x, y)).toBe(0);
   for (const x of [-600, 1500]) expect(whole.height(x, 0)).toBe(0);
 });
@@ -53,4 +48,7 @@ test('the height of the wider area leaves out a single ridge and what lies outsi
   expect(ridge.height(500, onRidge)).toBeCloseTo(9000 * metre);
   expect(ridge.broadHeight(500, onRidge)).toBeLessThan(2000 * metre);
   expect(ridge.broadHeight(500, onRidge)).toBeGreaterThan(1200 * metre);
+  // In the middle of the square with the ridge, and in that of the one before it.
+  expect(ridge.broadHeight(500, (30 / 47) * 646.505)).toBeGreaterThan(1500 * metre);
+  expect(ridge.broadHeight(500, (18 / 47) * 646.505)).toBeLessThan(1100 * metre);
 });

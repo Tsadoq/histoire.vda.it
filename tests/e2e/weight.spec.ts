@@ -11,7 +11,13 @@ test.use({ deviceScaleFactor: 2 });
 /** Files that a page needs, some of them late: without one of them the page was weighed too early. */
 const needed: Record<string, RegExp[]> = {
   '': [/\/day-\d+\.[^/]*avif$/],
-  'noms-et-origines/': [/\/map-(small|wide)\.[^/]*avif$/, /\/heights\.bin$/, /\/relief\.[^/]*avif$/, /\/river\.[^/]*avif$/],
+  'noms-et-origines/': [
+    /\/map-(small|wide)\.[^/]*avif$/,
+    /\/heights\.bin$/,
+    /\/names\.json$/,
+    /\/relief\.[^/]*avif$/,
+    /\/river\.[^/]*avif$/,
+  ],
 };
 
 for (const language of languages) {

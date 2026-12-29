@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIResponse, type Locator, type Page } from '@playwright/test';
 import { languages, type Language } from '../../src/languages';
 import drawn from '../../src/pictures/lines.json' with { type: 'json' };
 import en from '../../src/texts/en.json' with { type: 'json' };
@@ -8,6 +8,7 @@ import it from '../../src/texts/it.json' with { type: 'json' };
 
 type Scene = keyof typeof it.home.pages;
 const scenes = Object.keys(it.home.pages) as Scene[];
+const texts = { it, fr, en };
 const pages: Record<string, typeof it.home.pages> = { it: it.home.pages, fr: fr.home.pages, en: en.home.pages };
 
 interface Box {
@@ -51,6 +52,29 @@ async function open(page: Page, language: Language = 'it') {
   await page.goto(`/${language}/`);
   await page.evaluate(() => document.fonts.ready);
 }
+
+/** The link or button of each page, in the order of the pages. */
+const controlsOf = (page: Page, language: Language = 'it') =>
+  scenes.map((scene) =>
+    page
+      .getByRole('main')
+      .getByRole('heading', { name: pages[language]![scene].title, exact: true })
+      .locator('xpath=ancestor::*[.//picture][1]')
+      .locator('a[href], button'),
+  );
+
+const dotsOf = (page: Page, language: Language = 'it') =>
+  page.getByRole('navigation', { name: texts[language].home.scenes, exact: true, includeHidden: true });
+
+const boxesOf = (targets: Locator): Promise<Box[]> =>
+  targets.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
+
+const hintOf = (page: Page, language: Language = 'it') => page.getByRole('main').getByText(texts[language].home.scroll, { exact: true });
 
 /** Scrolls to each of `positions`, or stays where the page is, and tells what is in the window there. */
 function watch(page: Page, positions?: number[]): Promise<Moment[]> {
@@ -288,12 +312,8 @@ test('each of the eight pages has the window for itself while the visitor scroll
     const ground = colours[scene] ?? grey;
 
     const [moment] = await watch(page, [middle]);
-    const { title, text, button, isButtonOnTop, pictures, drawing } = moment!.scenes[scene];
-    for (const [name, part] of Object.entries({ title, text, button })) {
-      expect(part.share, `${name} of ${scene} is whole`).toBeGreaterThan(0.99);
-      expect(part.opacity, `${name} of ${scene} shows`).toBeGreaterThan(0.7);
-    }
-    expect(isButtonOnTop, `the button of ${scene} takes the click`).toBe(true);
+    await expectScene(page, scene);
+    const { title, pictures, drawing } = moment!.scenes[scene];
     expect(drawing.opacity, `drawing of ${scene}`).toBeGreaterThan(0.99);
     for (const other of scenes.filter((other) => other !== scene)) {
       const { text, button, pictures, drawing } = moment!.scenes[other];
@@ -441,14 +461,20 @@ const plainSettings: Setting[] = [
   { where: 'with letters too large for words and valley together', width: 390, height: 844, letters: 32 },
 ];
 
-for (const { where, width, height, media, letters } of plainSettings) {
-  test(`the eight pages stand one below the other ${where}`, async ({ page, browserName }) => {
-    test.skip(page.viewportSize()!.width > 900, 'the window has a size of its own here');
-    test.skip(letters !== undefined && browserName !== 'chromium', 'only in Chromium can a test change the size of the letters');
-    await page.setViewportSize({ width, height });
-    await page.emulateMedia({ media });
-    if (letters) await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: letters } });
-    await open(page);
+async function openPlain(page: Page, { width, height, media, letters }: Setting) {
+  const { browserName } = test.info().project.use;
+  test.skip(page.viewportSize()!.width > 900, 'the window has a size of its own here');
+  test.skip(letters !== undefined && browserName !== 'chromium', 'only in Chromium can a test change the size of the letters');
+  await page.setViewportSize({ width, height });
+  await page.emulateMedia({ media });
+  if (letters) await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: letters } });
+  await open(page);
+}
+
+for (const setting of plainSettings) {
+  const { where, width } = setting;
+  test(`the eight pages stand one below the other ${where}`, async ({ page }) => {
+    await openPlain(page, setting);
 
     const [moment] = await watch(page, [0]);
     let end = 0;
@@ -467,6 +493,12 @@ for (const { where, width, height, media, letters } of plainSettings) {
       }
     }
     expect(moment!.sideways).toBeLessThanOrEqual(0);
+
+    // They belong to pages that change in one place, and would lie over these.
+    for (const extra of [dotsOf(page), hintOf(page)]) {
+      await expect(extra).toHaveCount(1);
+      await expect(extra).toBeHidden();
+    }
   });
 }
 
@@ -627,4 +659,467 @@ test('for who wants less motion, the valley jumps to its second place and the wo
   expect(Math.min(...moving.titles), 'the words move for everybody else').toBeGreaterThan(5);
   // On a phone the valley has the same place on the first page as on the others.
   if (page.viewportSize()!.width > 900) expect(moving.places, 'the valley glides for everybody else').toBeGreaterThan(4);
+});
+
+/** Waits until the page has stood still for a quarter of a second. */
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    let last = scrollY;
+    for (let still = 0; still < 15; ) {
+      await new Promise(requestAnimationFrame);
+      still = scrollY === last ? still + 1 : 0;
+      last = scrollY;
+    }
+  });
+
+function tabKey(back = false) {
+  const { browserName } = test.info().project.use;
+  // As in Safari on a Mac, where Tab alone passes over links and buttons unless the visitor changes a setting.
+  const option = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+' : '';
+  return `${option}${back ? 'Shift+' : ''}Tab`;
+}
+
+async function pressTab(page: Page, back = false) {
+  await page.keyboard.press(tabKey(back));
+  await settle(page);
+}
+
+async function tabTo(page: Page, target: Locator, { back = false, most }: { back?: boolean; most: number }) {
+  for (let presses = 0; presses < most; presses++) {
+    await pressTab(page, back);
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error(`${target} is not among the next ${most} stops`);
+}
+
+/** Checks that `target` has the focus and that its ring is whole and stands out from a page of the colour `ground`. */
+async function expectFocus(target: Locator, ground: Colour = grey) {
+  await expect(target).toBeFocused();
+  const ring = await target.evaluate((element) => {
+    const { outlineStyle, outlineWidth, outlineOffset, outlineColor } = getComputedStyle(element);
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+    const roomIn = (box: DOMRect) =>
+      Math.min(left - reach - box.left, top - reach - box.top, box.right - right - reach, box.bottom - bottom - reach);
+    let room = roomIn(new DOMRect(0, 0, innerWidth, innerHeight));
+    for (let at = element.parentElement!; at !== document.body; at = at.parentElement!) {
+      if (getComputedStyle(at).overflowX !== 'visible') room = Math.min(room, roomIn(at.getBoundingClientRect()));
+    }
+    const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+    context.fillStyle = outlineColor;
+    context.fillRect(0, 0, 1, 1);
+    return {
+      style: outlineStyle,
+      width: parseFloat(outlineWidth),
+      colour: [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)],
+      room,
+    };
+  });
+  expect(ring.style).toBe('solid');
+  expect(ring.width).toBeGreaterThanOrEqual(2);
+  expect(ring.room, `room around the ring of ${target}`).toBeGreaterThanOrEqual(0);
+  expect(contrast(ring.colour as Colour, ground), `ring of ${target}`).toBeGreaterThanOrEqual(3);
+}
+
+/** Checks that the visitor sees the words of `scene`, whole, and the title of no other. Returns the scroll position. */
+async function expectScene(page: Page, scene: Scene) {
+  const [moment] = await watch(page);
+  const words = scenes.filter((other) => shown(moment!.scenes[other].title) > 0.01);
+  expect(words, 'the pages whose words show').toEqual([scene]);
+  const { title, text, button, isButtonOnTop } = moment!.scenes[scene];
+  for (const [name, part] of Object.entries({ title, text, button })) {
+    expect(part.share, `${name} of ${scene} is whole`).toBeGreaterThan(0.99);
+    expect(part.opacity, `${name} of ${scene} shows`).toBeGreaterThan(0.7);
+  }
+  expect(isButtonOnTop, `the button of ${scene} takes the click`).toBe(true);
+  return moment!.y;
+}
+
+/** The scroll position at which each scene is at its place, and how far it is from one to the next. */
+async function placesOf(page: Page) {
+  const stays = await staysOf(page);
+  // The first page and the last stay longer on one side of their place.
+  const distance = (stays.road.middle - stays.time.middle) / 5;
+  return { distance, places: scenes.map((_, index) => Math.max(0, stays.time.middle + (index - 1) * distance)) };
+}
+
+for (const language of languages) {
+  test(`Tab leads through the eight pages and then to the dots in ${language}`, async ({ page }) => {
+    test.slow();
+    await open(page, language);
+    const { distance, places } = await placesOf(page);
+    await watch(page, [0]);
+    const controls = controlsOf(page, language);
+    const dots = dotsOf(page, language).getByRole('link');
+    await expect(dots).toHaveCount(scenes.length);
+    for (const [index, scene] of scenes.entries()) await expect(dots.nth(index)).toHaveAccessibleName(pages[language]![scene].title);
+
+    const expectStop = async (index: number) => {
+      const scene = scenes[index]!;
+      const y = await expectScene(page, scene);
+      expect(Math.abs(y - places[index]!) / distance, `${scene} is near its place`).toBeLessThan(0.15);
+      await expectFocus(controls[index]!, colours[scene]);
+    };
+
+    await tabTo(page, controls[0]!, { most: 5 });
+    await expectStop(0);
+    for (let index = 1; index < scenes.length; index++) {
+      await pressTab(page);
+      await expectStop(index);
+    }
+    await pressTab(page);
+    await expectFocus(dots.first());
+    await expectScene(page, 'castles');
+    // The rest of the way does not depend on the words.
+    if (language !== 'it') return;
+
+    for (let index = 1; index < scenes.length; index++) {
+      await pressTab(page);
+      await expectFocus(dots.nth(index));
+      await expectScene(page, 'castles');
+    }
+
+    const credits = page.getByRole('contentinfo').getByRole('link', { name: texts[language].frame.credits });
+    await pressTab(page);
+    await expectFocus(credits);
+
+    for (let index = scenes.length - 1; index >= 0; index--) {
+      await pressTab(page, true);
+      await expectFocus(dots.nth(index));
+    }
+    for (let index = scenes.length - 1; index >= 0; index--) {
+      await pressTab(page, true);
+      await expectStop(index);
+    }
+    const switcher = page.getByRole('navigation', { name: texts[language].frame.languageSwitch, exact: true }).getByRole('link').last();
+    await tabTo(page, switcher, { back: true, most: 3 });
+    await expect(switcher).toBeInViewport({ ratio: 1 });
+  });
+}
+
+/** Windows in which the pages change in one place, with the words above the valley or beside it: the two of the projects and others. */
+const windows = [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 580 },
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+  { width: 640, height: 360 },
+  { width: 768, height: 610 },
+];
+
+/** Sets the window, in the project whose own window is the nearest to it. */
+async function resize(page: Page, size: (typeof windows)[number]) {
+  test.skip(size.width > 900 !== page.viewportSize()!.width > 900, 'tested with the other window');
+  await page.setViewportSize(size);
+}
+
+/** Further than the page is long: the browser stops at its foot, where the scenes have begun to scroll away. */
+const foot = 100_000;
+
+for (const [place, size] of windows.entries()) {
+  test(`Tab shows the next page from wherever the visitor has scrolled to at ${size.width}x${size.height}`, async ({ page }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: place % 2 ? 'reduce' : 'no-preference' });
+    await resize(page, size);
+    await open(page);
+    const { distance, places } = await placesOf(page);
+    const controls = controlsOf(page);
+    await watch(page, [0]);
+    await tabTo(page, controls[0]!, { most: 5 });
+    await expectScene(page, 'names');
+    for (const [index, scene] of scenes.entries()) {
+      if (index === 0) continue;
+      // Far away, and where the words of the page show already, but only a little.
+      for (const from of [index % 2 ? foot : 0, places[index]! + (index % 2 ? 0.4 : -0.4) * distance]) {
+        await controls[index - 1]!.evaluate((control: HTMLElement) => control.focus({ preventScroll: true }));
+        await watch(page, [from]);
+        await pressTab(page);
+        await expectScene(page, scene);
+        await expectFocus(controls[index]!, colours[scene]);
+      }
+    }
+  });
+}
+
+test('quick Tabs end at the page that has the focus', async ({ page }) => {
+  await open(page);
+  const controls = controlsOf(page);
+  await tabTo(page, controls[0]!, { most: 5 });
+  for (let presses = 0; presses < 5; presses++) {
+    await page.keyboard.press(tabKey());
+    // A held key repeats no faster.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  }
+  await settle(page);
+  await expectScene(page, 'legends');
+  await expectFocus(controls[5]!, colours.legends);
+});
+
+test('a screen reader finds the buttons of all pages from wherever the visitor has scrolled to', async ({ page }) => {
+  await open(page);
+  await watch(page, [await endOfScenes(page)]);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: it.home.pages.names.button, exact: true })).toHaveCount(1);
+  for (const { title, button } of Object.values(it.home.pages).slice(1)) {
+    await expect(main.getByRole('button', { name: `${title} ${button}` }), title).toHaveCount(1);
+  }
+});
+
+/** Opens the address that the dot of `scene` leads to, as a visitor who kept it or got it from somebody. */
+async function openPageOf(page: Page, scene: Scene) {
+  const address = await dotsOf(page)
+    .getByRole('link', { includeHidden: true })
+    .nth(scenes.indexOf(scene))
+    .evaluate((dot: HTMLAnchorElement) => dot.href);
+  await page.goto('about:blank');
+  await page.goto(address);
+  await settle(page);
+}
+
+for (const setting of plainSettings.filter(({ media }) => media !== 'print')) {
+  test(`Tab leads through the pages one below the other ${setting.where}`, async ({ page }) => {
+    await openPlain(page, setting);
+    const controls = controlsOf(page);
+    await tabTo(page, controls[0]!, { most: 5 });
+    for (const [index, scene] of scenes.entries()) {
+      if (index > 0) await pressTab(page);
+      await expectFocus(controls[index]!, colours[scene]);
+      const [moment] = await watch(page);
+      expect(moment!.scenes[scene].isButtonOnTop, `nothing lies over the button of ${scene}`).toBe(true);
+    }
+    await pressTab(page);
+    await expectFocus(page.getByRole('contentinfo').getByRole('link', { name: it.frame.credits }));
+
+    await openPageOf(page, 'legends');
+    const { title } = (await watch(page))[0]!.scenes.legends;
+    expect(title.share, 'an address leads to its page').toBeGreaterThan(0.99);
+  });
+}
+
+test('each dot leads to its page', async ({ page }) => {
+  test.slow();
+  await open(page);
+  const { distance, places } = await placesOf(page);
+  await watch(page, [0]);
+  const dots = dotsOf(page).getByRole('link');
+  await expect(dots).toHaveCount(scenes.length);
+
+  const expectPlace = async (scene: Scene) => {
+    const y = await expectScene(page, scene);
+    expect(Math.abs(y - places[scenes.indexOf(scene)]!) / distance, `${scene} is at its place`).toBeLessThan(0.1);
+  };
+  const controls = controlsOf(page);
+  const expectNextStop = async (scene: Scene) => {
+    await pressTab(page);
+    await expect(controls[scenes.indexOf(scene)]!, `Tab goes on from ${scene}`).toBeFocused();
+    await expectScene(page, scene);
+  };
+  await dots.nth(scenes.indexOf('legends')).press('Enter');
+  await settle(page);
+  await expectPlace('legends');
+  await expectNextStop('legends');
+  for (const scene of ['names', 'castles', 'time', 'legends', 'seaOfClouds', 'road', 'blankMap', 'fourThousanders'] as const) {
+    await dots.nth(scenes.indexOf(scene)).click();
+    await settle(page);
+    await expectPlace(scene);
+    await expectNextStop(scene);
+  }
+
+  for (const scene of ['legends', 'time'] as const) {
+    await watch(page, [foot]);
+    await dots.nth(scenes.indexOf(scene)).press('Enter');
+    await settle(page);
+    await expectPlace(scene);
+  }
+
+  await openPageOf(page, 'legends');
+  await expectPlace('legends');
+  await expectNextStop('legends');
+  await pressTab(page, true);
+  await expectFocus(controls[4]!, colours.seaOfClouds);
+  await expectScene(page, 'seaOfClouds');
+});
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`the address of each page leads there, also when it loads again, with motion: ${motion}`, async ({ page }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: motion });
+    await open(page);
+    const { distance, places } = await placesOf(page);
+    const dots = dotsOf(page).getByRole('link');
+    const boxes = await boxesOf(dots);
+    const addresses = await dots.evaluateAll((dots: HTMLAnchorElement[]) => dots.map((dot) => dot.href));
+
+    /** How many pages too far down the browser stops: when it opens the address and when it loads it again, first with a quick font, then with a late one. */
+    const misses = Object.fromEntries(scenes.map((scene) => [scene, [] as number[]]));
+    const note = async (index: number) => {
+      await page.waitForLoadState();
+      await settle(page);
+      const miss = ((await page.evaluate(() => scrollY)) - places[index]!) / distance;
+      misses[scenes[index]!]!.push(Math.abs(miss) < 0.1 ? 0 : Number(miss.toFixed(1)));
+    };
+    for (const isFontLate of [false, true]) {
+      if (isFontLate) {
+        // The browser gets every file at once, but the font only after it has scrolled: then it scrolls once more.
+        const files = new Map<string, APIResponse>();
+        await page.route('**/*', async (route) => {
+          const url = route.request().url();
+          if (!files.has(url)) files.set(url, await route.fetch());
+          if (route.request().resourceType() === 'font') await new Promise((resolve) => setTimeout(resolve, 100));
+          await route.fulfill({ response: files.get(url)! });
+        });
+      }
+      for (const [index, address] of addresses.entries()) {
+        await page.goto('about:blank');
+        await page.goto(address);
+        await note(index);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        // As if the mouse still lay on the dot: a browser notices that by itself, a test has to move it.
+        await page.mouse.move(boxes[index]!.x + 9, boxes[index]!.y + 9);
+        await note(index);
+      }
+    }
+    expect(misses).toEqual(Object.fromEntries(scenes.map((scene) => [scene, [0, 0, 0, 0]])));
+  });
+}
+
+for (const size of windows) {
+  test(`the dots lie free and are large enough to press at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await resize(page, size);
+    await open(page);
+    const dots = dotsOf(page).getByRole('link');
+    await expect(dots).toHaveCount(scenes.length);
+    const { places } = await placesOf(page);
+
+    for (const [index, scene] of scenes.entries()) {
+      const [moment] = await watch(page, [places[index]!]);
+      const boxes = await boxesOf(dots);
+      for (const [place, box] of boxes.entries()) {
+        expect(Math.min(box.x, box.y, size.width - box.x - box.width, size.height - box.y - box.height), 'inside the window').toBeGreaterThanOrEqual(0);
+        expect(Math.min(box.width, box.height), 'size of a dot').toBeGreaterThanOrEqual(32);
+        for (const other of boxes.slice(place + 1)) expect(apart(box, other), 'the dots do not overlap').toBe(true);
+      }
+      const { title, text, button, pictures } = moment!.scenes[scene];
+      const valley = pictures.find((picture) => shown(picture) > 0.1)!;
+      for (const [name, part] of Object.entries({ title, text, button, valley })) {
+        expect(boxes.every((box) => apart(box, part.box)), `the dots lie beside the ${name} of ${scene}`).toBe(true);
+      }
+
+      await dots.nth(index).focus();
+      await expectFocus(dots.nth(index), colours[scene]);
+      await expectScene(page, scene);
+    }
+  });
+}
+
+/** Scrolls to `y` and tells how strongly each dot stands out from the page there. */
+async function strengthsOf(page: Page, dots: Locator, y: number) {
+  await watch(page, [y]);
+  const window = await look(page);
+  const boxes = await boxesOf(dots);
+  const ground = colourAt(window, 1, boxes[0]!.y);
+  return boxes.map((box) => Math.max(...[...placesIn(box, window)].map(([x, y]) => contrast(colourAt(window, x, y), ground))));
+}
+
+test('the dots can be seen and tell which page shows', async ({ page }) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page);
+  const dots = dotsOf(page).getByRole('link');
+  await expect(dots).toHaveCount(scenes.length);
+  const { distance, places } = await placesOf(page);
+
+  for (const [index, scene] of scenes.entries()) {
+    const at = places[index]!;
+    // From where the page has just come to where it is about to go; the last one goes only with the scenes.
+    for (const y of [Math.max(0, at - 0.4 * distance), at, scene === 'castles' ? foot : at + 0.4 * distance]) {
+      const strengths = await strengthsOf(page, dots, y);
+      if (y === at) expect(Math.min(...strengths), `every dot can be seen on ${scene}`).toBeGreaterThanOrEqual(3);
+      const [current] = strengths.splice(index, 1);
+      expect(Math.max(...strengths), `the dot of ${scene} is stronger than the others at ${y}`).toBeLessThan(current! / 1.3);
+    }
+  }
+});
+
+test('the dots can be seen in high contrast', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can show it');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await open(page);
+  const [current, ...others] = await strengthsOf(page, dotsOf(page).getByRole('link'), 0);
+  expect(Math.min(...others)).toBeGreaterThanOrEqual(3);
+  expect(Math.max(...others), 'the dot of the first page is stronger').toBeLessThan(current! / 1.3);
+});
+
+for (const size of windows) {
+  test(`the first page says that there is more below at ${size.width}x${size.height}`, async ({ page }) => {
+    await resize(page, size);
+    for (const language of languages) {
+      await open(page, language);
+      const hint = hintOf(page, language);
+      await expect(hint).toBeInViewport({ ratio: 1 });
+      const box = (await hint.boundingBox())!;
+      const [moment] = await watch(page);
+      const { title, text, button } = moment!.scenes.names;
+      const dots = (await dotsOf(page, language).boundingBox())!;
+      for (const [name, other] of Object.entries({ title: title.box, text: text.box, button: button.box, dots })) {
+        expect(apart(box, other), `the hint lies beside the ${name} in ${language}`).toBe(true);
+      }
+
+      await hint.click();
+      await settle(page);
+      const y = await expectScene(page, 'time');
+      await watch(page, [y / 2]);
+      await expect(hint, 'gone before the next page comes').toBeHidden();
+    }
+  });
+}
+
+test.describe(() => {
+  test.use({ hasTouch: true });
+
+  for (const { motion, isSmooth } of [
+    { motion: 'no-preference', isSmooth: true },
+    { motion: 'reduce', isSmooth: false },
+  ] as const) {
+    test(`a dot ${isSmooth ? 'glides' : 'jumps'} to its page and Tab jumps with motion: ${motion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await open(page);
+      /** The scroll positions between the start and the end of what `act` does. */
+      const wayOf = async (act: () => Promise<void>) => {
+        const seen = await page.evaluateHandle(() => {
+          const positions = new Set([scrollY]);
+          const note = () => {
+            positions.add(scrollY);
+            requestAnimationFrame(note);
+          };
+          note();
+          return positions;
+        });
+        await act();
+        await settle(page);
+        const positions = await seen.evaluate((positions) => [...positions]);
+        expect(Math.abs(positions.at(-1)! - positions[0]!), 'the page has moved').toBeGreaterThan(200);
+        return positions.slice(1, -1).length;
+      };
+
+      const dots = dotsOf(page).getByRole('link');
+      await expect(dots).toHaveCount(scenes.length);
+      // The tap comes first, before the mouse lies on a dot.
+      const byTap = await wayOf(() => dots.nth(5).tap());
+      await watch(page, [0]);
+      const byClick = await wayOf(() => dots.nth(5).click());
+      const controls = controlsOf(page);
+      await watch(page, [0]);
+      await controls[0]!.focus();
+      const byTab = await wayOf(() => pressTab(page));
+      for (const [by, way] of Object.entries({ tap: byTap, click: byClick })) {
+        if (isSmooth) expect(way, `positions on the way after a ${by}`).toBeGreaterThan(3);
+        else expect(way, `positions on the way after a ${by}`).toBe(0);
+      }
+      expect(byTab, 'positions on the way of Tab').toBe(0);
+    });
+  }
 });

@@ -50,6 +50,30 @@
   pointer-events: none;
 }
 
+/* Below the buttons and panels; clicks and fingers go through it to the map. */
+.map-labels {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Tells `labels.ts` when the visitor changes the size of letters; the names stand as if it were not there. */
+  padding-top: 1em;
+  contain: strict;
+  font: 500 0.8125rem var(--font-geologica);
+  pointer-events: none;
+  user-select: none;
+}
+
+.map-labels > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  -webkit-text-stroke: 4px #ffffffeb;
+  paint-order: stroke;
+  /* Moves with the map without being painted again. */
+  will-change: transform;
+}
+
 /* Above the credit. */
 .map-buttons {
   position: absolute;
@@ -64,42 +88,43 @@
   place-items: center;
   width: 46px;
   height: 46px;
-  padding: 0;
-  border: 0;
   border-radius: 14px;
-  background: none;
   outline-offset: -3px;
-  cursor: pointer;
-  /* Two quick taps are two steps, not the browser's own zoom. */
-  touch-action: manipulation;
 }
 
-.map-buttons path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Beside the link in the header, where it covers no part of the valley. */
+/* At the bottom, beside the place of an open panel. */
 .map-message {
   position: absolute;
-  top: 10px;
-  right: 220px;
-  left: 220px;
+  right: 24px;
+  bottom: 30px;
+  left: calc(var(--panel-left) + var(--panel-width) + 16px);
   width: fit-content;
   max-width: 34rem;
-  margin: 0 auto;
+  max-height: calc(var(--message-room) - 36px);
+  margin: 0;
   padding: 10px 16px;
+  overflow-y: auto;
   border-radius: 16px;
   font: var(--text-small) var(--font-geologica);
+}
+
+@media (max-height: 500px) {
+  .map-message {
+    bottom: 8px;
+  }
 }
 
 @media (max-width: 860px) {
   .map-message {
     right: 14px;
-    left: 70px;
+  }
+}
+
+/* Over the whole width, above the credit; an open panel ends above it. */
+@media (max-width: 860px) and (min-height: 500.02px), (max-width: 500px) {
+  .map-message {
+    bottom: 30px;
+    left: 14px;
   }
 }
 
@@ -111,5 +136,28 @@
     bottom: auto;
     left: auto;
     flex-direction: column;
+  }
+
+  .map-buttons + .map-message {
+    right: 74px;
+  }
+}
+
+/* The lowest windows have room for these buttons only beside the line of the filter. */
+@media (max-width: 500px) and (max-height: 359.98px) {
+  .map-buttons {
+    right: 14px;
+    bottom: 8px;
+    left: auto;
+  }
+
+  .filter-bar .filter-line {
+    max-width: calc(100% - 180px);
+  }
+}
+
+@media (min-width: 500.02px) and (max-width: 860px) and (max-height: 299.98px) {
+  .map-buttons {
+    bottom: 30px;
   }
 }

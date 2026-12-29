@@ -1,0 +1,26 @@
+.old-word-seen {
+  position: relative;
+  display: block;
+}
+
+/* Keeps the space at its end, and breaks only when the line is too narrow for it. */
+.old-word-part {
+  display: inline-block;
+  white-space: pre-wrap;
+}
+
+/* Only a box of its own can be moved. */
+.old-word-part i {
+  display: inline-block;
+  font-style: normal;
+  transform-origin: 0 0;
+}
+
+.old-word-before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  color: var(--accent);
+  transform-origin: 0 0;
+}

@@ -33,7 +33,7 @@ void main() {
   colour = vec4(mix(vec3(texture(relief, at).r), vec3(.784, .063, .18), water), 1.);
 }`;
 
-function buildProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
+export function buildProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
   const program = gl.createProgram();
   for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const shader = gl.createShader(type)!;
