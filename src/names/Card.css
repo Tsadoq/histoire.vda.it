@@ -39,6 +39,11 @@
   text-wrap: balance;
 }
 
+/* The old word comes with the explanation, and today's name must not show before it. */
+.card-content:has(.card-loading) h2 {
+  visibility: hidden;
+}
+
 .long-name {
   --name-size: 2.25rem;
 }

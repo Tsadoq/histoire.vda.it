@@ -5,6 +5,7 @@ import { written } from '../number';
 import type { Texts } from '../texts';
 import CloseButton from './CloseButton';
 import { useExplanations, type Explanation } from './explanations';
+import OldWord from './OldWord';
 import type { openState } from './state';
 import './Card.css';
 
@@ -99,7 +100,14 @@ function OpenCard({ row, number, names, texts, language }: OpenProps) {
 
   return (
     <div class="card-content">
-      <h2>{names.name[row]}</h2>
+      <OldWord
+        // Starts anew with each explanation, and when the first one has come.
+        key={explanation ? number : 'none'}
+        // An explanation of another name says nothing of how this one came to be.
+        word={explanation?.given ? undefined : explanation?.word}
+        name={names.name[row]!}
+        text={card.oldWord}
+      />
       <Height names={names} row={row} text={texts.names.cut.height} language={language} />
       <div aria-live="polite">
         {explanation && <ShownExplanation key={number} explanation={explanation} kind={kind} texts={texts} />}
