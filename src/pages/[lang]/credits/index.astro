@@ -148,6 +148,7 @@ const sources: Source[] = [
   <div class="text-page credits">
     <h1>{frame.credits}</h1>
     <p>{credits.intro}</p>
+    <img src="/noise.png" alt="" width="450" height="450" />
 
     <ul>
       {sources.map(({ name, nameLang, secondName, url, use, licence, change, file }) => (
@@ -189,6 +190,11 @@ const sources: Source[] = [
   .credits {
     max-width: 1180px;
     padding-bottom: 0;
+  }
+
+  img {
+    max-width: 100%;
+    height: auto;
   }
 
   h2 {
