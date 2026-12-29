@@ -13,6 +13,8 @@ npm run build
 
 `npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build and `npm run test:component` stop without it. Run it again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
 
+`npm run test:e2e` fails when a page downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
+
 ## The still picture of the map
 
 The names page shows a still picture until its 3D map is drawn. It is a photo of the map's own first frame, so that nothing jumps when the map takes its place. After a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`), take it again and commit the four files `src/pictures/map-*`:
