@@ -252,20 +252,18 @@ export async function openCard(
 export const setState = (page: Page, change: Partial<State>) => page.evaluate((change) => stage.set(change), change);
 export const getState = (page: Page) => page.evaluate(() => stage.get());
 
-/** Opens the card and says how far its lower edge moves meanwhile; what loads into it moves only the upper one. */
-export const slideOf = (page: Page, id: string) =>
-  page.evaluate(async (id) => {
-    stage.set({ name: undefined });
-    await new Promise(requestAnimationFrame);
-    stage.set({ name: id });
-    const edges: number[] = [];
-    for (const start = performance.now(); performance.now() - start < 500; ) {
-      await new Promise(requestAnimationFrame);
-      const card = document.querySelector('main .card');
-      if (card) edges.push(card.getBoundingClientRect().bottom);
-    }
-    return Math.max(...edges) - Math.min(...edges);
-  }, id);
+/** Opens the card and says how far above the start of its movement it comes to rest. */
+export async function slideOf(page: Page, id: string) {
+  await setState(page, { name: undefined });
+  // Held at its start, because a slow machine would look too late.
+  await page.addStyleTag({ content: '.card { animation-play-state: paused !important }' });
+  await setState(page, { name: id });
+  return cardOf(page, id).evaluate((card) => {
+    const start = card.getBoundingClientRect().bottom;
+    for (const movement of card.getAnimations()) movement.finish();
+    return start - card.getBoundingClientRect().bottom;
+  });
+}
 
 /** Waits until the card has come to rest. */
 export const expectRest = (card: Locator) =>

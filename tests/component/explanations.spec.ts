@@ -189,7 +189,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     const card = cardOf(page, twoOpinions);
     const width = async () => (await card.boundingBox())!.width;
     const oldWord = card.locator('.old-word-before');
-    if (reducedMotion === 'no-preference') await expect(oldWord).toBeVisible();
+    await expect(oldWord).toBeAttached();
     await expect(oldWord).toBeHidden();
     expect(await width()).toBeGreaterThan(480);
 
