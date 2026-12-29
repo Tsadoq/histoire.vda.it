@@ -11,6 +11,7 @@ import {
   patience,
   photographAfter,
   photographAtRest,
+  withoutNames,
   withoutTransitions,
 } from './map';
 
@@ -48,9 +49,10 @@ interface Loss {
   matrix: number[];
 }
 
-/** Opens the page of the map, on request with a loss at the moment the first program is built. */
+/** Opens the page of the map without its names, on request with a loss at the moment the first program is built. */
 async function open(page: Page, { loseWhileBuilding = false } = {}) {
   await withoutTransitions(page);
+  await withoutNames(page);
   await page.addInitScript((loseWhileBuilding) => {
     const loss: Loss = {
       isTaken: false,

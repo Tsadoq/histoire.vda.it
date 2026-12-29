@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect as playwrightExpect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import it from '../../src/texts/it.json' with { type: 'json' };
@@ -18,6 +19,29 @@ export const withoutTransitions = (page: Page) =>
     sheet.replaceSync('* { transition: none !important }');
     document.adoptedStyleSheets.push(sheet);
   });
+
+interface NamesFile {
+  id: string[];
+  name: string[];
+  x: (number | null)[];
+  y: (number | null)[];
+  exactKind: number[];
+  status: number[];
+  words: Record<'exactKind' | 'status', string[]>;
+}
+export const namesFile = JSON.parse(
+  readFileSync(new URL('../../public/data/names.json', import.meta.url), 'utf8'),
+) as NamesFile;
+
+/** The file with only its first names. */
+export const firstNames = (count: number) =>
+  Object.fromEntries(
+    Object.entries(namesFile).map(([key, column]) => [key, Array.isArray(column) ? column.slice(0, count) : column]),
+  );
+
+/** Leaves the map without names, for a look at what else it draws. */
+export const withoutNames = (page: Page) =>
+  page.route('**/data/names.json', (route) => route.fulfill({ json: firstNames(0) }));
 
 /** The map's area with only the canvas or only the still picture on it, on blue, which neither of them holds. */
 export async function photograph(page: Page, shown: 'canvas.map' | 'img') {

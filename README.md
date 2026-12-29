@@ -40,7 +40,7 @@ When a page gets a part that looks odd on purpose, describe it in the instructio
 
 ## The still picture of the map
 
-The names page shows a still picture until its 3D map is drawn. It is a photo of the map's own first frame, so that nothing jumps when the map takes its place. After a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`), take it again and commit the four files `src/pictures/map-*`:
+The names page shows a still picture until its 3D map is drawn. It is a photo of the map's own first frame without the names, so that nothing jumps when the map takes its place. After a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`), take it again and commit the four files `src/pictures/map-*`:
 
 ```sh
 npx playwright install chromium   # once

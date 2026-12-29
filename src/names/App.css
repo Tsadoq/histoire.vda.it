@@ -50,6 +50,30 @@
   pointer-events: none;
 }
 
+/* Below the buttons and panels; clicks and fingers go through it to the map. */
+.map-labels {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /* Tells `labels.ts` when the visitor changes the size of letters; the names stand as if it were not there. */
+  padding-top: 1em;
+  contain: strict;
+  font: 500 0.8125rem var(--font-geologica);
+  pointer-events: none;
+  user-select: none;
+}
+
+.map-labels > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  -webkit-text-stroke: 4px #ffffffeb;
+  paint-order: stroke;
+  /* Moves with the map without being painted again. */
+  will-change: transform;
+}
+
 /* Above the credit. */
 .map-buttons {
   position: absolute;

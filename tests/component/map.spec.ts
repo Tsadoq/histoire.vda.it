@@ -3,7 +3,7 @@ import { languages } from '../../src/languages';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, canvasOf, expect, expectMap, holdMap, measure, patience, photograph, pixelsOf, withoutTransitions } from './map';
+import { address, canvasOf, expect, expectMap, holdMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
 
 test.describe.configure({ timeout: 3 * patience });
 
@@ -24,8 +24,9 @@ interface Drawing {
   fade: { canvas: number; still: boolean }[];
 }
 
-/** Follows what the page draws from its start; the terrain can be left out of the drawing. */
+/** Follows what the page draws from its start, without the names; the terrain can be left out of the drawing. */
 async function openMap(page: Page, { withoutTerrain = false, fading = false } = {}) {
+  await withoutNames(page);
   if (!fading) await withoutTransitions(page);
   await page.addInitScript((withoutTerrain) => {
     const drawing: Drawing = { calls: 0, triangles: 0, fade: [] };

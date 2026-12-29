@@ -1,6 +1,6 @@
 import { test, type Page } from '@playwright/test';
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, comeCloser, expect, expectMap, expectPicture, patience } from '../component/map';
+import { address, comeCloser, expect, expectMap, expectPicture, patience, withoutNames } from '../component/map';
 
 test.describe.configure({ timeout: 12 * patience });
 test.use({
@@ -67,6 +67,7 @@ const countOf = (page: Page) =>
 
 test('ten trips from the home page to the map leave no second map in memory', async ({ page, browserName }) => {
   await countContexts(page);
+  await withoutNames(page);
   await page.goto('/it/');
 
   for (let round = 1; round <= 5; round++) {
@@ -96,6 +97,7 @@ test('ten trips from the home page to the map leave no second map in memory', as
 test('a kept page frees the map when it is left, and shows it again on return', async ({ page, browserName }) => {
   test.skip(browserName === 'chromium', 'keeps the page by itself in the test above');
   await countContexts(page);
+  await withoutNames(page);
   await page.goto(address);
   await expectMap(page);
   const photo = await comeCloser(page);

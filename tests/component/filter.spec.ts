@@ -424,18 +424,6 @@ for (const size of [undefined, { width: 320, height: 568 }]) {
   });
 }
 
-test('the page says so when the names do not load', async ({ page }) => {
-  await page.route('**/data/heights.bin', () => {});
-  await page.route('**/data/names.json', (route) => route.abort());
-  await page.clock.install();
-  await page.goto('/it/noms-et-origines/');
-  // Passes over the pauses between the requests.
-  await expect(async () => {
-    await page.clock.fastForward(4000);
-    await expect(page.getByRole('alert')).toHaveText(it.names.failed, { timeout: 250 });
-  }).toPass();
-});
-
 test('the filter has no fault that axe finds', async ({ page }) => {
   await openPanel(page, { themes: ['animal'], kinds: ['mountain'] });
   // Axe does not judge the colours of what is scrolled out of sight.

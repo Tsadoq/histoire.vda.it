@@ -7,9 +7,11 @@ import { keepContext } from './context';
 import { buildGround, type Ground } from './ground';
 import { readHeights } from './heights';
 import { listen } from './input';
+import { createLabels } from './labels';
+import { createPoints, nameAt, placeNames, sightOf, type Places, type ShownName, type Sight } from './points';
 import { createSurface } from './surface';
 import { createTerrain, type Pictures } from './terrain';
-import { matrixOf, smallScreen, startLens, starts, type Lens, type View } from './view';
+import { smallScreen, startLens, starts } from './view';
 
 /** `failed` when the files did not arrive, `notAvailable` when the browser cannot draw the map. */
 export type MapState = 'drawn' | 'failed' | 'notAvailable';
@@ -47,27 +49,45 @@ const loadFiles = () =>
     loadPicture(riverAvif, riverWebp),
   ]);
 
+interface NamesOptions {
+  /** The element over the canvas in which the names are written. */
+  labels: HTMLElement;
+  /** Called when the visitor clicks or taps on a name. */
+  choose(id: string): void;
+}
+
+export interface NamesMap extends Camera {
+  /** Shows these names in place of those before, and marks the chosen one. */
+  show(names: readonly ShownName[], chosen?: string): void;
+}
+
 /**
  * Puts everything that the map shows on the graphics card, and returns the function that draws it. The browser can drop
  * it all; then this runs again, so what is not put there from here does not come back.
  */
 function buildScene(gl: WebGL2RenderingContext, ground: Ground, pictures: Pictures) {
   const drawTerrain = createTerrain(gl, ground, pictures);
+  const drawPoints = createPoints(gl);
   gl.enable(gl.DEPTH_TEST);
 
-  return (view: View, lens: Lens, width: number, height: number) => {
+  return (sight: Sight, distance: number, places: Places) => {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawTerrain(matrixOf(view, lens, width, height), view.distance);
+    drawTerrain(sight.matrix, distance);
+    drawPoints(places, sight);
   };
 }
 
 /**
  * Draws the valley on the canvas, again whenever the camera moves, the canvas changes its size or the browser had
  * dropped the map, and reports each frame; from a loss until the next frame it reports `undefined`, as if the map were
- * not drawn yet. Without WebGL or the files there is no camera.
+ * not drawn yet. Without WebGL or the files there is no camera. It has no names until `show`.
  */
-export async function startMap(canvas: HTMLCanvasElement, report: (state?: MapState) => void): Promise<Camera | undefined> {
+export async function startMap(
+  canvas: HTMLCanvasElement,
+  report: (state?: MapState) => void,
+  { labels, choose }: NamesOptions,
+): Promise<NamesMap | undefined> {
   // Dense screens hide the steps at the edges by themselves.
   const gl = canvas.getContext('webgl2', { antialias: devicePixelRatio < 2 });
   if (!gl) return void report('notAvailable');
@@ -85,7 +105,14 @@ export async function startMap(canvas: HTMLCanvasElement, report: (state?: MapSt
 
   const start = () => (small.matches ? starts.small : starts.wide);
   const lens = () => startLens(start().picture, canvas.clientWidth, canvas.clientHeight);
+  const surface = createSurface(heights, ground.walls);
+  let places: Places = [];
+  let sight: Sight | undefined;
   let nextFrame = 0;
+  const changed = () => {
+    nextFrame ||= requestAnimationFrame(draw);
+  };
+  const names = createLabels(labels, surface, changed);
   const draw = (now: number) => {
     cancelAnimationFrame(nextFrame);
     nextFrame = 0;
@@ -100,16 +127,16 @@ export async function startMap(canvas: HTMLCanvasElement, report: (state?: MapSt
     if (canvas.width !== across) canvas.width = across;
     if (canvas.height !== down) canvas.height = down;
 
-    drawScene(view, lens(), width, height);
+    sight = sightOf(view, lens(), width, height, places.length);
+    drawScene(sight, view.distance, places);
+    names.write(places, sight);
     report('drawn');
   };
   const camera = createCamera({
-    surface: createSurface(heights, ground.walls),
+    surface,
     home: () => start().view,
     lens,
-    changed: () => {
-      nextFrame ||= requestAnimationFrame(draw);
-    },
+    changed,
   });
 
   // Its first call comes at once, and a new size empties the canvas, so it draws without waiting for a frame.
@@ -146,6 +173,16 @@ export async function startMap(canvas: HTMLCanvasElement, report: (state?: MapSt
   // A page that the browser keeps hears of the loss only when it is shown again.
   addEventListener('pagehide', hide);
 
-  listen(canvas, camera);
-  return camera;
+  listen(canvas, camera, (at, reach) => {
+    // A written name is larger than the points around it, which could be meant only by chance.
+    const id = names.idAt(at) ?? (sight && nameAt(at, reach, places, sight, surface)?.id);
+    if (id) choose(id);
+  });
+  return {
+    ...camera,
+    show(names, chosen) {
+      places = placeNames(names, chosen, surface);
+      changed();
+    },
+  };
 }

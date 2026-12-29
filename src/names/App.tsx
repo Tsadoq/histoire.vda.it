@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Language } from '../languages';
-import type { Camera } from '../map/camera';
 import { zoomStep } from '../map/input';
-import { load, startMap, type MapState } from '../map/map';
+import { load, startMap, type MapState, type NamesMap } from '../map/map';
+import { grey, type ShownName } from '../map/points';
 import { smallScreen, startTop } from '../map/view';
 import smallAvif from '../pictures/map-small.avif';
 import smallWebp from '../pictures/map-small.webp';
@@ -11,7 +11,7 @@ import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
 import Card from './Card';
 import FilterButtons from './FilterButtons';
-import type { FilterNames } from './filter';
+import { filterNames, type FilterNames } from './filter';
 import Icon from './Icon';
 // With its ending, or a disk that ignores case gives `search.ts`.
 import Search from './Search.tsx';
@@ -24,24 +24,77 @@ interface Props {
   values: Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown'>;
 }
 
+/** What the map needs of `names.json`: a list for each column, with one entry for each name. */
+interface MapNames {
+  id: string[];
+  name: string[];
+  /** Without a position there is none. */
+  x: (number | null)[];
+  y: (number | null)[];
+  height: (number | null)[];
+  exactKind: number[];
+  status: number[];
+  words: { exactKind: string[]; status: string[] };
+}
+
+const wellKnown = new Set([
+  'Aosta',
+  'Courmayeur',
+  'Cogne',
+  'Châtillon',
+  'Valtournenche',
+  'Verrès',
+  'La Thuile',
+  'Gressoney-Saint-Jean',
+  'Mont Blanc',
+  'Cervino',
+  'Monte Rosa',
+  'Gran Paradiso',
+  'Grivola',
+  'Becca di Nona',
+  'Mont Emilius',
+]);
+
+/**
+ * The names that have a position. The best known, then municipalities, then the highest peaks come first, so they are
+ * written first.
+ */
+function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNames): ShownName[] {
+  return id
+    .flatMap((id, row) => {
+      const [across, down] = [x[row], y[row]];
+      if (across == null || down == null) return [];
+      const kind = words.exactKind[exactKind[row]!];
+      const first = wellKnown.has(name[row]!) ? 20_000 : 0;
+      const rank = first + (kind === 'municipality' ? 10_000 : kind === 'peak' ? height[row]! : 0);
+      const approximate = words.status[status[row]!] === 'approximate';
+      return [{ id, name: name[row]!, x: across, y: down, approximate, colour: grey, rank }];
+    })
+    .sort((a, b) => b.rank - a.rank);
+}
+
 /** What the parts of the page read of `names.json`. */
 type Names = Parameters<typeof openState>[0] &
   FilterNames &
+  MapNames &
   Parameters<typeof Search>[0]['names'] &
   Parameters<typeof Card>[0]['names'];
 
 /** The program of the names page. */
 export default function App({ language, texts, values }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const camera = useRef<Camera | undefined>(undefined);
+  const labels = useRef<HTMLDivElement>(null);
+  const camera = useRef<NamesMap | undefined>(undefined);
   const [map, setMap] = useState<MapState>();
   /** `null` when the names did not arrive. */
   const [opened, setOpened] = useState<{ names: Names; state: ReturnType<typeof openState> } | null>();
   // Draws the page again after every change of the state.
   const [, setNow] = useState<State>();
+  const choose = useRef((_id: string) => {});
+  choose.current = (id) => opened?.state.set({ name: id });
 
   useEffect(() => {
-    startMap(canvas.current!, setMap).then((started) => {
+    startMap(canvas.current!, setMap, { labels: labels.current!, choose: (id) => choose.current(id) }).then((started) => {
       camera.current = started;
     });
   }, []);
@@ -56,6 +109,16 @@ export default function App({ language, texts, values }: Props) {
       () => setOpened(null),
     );
   }, []);
+
+  const onMap = useMemo(() => opened && namesOnMap(opened.names), [opened]);
+  const now = opened?.state.get();
+  useEffect(() => {
+    if (map !== 'drawn' || !now) return;
+    const { names } = opened!;
+    const shown = new Set(filterNames(names, now).map((row) => names.id[row]));
+    // The open name has its point also when the filter leaves it out.
+    camera.current?.show(onMap!.filter(({ id }) => shown.has(id) || id === now.name), now.name);
+  }, [map, onMap, now]);
 
   // `notAvailable` sends the visitor to the names, so it says nothing without them.
   const problem =
@@ -83,6 +146,7 @@ export default function App({ language, texts, values }: Props) {
         {...(map === 'drawn' && { role: 'application', 'aria-label': texts.map.label, tabIndex: 0 })}
       />
       <div class="map-focus" />
+      <div ref={labels} class="map-labels" hidden={map !== 'drawn'} aria-hidden="true" />
       {map === 'drawn' && (
         <div class="map-buttons glass">
           <button aria-label={texts.map.closer} onClick={() => camera.current!.flyBy({ closer: zoomStep })}>

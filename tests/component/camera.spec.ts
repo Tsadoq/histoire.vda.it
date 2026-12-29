@@ -3,7 +3,7 @@ import { languages } from '../../src/languages';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutTransitions } from './map';
+import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
 
 test.describe.configure({ timeout: 3 * patience });
 // The camera then takes its new place at once.
@@ -22,6 +22,7 @@ interface Frames {
 /** Opens the map and follows its camera. Until `showPicture` the frames stay empty and cost no time. */
 async function openMap(page: Page) {
   await withoutTransitions(page);
+  await withoutNames(page);
   await page.addInitScript(() => {
     const frames: Frames = { matrices: [], withPicture: false };
     Object.assign(window, { frames });
