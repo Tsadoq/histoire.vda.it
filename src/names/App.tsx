@@ -3,7 +3,7 @@ import type { Language } from '../languages';
 import { zoomStep } from '../map/input';
 import { load, startMap, type MapState, type NamesMap } from '../map/map';
 import { grey, type ShownName } from '../map/points';
-import { smallScreen, startTop } from '../map/view';
+import { smallScreen, starts, startTop } from '../map/view';
 import smallAvif from '../pictures/map-small.avif';
 import smallWebp from '../pictures/map-small.webp';
 import wideAvif from '../pictures/map-wide.avif';
@@ -90,6 +90,8 @@ type Names = Parameters<typeof openState>[0] &
   Parameters<typeof NameList>[0]['names'] &
   Parameters<typeof Card>[0]['names'];
 
+const wide = starts.wide.picture;
+
 /** The program of the names page. */
 export default function App({ language, texts, values }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -169,8 +171,9 @@ export default function App({ language, texts, values }: Props) {
         <source media={smallScreen} type="image/webp" srcset={smallWebp.src} />
         <source type="image/avif" srcset={wideAvif.src} />
         <img
+          id="still"
           class={map === 'drawn' ? 'still replaced' : 'still'}
-          style={{ top: startTop, height: `calc(100% - ${startTop}px)` }}
+          style={{ '--top': `${startTop}px`, '--shape': wide.width / wide.height }}
           src={wideWebp.src}
           alt=""
           fetchpriority="high"

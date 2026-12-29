@@ -48,6 +48,8 @@ npm run data                      # when public/data/ is missing or old
 npm run still
 ```
 
+If the empty part at the top of the picture has changed, correct `--empty` in `src/names/App.css`.
+
 ## Put it online
 
 The site is a Cloudflare Worker: the built pages in `dist/`, and `worker/index.ts` for the redirect from `/` and for the 404 page of an address without a language.

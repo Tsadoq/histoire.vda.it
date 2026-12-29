@@ -582,6 +582,11 @@ path.road {
     .scene picture {
       display: block;
       mix-blend-mode: plus-lighter;
+
+      img {
+        /* WebKit can leave some of these blended pictures unpainted. */
+        will-change: opacity;
+      }
     }
 
     .morning img {

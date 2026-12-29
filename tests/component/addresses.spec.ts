@@ -103,8 +103,20 @@ test('files with a hash in their name are kept for a year, pages are not', async
   for (const file of files) {
     expect(await maxAge(request, `/_astro/${file}`), file).toBeGreaterThanOrEqual(year);
   }
-  expect(await maxAge(request, '/fr/')).toBe(0);
+  expect(await maxAge(request, '/fr/noms-et-origines/')).toBe(0);
 });
+
+for (const language of ['it', 'fr', 'en']) {
+  // The other pages come back well, and faster, from the browser's cache.
+  test(`only the home page of /${language}/ is loaded again on return`, async ({ request }) => {
+    const cacheControl = async (path: string) => (await request.get(path)).headers()['cache-control'];
+
+    expect(await cacheControl(`/${language}/`)).toBe('no-store');
+    for (const path of ['noms-et-origines/', 'credits/', 'xyz/']) {
+      expect(await cacheControl(`/${language}/${path}`), path).not.toContain('no-store');
+    }
+  });
+}
 
 test('search engines are told to skip the test addresses only', async ({ request }) => {
   test.skip(!local, 'only the local runtime takes any host name');
