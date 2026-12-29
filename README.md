@@ -7,11 +7,23 @@ This needs Node and [uv](https://docs.astral.sh/uv/).
 
 ```sh
 npm ci
-npm run data   # downloads the newest dataset and writes public/data/
+npm run data
 npm run build
 ```
 
-`public/data/` is not in git, and the build and `npm run test:component` stop without it. Run `npm run data` again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
+`npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build and `npm run test:component` stop without it. Run it again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
+
+## Put it online
+
+The site is a Cloudflare Worker: the built pages in `dist/`, and `worker/index.ts` for the redirect from `/` and for the 404 page of an address without a language.
+
+```sh
+npm run build
+npx wrangler login
+npx wrangler deploy
+```
+
+The last command makes `dist/` public at once and prints the address. `npx wrangler deploy --dry-run` shows what would be uploaded and needs no account.
 
 ## Licence
 

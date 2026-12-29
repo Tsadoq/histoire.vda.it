@@ -25,7 +25,8 @@ export default defineConfig({
   ...(!siteUrl && {
     webServer: {
       // Port 0 takes a free port, so that two runs on one machine never want the same.
-      command: 'npm run build && npx wrangler dev --port 0 --inspector-port 0',
+      // Without the origin option, a domain in wrangler.jsonc replaces the host name of every request.
+      command: 'npm run build && npx wrangler dev --infer-origin-from-routes=false --port 0 --inspector-port 0',
       wait: { stdout: /Ready on http:\/\/localhost:(?<SITE_PORT>\d+)/ },
     },
   }),
