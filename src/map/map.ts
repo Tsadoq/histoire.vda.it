@@ -2,15 +2,17 @@ import reliefAvif from '../pictures/relief.avif';
 import reliefWebp from '../pictures/relief.webp';
 import riverAvif from '../pictures/river.avif';
 import riverWebp from '../pictures/river.webp';
-import { createCamera, type Camera } from './camera';
+import { createArcs, placeArcs } from './arcs';
+import { createCamera, farthestForAll, type Camera } from './camera';
 import { keepContext } from './context';
-import { bestDirection, buildCut, createCutWalls, type Cut, type Place } from './cut';
+import { bestDirection, buildCut, createCutWalls, type Cut } from './cut';
+import { fitPlaces, type Part } from './fit';
 import { buildGround, type Ground } from './ground';
 import { readHeights } from './heights';
 import { listen } from './input';
 import { createLabels } from './labels';
 import { createPoints, nameAt, placeNames, sightOf, type Places, type ShownName, type Sight } from './points';
-import { createSurface, type Surface } from './surface';
+import { createSurface, groundOf, type Place, type Surface } from './surface';
 import { createTerrain, type Pictures } from './terrain';
 import { smallScreen, startLens, starts } from './view';
 
@@ -62,6 +64,15 @@ export interface NamesMap extends Camera {
   show(names: readonly ShownName[], chosen?: string): void;
   /** Whether the terrain reaches this place, in map units. */
   hasGround(x: number, y: number): boolean;
+  /** Draws an arc between the two places of each pair, in place of the arcs before. */
+  join(pairs: readonly (readonly [Place, Place])[]): void;
+  /** Flies to where all these places show in a part of the canvas. */
+  flyToAll(places: readonly Place[], part: Part): void;
+  /**
+   * Turns the river grey and the ground a little paler, so that red and the other colours belong to the names and the
+   * arcs between them.
+   */
+  mute(isMuted: boolean): void;
   /**
    * Opens the ground at a place inside the region, in place of a cut before, and returns the direction. Without one it
    * takes the best one, on the side that is closer to the present view.
@@ -78,14 +89,16 @@ function buildScene(gl: WebGL2RenderingContext, ground: Ground, pictures: Pictur
   const drawTerrain = createTerrain(gl, ground, pictures);
   const drawCutWalls = createCutWalls(gl);
   const drawPoints = createPoints(gl);
+  const drawArcs = createArcs(gl);
   gl.enable(gl.DEPTH_TEST);
 
-  return (sight: Sight, distance: number, places: Places, cut?: Cut) => {
+  return (sight: Sight, distance: number, places: Places, arcs: Float32Array, isMuted: boolean, cut?: Cut) => {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawTerrain(sight.matrix, distance, cut);
+    drawTerrain(sight.matrix, distance, isMuted, cut);
     if (cut) drawCutWalls(cut, sight);
     drawPoints(places, sight);
+    drawArcs(arcs, sight);
   };
 }
 
@@ -116,6 +129,7 @@ export async function startMap(
   let drawScene: ReturnType<typeof buildScene> | undefined;
 
   const start = () => (small.matches ? starts.small : starts.wide);
+  const size = () => ({ width: canvas.clientWidth, height: canvas.clientHeight });
   const lens = () => startLens(start().picture, canvas.clientWidth, canvas.clientHeight);
   let cut: Cut | undefined;
   /** The ground as it is drawn: lower than `surface` exactly where the cut leaves it out. */
@@ -126,6 +140,8 @@ export async function startMap(
       return cut?.covers(x, y) ? Math.min(height, cut.floor) : height;
     },
   };
+  let arcs = placeArcs([], surface);
+  let isMuted = false;
   let places: Places = [];
   /** Those of `places` whose ground is drawn. */
   let standing: Places = [];
@@ -141,7 +157,7 @@ export async function startMap(
     // The camera also moves on while there is nothing to draw on.
     const view = camera.viewAt(now);
     if (!drawScene || gl.isContextLost()) return;
-    const { clientWidth: width, clientHeight: height } = canvas;
+    const { width, height } = size();
     // The density changes without a new size when the window goes to another screen.
     const density = Math.min(devicePixelRatio, 2);
     const [across, down] = [Math.round(width * density), Math.round(height * density)];
@@ -150,7 +166,7 @@ export async function startMap(
     if (canvas.height !== down) canvas.height = down;
 
     sight = sightOf(view, lens(), width, height, places.length);
-    drawScene(sight, view.distance, standing, cut);
+    drawScene(sight, view.distance, standing, arcs, isMuted, cut);
     names.write(standing, sight);
     report('drawn');
   };
@@ -158,6 +174,7 @@ export async function startMap(
     surface: openedSurface,
     home: () => start().view,
     lens,
+    size,
     changed,
   });
 
@@ -211,6 +228,22 @@ export async function startMap(
     show(names, chosen) {
       places = placeNames(names, chosen, surface);
       showStanding();
+    },
+
+    join(pairs) {
+      arcs = placeArcs(pairs, surface);
+      changed();
+    },
+
+    flyToAll(places, part) {
+      if (!places.length) return;
+      const spots = places.map((place) => ({ ...place, height: groundOf(surface, place).height }));
+      camera.fly(fitPlaces(spots, part, { camera, lens: lens(), size: size() }), undefined, farthestForAll);
+    },
+
+    mute(next) {
+      isMuted = next;
+      changed();
     },
 
     openCut(place, direction = bestDirection(surface, place, camera.viewAt(performance.now()).azimuth)) {

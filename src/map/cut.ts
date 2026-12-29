@@ -1,13 +1,7 @@
 import type { Sight } from './points';
-import type { Surface } from './surface';
+import type { Place, Surface } from './surface';
 import { buildProgram } from './terrain';
 import { metre } from './view';
-
-/** In map units. */
-export interface Place {
-  x: number;
-  y: number;
-}
 
 /** How far the cut reaches to each side of the name and towards the visitor, in map units: 3 and 15 km. */
 const reach = 34;

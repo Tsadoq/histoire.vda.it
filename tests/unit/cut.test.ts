@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
-import { bestDirection, buildCut, type Place } from '../../src/map/cut';
+import { bestDirection, buildCut } from '../../src/map/cut';
 import { buildGround, mapSize } from '../../src/map/ground';
 import { readHeights, type Heights } from '../../src/map/heights';
-import { createSurface, type Surface } from '../../src/map/surface';
+import { createSurface, type Place, type Surface } from '../../src/map/surface';
 import { metre } from '../../src/map/view';
 
 // Thousands of cuts take some seconds on a busy machine.

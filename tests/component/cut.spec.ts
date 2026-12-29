@@ -1,21 +1,21 @@
 import { test, type Page } from '@playwright/test';
-import type { Place } from '../../src/map/cut';
+import { grey } from '../../src/map/points';
+import type { Place } from '../../src/map/surface';
+import { bestDirectionAt, floorSeen, heightLines, lineSeen, outlineSeen, pitchOf, sidesSeen } from './cut';
+import { differentPixels, expect, patience, photograph } from './map';
 import {
-  bestDirectionAt,
-  floorSeen,
+  fly,
   framesOf,
-  heightLines,
-  lineSeen,
-  middleOf,
+  green,
+  lose,
   openMapAlone,
-  outlineSeen,
-  pitchOf,
-  sentOf,
+  restore,
   settle,
-  sidesSeen,
+  spotOf,
+  spotsOf,
   type KeptWindow,
-} from './cut';
-import { canvasOf, differentPixels, expect, patience, photograph } from './map';
+  type ScreenPoint,
+} from './map-alone';
 
 test.describe.configure({ timeout: 4 * patience });
 // The camera then takes its new place at once.
@@ -28,16 +28,10 @@ const valVeny = { x: 86.6, y: 230.5 };
 const combal = { x: 59.9, y: 251.7 };
 
 /** Looks at a place from this direction; by default so low that the ground in front hides it. */
-async function lookAt(page: Page, { x, y }: Place, azimuth: number, distance = 120, pitch = 0.5) {
-  await page.evaluate((goal) => (window as unknown as KeptWindow).kept.map.fly(goal), {
-    x,
-    y,
-    azimuth,
-    distance,
-    pitch,
-  });
-  await settle(page);
-}
+const lookAt = (page: Page, { x, y }: Place, azimuth: number, distance = 120, pitch = 0.5) =>
+  fly(page, { x, y, azimuth, distance, pitch });
+
+const sentOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.sent);
 
 /** Opens the ground at a place, in the best direction unless one is given, and returns the direction. */
 async function openCut(page: Page, { x, y }: Place, direction?: number) {
@@ -55,7 +49,7 @@ async function closeCut(page: Page) {
 }
 
 test('the ground opens at the name, and its wall shows the profile', async ({ page }) => {
-  await openMapAlone(page);
+  await openMapAlone(page, '#000');
 
   // From the north, through the mountainside, and from two more sides.
   for (const direction of [Math.PI, Math.PI - 40 * degree, 70 * degree]) {
@@ -76,7 +70,7 @@ for (const density of [1, 2]) {
     test.use({ deviceScaleFactor: density });
 
     test(`a red line runs along the profile and only there, on a screen of density ${density}`, async ({ page }) => {
-      await openMapAlone(page);
+      await openMapAlone(page, '#000');
       await openCut(page, valVeny, Math.PI);
       await lookAt(page, valVeny, Math.PI);
       expect(await lineSeen(page, valVeny, Math.PI)).toBeGreaterThanOrEqual(0.9);
@@ -91,7 +85,7 @@ for (const density of [1, 2]) {
 }
 
 test('a thin line marks every 200 m of height on the wall', async ({ page }) => {
-  await openMapAlone(page);
+  await openMapAlone(page, '#000');
   await openCut(page, valVeny, Math.PI);
   await lookAt(page, valVeny, Math.PI);
   const { on, between } = await heightLines(page, valVeny, Math.PI);
@@ -100,7 +94,7 @@ test('a thin line marks every 200 m of height on the wall', async ({ page }) => 
 });
 
 test('without a direction the cut opens in the best one, on the side that is nearer to the present view', async ({ page }) => {
-  await openMapAlone(page);
+  await openMapAlone(page, '#000');
   // The ground that is open already must not count as low.
   await openCut(page, valVeny, Math.PI);
   for (const azimuth of [0, 120 * degree, -120 * degree]) {
@@ -112,7 +106,7 @@ test('without a direction the cut opens in the best one, on the side that is nea
 });
 
 test('a floor closes the opened ground below', async ({ page }) => {
-  await openMapAlone(page);
+  await openMapAlone(page, '#000');
   const place = { x: 500, y: 300 };
   await lookAt(page, place, 0, 1000, 1.4);
   expect(await floorSeen(page, place, 0), 'before').toBe(0);
@@ -121,23 +115,22 @@ test('a floor closes the opened ground below', async ({ page }) => {
 });
 
 test('names leave with the ground on which they stand, and those that it hid appear', async ({ page }) => {
-  await openMapAlone(page);
-  const [magenta, green] = [[255, 0, 255], [0, 200, 0]] as const;
-  const name = { id: 'opened', name: 'Opened', ...valVeny, approximate: false, colour: '#ff00ff' };
+  await openMapAlone(page, '#000');
+  const name = { id: 'opened', name: 'Opened', ...valVeny, approximate: false, colour: green };
   // Twenty map units before the wall.
-  const gone = { ...name, id: 'gone', name: 'Gone', y: valVeny.y - 20, colour: '#00c800' };
+  const gone = { ...name, id: 'gone', name: 'Gone', y: valVeny.y - 20 };
   const show = () => page.evaluate((names) => (window as unknown as KeptWindow).kept.map.show(names), [name, gone]);
   const written = async () => (await page.locator('.map-labels span').allTextContents()).sort();
-  const click = async (point: Awaited<ReturnType<typeof middleOf>>) => {
-    expect(point, 'point').toBeDefined();
-    await page.mouse.click(...point!);
+  const click = async (place: Place) => {
+    const [[x, y]] = (await spotsOf(page, [place])) as [ScreenPoint];
+    await page.mouse.click(x, y);
   };
   const chosen = () => page.evaluate(() => (window as unknown as KeptWindow).kept.chosen);
 
   await show();
   await lookAt(page, valVeny, Math.PI, 120, 1.4);
   expect(await written()).toEqual(['Gone', 'Opened']);
-  const goneAt = await middleOf(page, green);
+  expect((await spotOf(page, green)).pixels).toBeGreaterThan(0);
   await lookAt(page, valVeny, Math.PI);
   expect(await written(), 'behind the ground').not.toContain('Opened');
 
@@ -146,13 +139,16 @@ test('names leave with the ground on which they stand, and those that it hid app
   await show();
   await settle(page);
   expect(await written(), 'open').toEqual(['Opened']);
-  expect(await middleOf(page, green), 'point without ground').toBeUndefined();
-  await click(await middleOf(page, magenta));
+  const { pixels, left, top, right, bottom } = await spotOf(page, green);
+  expect(pixels).toBeGreaterThan(0);
+  const [[x, y]] = (await spotsOf(page, [valVeny])) as [ScreenPoint];
+  expect(Math.max(x - left, right - x, y - top, bottom - y), 'pixels around the only point').toBeLessThan(15);
+  await click(valVeny);
   await expect.poll(chosen).toEqual(['opened']);
 
   await lookAt(page, valVeny, Math.PI, 120, 1.4);
-  await click(goneAt);
-  await click(await middleOf(page, magenta));
+  await click(gone);
+  await click(valVeny);
   await expect.poll(chosen, 'nothing where the other point was').toEqual(['opened', 'opened']);
 
   await closeCut(page);
@@ -160,34 +156,32 @@ test('names leave with the ground on which they stand, and those that it hid app
 });
 
 test('a name outside the region leaves with the edge beside which it stands', async ({ page }) => {
-  await openMapAlone(page);
-  const magenta = [255, 0, 255] as const;
+  await openMapAlone(page, '#000');
   // On the border. The cut opens the edge that is closest to the first name, not the one closest to the second.
   const border = { x: 437, y: 79.2 };
-  const gone = { id: 'gone', name: 'Gone', x: 363.5, y: 42.2, approximate: false, colour: '#ff00ff' };
-  const other = { ...gone, id: 'other', name: 'Other', x: 511.3, y: 85.3, colour: '#00c800' };
+  const gone = { id: 'gone', name: 'Gone', x: 363.5, y: 42.2, approximate: false, colour: green };
+  const other = { ...gone, id: 'other', name: 'Other', x: 511.3, y: 85.3, colour: grey };
   await page.evaluate((names) => (window as unknown as KeptWindow).kept.map.show(names), [gone, other]);
   const written = async () => (await page.locator('.map-labels span').allTextContents()).sort();
 
   await lookAt(page, border, 0, 750, 1.4);
   expect(await written(), 'before').toEqual(['Gone', 'Other']);
-  expect(await middleOf(page, magenta), 'point before').toBeDefined();
+  expect((await spotOf(page, green)).pixels, 'point before').toBeGreaterThan(0);
 
   await openCut(page, border, -75 * degree);
   expect(await written(), 'open').toEqual(['Other']);
-  expect(await middleOf(page, magenta), 'point without an edge').toBeUndefined();
+  expect((await spotOf(page, green)).pixels, 'point without an edge').toBe(0);
 
   await closeCut(page);
   expect(await written(), 'closed again').toEqual(['Gone', 'Other']);
-  expect(await middleOf(page, magenta), 'point after closing').toBeDefined();
+  expect((await spotOf(page, green)).pixels, 'point after closing').toBeGreaterThan(0);
 });
 
 test('a name on the border stays when the ground opens at it', async ({ page }) => {
-  await openMapAlone(page);
-  const magenta = [255, 0, 255] as const;
+  await openMapAlone(page, '#000');
   // It has ground of its own, though the closest cell is outside. The best direction opens the edge closest to it.
   const border = { x: 550.2, y: 89.7 };
-  const name = { id: 'border', name: 'Border', ...border, approximate: false, colour: '#ff00ff' };
+  const name = { id: 'border', name: 'Border', ...border, approximate: false, colour: green };
   await page.evaluate((names) => (window as unknown as KeptWindow).kept.map.show(names), [name]);
   const best = bestDirectionAt(border);
   for (const direction of [best, best + Math.PI]) {
@@ -195,15 +189,13 @@ test('a name on the border stays when the ground opens at it', async ({ page }) 
     await lookAt(page, border, direction, 120, 1.4);
     const side = `from ${Math.round(direction / degree)} degrees`;
     expect(await page.locator('.map-labels span').allTextContents(), side).toEqual(['Border']);
-    expect(await middleOf(page, magenta), `point ${side}`).toBeDefined();
+    expect((await spotOf(page, green)).pixels, `point ${side}`).toBeGreaterThan(0);
   }
 });
 
 test('the ground that a cut leaves out does not lift the camera', async ({ page }) => {
-  await openMapAlone(page);
-  const goal = { x: combal.x, y: combal.y, azimuth: Math.PI, distance: 150, pitch: 0.34 };
-  await page.evaluate((goal) => (window as unknown as KeptWindow).kept.map.fly(goal), goal);
-  await settle(page);
+  await openMapAlone(page, '#000');
+  await lookAt(page, combal, Math.PI, 150, 0.34);
   const lifted = await pitchOf(page);
   expect(lifted, 'with all the ground').toBeGreaterThan(0.4);
 
@@ -214,7 +206,7 @@ test('the ground that a cut leaves out does not lift the camera', async ({ page 
 });
 
 test('nothing goes to the graphics card while the camera moves, and a turn of the cut does', async ({ page }) => {
-  await openMapAlone(page);
+  await openMapAlone(page, '#000');
   const direction = await openCut(page, valVeny);
   await lookAt(page, valVeny, direction);
 
@@ -244,7 +236,7 @@ test('nothing goes to the graphics card while the camera moves, and a turn of th
 });
 
 test('the cut comes back after the browser drops the map, also in a direction given meanwhile', async ({ page }) => {
-  await openMapAlone(page);
+  await openMapAlone(page, '#000');
   const photo = () => photograph(page, 'canvas.map');
   const other = Math.PI - 40 * degree;
   await lookAt(page, valVeny, Math.PI);
@@ -255,30 +247,12 @@ test('the cut comes back after the browser drops the map, also in a direction gi
   expect(await differentPixels(turned, before)).toBeGreaterThan(1000);
   expect(await outlineSeen(page, valVeny, Math.PI)).toBeGreaterThanOrEqual(0.9);
 
-  const lose = () =>
-    canvasOf(page).evaluate(async (canvas: HTMLCanvasElement) => {
-      const { kept } = window as unknown as KeptWindow;
-      kept.loss ??= canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
-      const heard = new Promise((resolve) => canvas.addEventListener('webglcontextlost', resolve, { once: true }));
-      kept.loss.loseContext();
-      await heard;
-    });
-  const restore = async () => {
-    const frames = await framesOf(page);
-    await page.evaluate(() => (window as unknown as KeptWindow).kept.loss.restoreContext());
-    // WebKit goes on showing the old picture during the loss, so a photo alone would prove nothing.
-    await expect.poll(() => framesOf(page), 'frames after the return').toBeGreaterThan(frames);
-    await settle(page);
-    const error = (canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getError();
-    expect(await canvasOf(page).evaluate(error), 'WebGL error').toBe(0);
-  };
-
-  await lose();
-  await restore();
+  await lose(page);
+  await restore(page);
   expect(await differentPixels(before, await photo())).toBe(0);
 
-  await lose();
+  await lose(page);
   await openCut(page, valVeny, other);
-  await restore();
+  await restore(page);
   expect(await differentPixels(turned, await photo())).toBe(0);
 });

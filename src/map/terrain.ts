@@ -22,7 +22,7 @@ const fragmentShader = `#version 300 es
 precision highp float;
 in vec3 place;
 uniform sampler2D relief, river;
-uniform bool walls, pressed, hasCut;
+uniform bool walls, pressed, hasCut, isMuted;
 uniform float riverEdge, cutFloor;
 // Where the cut is, the sine and cosine of its direction, and how far it reaches to the sides and to the front.
 uniform vec2 cutPlace, cutDirection, cutSize;
@@ -44,9 +44,8 @@ void main() {
   }
   vec2 at = (place.xz + 40.) / vec2(1080., 726.505);
   float water = smoothstep(riverEdge - .06, riverEdge + .06, texture(river, at).r);
-  float grey = mix(texture(relief, at).r, 1., hasCut ? .06 : 0.);
-  // Beside a cut the river is grey, so that the only red line is the profile.
-  colour = vec4(mix(vec3(grey), hasCut ? vec3(.62, .64, .68) : vec3(.784, .063, .18), water), 1.);
+  float grey = mix(texture(relief, at).r, 1., isMuted ? .06 : 0.);
+  colour = vec4(mix(vec3(grey), isMuted ? vec3(.62, .64, .68) : vec3(.784, .063, .18), water), 1.);
 }`;
 
 export function buildProgram(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
@@ -71,7 +70,7 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
   const [matrixAt, wallsAt, riverEdgeAt] = [uniform('matrix'), uniform('walls'), uniform('riverEdge')];
   const pressedAt = uniform('pressed');
   const [cutPlaceAt, cutDirectionAt, cutSizeAt] = [uniform('cutPlace'), uniform('cutDirection'), uniform('cutSize')];
-  const [cutFloorAt, hasCutAt] = [uniform('cutFloor'), uniform('hasCut')];
+  const [cutFloorAt, hasCutAt, isMutedAt] = [uniform('cutFloor'), uniform('hasCut'), uniform('isMuted')];
   gl.useProgram(program);
   gl.uniform1i(uniform('relief'), 0);
   gl.uniform1i(uniform('river'), 1);
@@ -106,7 +105,7 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
   const error = gl.getError();
   if (error) throw new Error(`WebGL error ${error} while the map was put on the graphics card.`);
 
-  return (matrix: Float32Array, distance: number, cut?: Cut) => {
+  return (matrix: Float32Array, distance: number, isMuted: boolean, cut?: Cut) => {
     gl.useProgram(program);
     textures.forEach((texture, unit) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -117,6 +116,7 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
     const closeness = Math.max(0, Math.min(1, (1100 - distance) / 750));
     gl.uniform1f(riverEdgeAt, 0.62 + 0.28 * closeness);
 
+    gl.uniform1i(isMutedAt, isMuted ? 1 : 0);
     gl.uniform1i(hasCutAt, cut ? 1 : 0);
     if (cut) {
       gl.uniform2f(cutPlaceAt, cut.x, cut.y);

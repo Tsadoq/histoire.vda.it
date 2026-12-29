@@ -1,32 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
 import type { Page } from '@playwright/test';
-import sharp from 'sharp';
-import { bestDirection, buildCut, type Place } from '../../src/map/cut';
-import { readHeights } from '../../src/map/heights';
-import type { startMap } from '../../src/map/map';
-import { createSurface } from '../../src/map/surface';
+import { bestDirection, buildCut } from '../../src/map/cut';
+import type { Place } from '../../src/map/surface';
 import { metre } from '../../src/map/view';
-import { canvasOf, photograph, pixelsOf } from './map';
-
-/** What the tests keep in the page. */
-interface Kept {
-  /** How often the map began a frame, and the matrix from map units to the screen of the last one. */
-  frames: number;
-  matrix: number[];
-  /** How often something was sent to a buffer of the graphics card. */
-  sent: number;
-  chosen: string[];
-  /** Only where a test starts the map itself. */
-  map: NonNullable<Awaited<ReturnType<typeof startMap>>>;
-  loss: WEBGL_lose_context;
-}
-export type KeptWindow = typeof window & { kept: Kept };
-
-const file = (path: string) => new URL(`../../${path}`, import.meta.url);
-
-const heights = await readHeights(new Response(readFileSync(file('public/data/heights.bin'))));
-const surface = createSurface(heights, new Float32Array());
+import { photograph, pixelsOf } from './map';
+import { settle, spotsOf, surface, type KeptWindow } from './map-alone';
 
 /** The direction of a cut that opens without one, or its opposite. */
 export const bestDirectionAt = (place: Place) => bestDirection(surface, place, 0);
@@ -35,108 +12,10 @@ export const bestDirectionAt = (place: Place) => bestDirection(surface, place, 0
 const groundBeside = ({ x, y }: Place, direction: number, right: number) =>
   surface.height(x + Math.cos(direction) * right, y - Math.sin(direction) * right) / metre;
 
-/** Must run before the page opens. */
-const followFrames = (page: Page) =>
-  page.addInitScript(() => {
-    const kept = { frames: 0, matrix: [] as number[], sent: 0, chosen: [] as string[] };
-    Object.assign(window, { kept });
-    const { clear, uniformMatrix4fv, bufferData, bufferSubData } = WebGL2RenderingContext.prototype;
-    let isNew = false;
-    WebGL2RenderingContext.prototype.clear = function (mask) {
-      kept.frames++;
-      isNew = true;
-      clear.call(this, mask);
-    };
-    // The ground is drawn first, with the matrix that the rest has to fit.
-    WebGL2RenderingContext.prototype.uniformMatrix4fv = function (at, transpose, matrix, ...rest) {
-      if (isNew) kept.matrix = [...matrix];
-      isNew = false;
-      uniformMatrix4fv.call(this, at, transpose, matrix, ...rest);
-    };
-    WebGL2RenderingContext.prototype.bufferData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
-      kept.sent++;
-      (bufferData as (...args: unknown[]) => void).apply(this, args);
-    };
-    WebGL2RenderingContext.prototype.bufferSubData = function (this: WebGL2RenderingContext, ...args: unknown[]) {
-      kept.sent++;
-      (bufferSubData as (...args: unknown[]) => void).apply(this, args);
-    };
-  });
-
-export const framesOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.frames);
-export const sentOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.sent);
 const matrixOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.matrix);
-
-/** Waits until the map draws no further frames. */
-export const settle = (page: Page) =>
-  page.evaluate(async () => {
-    const { kept } = window as unknown as KeptWindow;
-    for (let count = -1, still = 0; still < 4; ) {
-      await new Promise(requestAnimationFrame);
-      still = kept.frames === count ? still + 1 : 0;
-      count = kept.frames;
-    }
-  });
 
 /** How steeply the camera looks down, in radians. */
 export const pitchOf = async (page: Page) => Math.asin(-(await matrixOf(page))[7]!);
-
-/**
- * The pictures of the ground, all black. The ground is then black too, and what is light on the map is a wall or the
- * floor of a cut.
- */
-const black = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#000' } }).png().toBuffer();
-const paintGround = (page: Page) =>
-  page.route(/\/(relief|river)\.[^/]*(avif|webp)(\?|$)/, (route) => {
-    const isModule = route.request().resourceType() === 'script';
-    return isModule ? route.fallback() : route.fulfill({ contentType: 'image/png', body: black });
-  });
-
-/** Starts the map of `src/map/` alone in an empty page as large as the window, without a name on it. */
-export async function openMapAlone(page: Page) {
-  await followFrames(page);
-  // The browser gets the modules one by one, without their types; a picture comes as Astro's build hands it over.
-  await page.route('**/modules/**', (route) => {
-    const { pathname, search } = new URL(route.request().url());
-    const path = pathname.replace(/^.*\/modules\//, 'src/');
-    if (path.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: readFileSync(file(path)) });
-    const type = /\.(avif|webp)$/.exec(path)?.[1];
-    if (type && search) return route.fulfill({ contentType: `image/${type}`, body: readFileSync(file(path)) });
-    const body = type
-      ? `export default { src: '${pathname}?picture' }`
-      : stripTypeScriptTypes(readFileSync(file(`${path}.ts`), 'utf8'));
-    return route.fulfill({ contentType: 'text/javascript', body });
-  });
-  await paintGround(page);
-  await page.route('**/map-alone', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<!doctype html>
-        <html lang="it">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>Map</title>
-          <link rel="stylesheet" href="/modules/styles/base.css">
-          <link rel="stylesheet" href="/modules/names/App.css">
-          <style>main { height: 100vh; contain: strict }</style>
-          <main><canvas class="map drawn"></canvas><div class="map-labels"></div></main>
-        </html>`,
-    }),
-  );
-  await page.goto('/map-alone');
-  await page.evaluate(async (module) => {
-    const { startMap: start } = (await import(module)) as { startMap: (...given: unknown[]) => ReturnType<typeof startMap> };
-    const labels = document.querySelector('.map-labels');
-    const { kept } = window as unknown as KeptWindow;
-    let started: ReturnType<typeof startMap>;
-    await new Promise<void>((resolve, reject) => {
-      const report = (state: string) => (state === 'drawn' ? resolve() : reject(new Error(`The map is ${state}.`)));
-      started = start(document.querySelector('canvas'), report, { labels, choose: (id: string) => kept.chosen.push(id) });
-      started.catch(reject);
-    });
-    kept.map = (await started!)!;
-  }, '/modules/map/map');
-  await settle(page);
-}
 
 /** A place seen from the wall of a cut, in map units: so far to the right of the name, and so far before the wall. */
 interface Spot {
@@ -146,21 +25,21 @@ interface Spot {
   height?: number;
 }
 
-/** For each spot the colours that the map has so many pixels below it. */
+/**
+ * For each spot the colours that the map has so many pixels below it. The ground is painted black, so what is light is a
+ * wall or the floor of a cut.
+ */
 async function coloursAt(page: Page, { x, y }: Place, direction: number, spots: Spot[]) {
   await settle(page);
-  const [matrix, photo] = [await matrixOf(page), await pixelsOf(await photograph(page, 'canvas.map'))];
-  const { width, height } = await canvasOf(page).evaluate((canvas: HTMLCanvasElement) => ({
-    width: canvas.clientWidth,
-    height: canvas.clientHeight,
-  }));
+  const photo = await pixelsOf(await photograph(page, 'canvas.map'));
   const [sin, cos] = [Math.sin(direction), Math.cos(direction)];
-  return spots.map(({ right, before = 0, height: metres }) => {
-    const [east, south] = [x + cos * right + sin * before, y - sin * right + cos * before];
-    const place = [east, metres === undefined ? surface.height(east, south) : metres * metre, south, 1];
-    const row = (r: number) => place.reduce((sum, value, column) => sum + value * matrix[column * 4 + r]!, 0);
-    const across = Math.round(((row(0) / row(3) + 1) / 2) * width);
-    const down = Math.round(((1 - row(1) / row(3)) / 2) * height);
+  const places = spots.map(({ right, before = 0, height }) => ({
+    x: x + cos * right + sin * before,
+    y: y - sin * right + cos * before,
+    height: height === undefined ? undefined : height * metre,
+  }));
+  return (await spotsOf(page, places)).map((spot) => {
+    const [across, down] = [Math.round(spot[0]), Math.round(spot[1])];
     return (below: number): readonly [red: number, green: number] => {
       const at = ((down + below) * photo.width + across) * 3;
       return across < 0 || across >= photo.width ? [0, 0] : [photo.data[at] ?? 0, photo.data[at + 1] ?? 0];
@@ -235,17 +114,4 @@ export async function heightLines(page: Page, place: Place, direction: number) {
       (spots[at]!.height % 200 === 0) === isLine ? Math.min(colourAt(-1)[1], colourAt(0)[1], colourAt(1)[1]) : [],
     );
   return { on: shades(true), between: shades(false) };
-}
-
-/** The middle of all that has one colour on the map, in CSS pixels from its corner; nothing where there is none. */
-export async function middleOf(page: Page, colour: readonly [red: number, green: number, blue: number]) {
-  const { data, width } = await pixelsOf(await photograph(page, 'canvas.map'));
-  let [count, across, down] = [0, 0, 0];
-  for (let at = 0; at < data.length; at += 3) {
-    if (colour.some((value, part) => Math.abs(data[at + part]! - value) > 40)) continue;
-    count++;
-    across += (at / 3) % width;
-    down += Math.floor(at / 3 / width);
-  }
-  return count ? ([across / count, down / count] as const) : undefined;
 }

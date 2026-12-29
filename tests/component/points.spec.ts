@@ -1,12 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { stripTypeScriptTypes } from 'node:module';
 import { test, type Page } from '@playwright/test';
 import type { Goal } from '../../src/map/camera';
-import { mapSize } from '../../src/map/ground';
-import { readHeights } from '../../src/map/heights';
-import type { startMap } from '../../src/map/map';
 import { grey, type ShownName } from '../../src/map/points';
-import { metre, startTop } from '../../src/map/view';
+import type { Place } from '../../src/map/surface';
+import { startTop } from '../../src/map/view';
 import it from '../../src/texts/it.json' with { type: 'json' };
 import {
   address,
@@ -21,31 +17,25 @@ import {
   pixelsOf,
   withoutTransitions,
 } from './map';
+import {
+  fly,
+  followFrames,
+  green,
+  lose,
+  magenta,
+  openMapAlone,
+  restore,
+  settle,
+  spotOf,
+  spotsOf,
+  type KeptWindow,
+} from './map-alone';
 
 test.describe.configure({ timeout: 4 * patience });
 // The camera then takes its new place at once.
 test.use({ contextOptions: { reducedMotion: 'reduce' }, hasTouch: true, actionTimeout: patience });
 
 type Point = [x: number, y: number];
-type NamesMap = NonNullable<Awaited<ReturnType<typeof startMap>>>;
-
-/** What the tests keep in the page. */
-interface Kept {
-  /** How often the map began a frame, and the matrix from map units to the screen of the last one. */
-  frames: number;
-  matrix: number[];
-  /** Only where a test starts the map itself. */
-  map: NamesMap;
-  chosen: string[];
-  loss: WEBGL_lose_context;
-}
-type KeptWindow = typeof window & { kept: Kept };
-
-// No ground, river or wall has either of them.
-const green = '#00c800';
-const magenta = '#ff00ff';
-
-const file = (path: string) => new URL(`../../${path}`, import.meta.url);
 
 /** Every name of the newest dataset that has a position. */
 const names = namesFile.id.flatMap((id, at): ShownName[] => {
@@ -80,105 +70,6 @@ const over = ({ x, y }: { x: number; y: number }, distance: number): Goal => ({ 
 const fromAbove: Goal = { ...over(entreves, 200), azimuth: 0, pitch: 1.5 };
 const behindTheMountain: Goal = { ...fromAbove, azimuth: Math.PI, pitch: 0.28 };
 
-const heights = await readHeights(new Response(readFileSync(file('public/data/heights.bin'))));
-
-/** The height in map units of the closest cell of the terrain, which for a name outside lies at its edge. */
-const heightAt = ((known = new Map<string, number>()) => (x: number, y: number) => {
-  const place = `${x} ${y}`;
-  if (!known.has(place)) known.set(place, findHeight(x, y));
-  return known.get(place)!;
-})();
-
-function findHeight(x: number, y: number) {
-  const { columns, rows, metres } = heights;
-  let nearest = 0;
-  let shortest = Infinity;
-  metres.forEach((high, cell) => {
-    if (!high) return;
-    const east = ((cell % columns) / (columns - 1)) * mapSize.width - x;
-    const south = (Math.floor(cell / columns) / (rows - 1)) * mapSize.height - y;
-    const way = Math.hypot(east, south);
-    if (way < shortest) [shortest, nearest] = [way, high * metre];
-  });
-  return nearest;
-}
-
-const followFrames = (page: Page) =>
-  page.addInitScript(() => {
-    const kept = { frames: 0, matrix: [] as number[], chosen: [] as string[] };
-    Object.assign(window, { kept });
-    const { clear, uniformMatrix4fv } = WebGL2RenderingContext.prototype;
-    let isNew = false;
-    WebGL2RenderingContext.prototype.clear = function (mask) {
-      kept.frames++;
-      isNew = true;
-      clear.call(this, mask);
-    };
-    // The ground is drawn first, with the matrix that the rest has to fit.
-    WebGL2RenderingContext.prototype.uniformMatrix4fv = function (at, transpose, matrix, ...rest) {
-      if (isNew) kept.matrix = [...matrix];
-      isNew = false;
-      uniformMatrix4fv.call(this, at, transpose, matrix, ...rest);
-    };
-  });
-
-/** Waits until the map draws no further frames. */
-const settle = (page: Page) =>
-  page.evaluate(async () => {
-    const { kept } = window as unknown as KeptWindow;
-    for (let count = -1, still = 0; still < 4; ) {
-      await new Promise(requestAnimationFrame);
-      still = kept.frames === count ? still + 1 : 0;
-      count = kept.frames;
-    }
-  });
-
-/** Starts the map of `src/map/` alone in an empty page as large as the window, without a name on it. */
-async function open(page: Page) {
-  await withoutTransitions(page);
-  await followFrames(page);
-  // The browser gets the modules one by one, without their types; a picture comes as Astro's build hands it over.
-  await page.route('**/modules/**', (route) => {
-    const { pathname, search } = new URL(route.request().url());
-    const path = pathname.replace(/^.*\/modules\//, 'src/');
-    if (path.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: readFileSync(file(path)) });
-    const type = /\.(avif|webp)$/.exec(path)?.[1];
-    if (type && search) return route.fulfill({ contentType: `image/${type}`, body: readFileSync(file(path)) });
-    const body = type
-      ? `export default { src: '${pathname}?picture' }`
-      : stripTypeScriptTypes(readFileSync(file(`${path}.ts`), 'utf8'));
-    return route.fulfill({ contentType: 'text/javascript', body });
-  });
-  await page.route('**/map-alone', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<!doctype html>
-        <html lang="it">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>Map</title>
-          <link rel="stylesheet" href="/modules/styles/base.css">
-          <link rel="stylesheet" href="/modules/names/App.css">
-          <style>:root { --font-geologica: sans-serif } main { height: 100vh; contain: strict }</style>
-          <main><canvas class="map drawn"></canvas><div class="map-labels"></div></main>
-        </html>`,
-    }),
-  );
-  await page.goto('/map-alone');
-  await page.evaluate(async (module) => {
-    const { kept } = window as unknown as KeptWindow;
-    const { startMap: start } = (await import(module)) as { startMap: typeof startMap };
-    const canvas = document.querySelector('canvas')!;
-    const labels = document.querySelector<HTMLElement>('.map-labels')!;
-    await new Promise<void>((resolve, reject) => {
-      const report = (state?: string) => (state === 'drawn' ? resolve() : reject(new Error(`The map is ${state}.`)));
-      start(canvas, report, { labels, choose: (id) => kept.chosen.push(id) }).then((map) => {
-        if (map) kept.map = map;
-      }, reject);
-    });
-  }, '/modules/map/map');
-  await settle(page);
-}
-
 async function show(page: Page, shown: ShownName[], chosen?: ShownName) {
   await page.evaluate(([shown, chosen]) => (window as unknown as KeptWindow).kept.map.show(shown, chosen), [
     shown,
@@ -187,20 +78,7 @@ async function show(page: Page, shown: ShownName[], chosen?: ShownName) {
   await settle(page);
 }
 
-async function fly(page: Page, goal: Goal) {
-  await page.evaluate((goal) => (window as unknown as KeptWindow).kept.map.fly(goal), goal);
-  await settle(page);
-}
-
-/** Where a place on the ground is on the screen, in CSS pixels from the corner of the canvas. */
-async function placeOf(page: Page, { x, y }: { x: number; y: number }): Promise<Point> {
-  const [matrix, width, height] = await canvasOf(page).evaluate(
-    (canvas) => [(window as unknown as KeptWindow).kept.matrix, canvas.clientWidth, canvas.clientHeight] as const,
-  );
-  const high = heightAt(x, y);
-  const at = (row: number) => matrix[row]! * x + matrix[row + 4]! * high + matrix[row + 8]! * y + matrix[row + 12]!;
-  return [((at(0) / at(3) + 1) / 2) * width, ((1 - at(1) / at(3)) / 2) * height];
-}
+const placeOf = async (page: Page, place: Place) => (await spotsOf(page, [place]))[0]!;
 
 /** The names that the map chose since the last call. */
 async function chosen(page: Page) {
@@ -231,26 +109,8 @@ const labelsOf = (page: Page) =>
 
 const textsOf = async (page: Page) => (await labelsOf(page)).map(({ text }) => text).sort();
 
-/** The pixels of the map in the hue of one of the two colours above, whatever the smoothing at an edge. */
-async function spotOf(page: Page, colour: typeof green | typeof magenta) {
-  const { data, width } = await pixelsOf(await photograph(page, 'canvas.map'));
-  const spot = { pixels: 0, left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-  for (let at = 0; at < data.length; at += 3) {
-    const [r, g, b] = [data[at]!, data[at + 1]!, data[at + 2]!];
-    const lead = colour === green ? g - Math.max(r, b) : Math.min(r, b) - g;
-    if (lead < 60) continue;
-    const [x, y] = [(at / 3) % width, Math.floor(at / 3 / width)];
-    spot.pixels++;
-    spot.left = Math.min(spot.left, x);
-    spot.right = Math.max(spot.right, x + 1);
-    spot.top = Math.min(spot.top, y);
-    spot.bottom = Math.max(spot.bottom, y + 1);
-  }
-  return spot;
-}
-
 test('a click on a point chooses its name, and one on empty ground chooses nothing', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   // In this order the name of neither of the first two is written over the point of the other.
   await show(page, among([alGuet, pontSaintMartin, monteRosa, puntaDufour, aiguilleDeChenavier], emptyGround));
 
@@ -272,7 +132,7 @@ test('a click on a point chooses its name, and one on empty ground chooses nothi
 });
 
 test('a mountain hides the points behind it', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await show(page, among([entreves]));
 
   await fly(page, behindTheMountain);
@@ -289,7 +149,7 @@ test('a mountain hides the points behind it', async ({ page }) => {
 });
 
 test('a click reaches 14 pixels, a tap 26, and a drag chooses nothing', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await show(page, [aosta]);
   await fly(page, over(aosta, 200));
 
@@ -324,7 +184,7 @@ test('a click reaches 14 pixels, a tap 26, and a drag chooses nothing', async ({
 });
 
 test('a point whose centre lies outside the canvas still shows the part inside', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   const name = { ...aosta, colour: green };
   await show(page, [name], name);
   let middle = { x: aosta.x, y: aosta.y };
@@ -355,7 +215,7 @@ test('a point whose centre lies outside the canvas still shows the part inside',
 });
 
 test('a point is round, and an approximate position looks different', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await fly(page, over(aosta, 200));
   const look = async (approximate: boolean) => {
     const name = { ...aosta, approximate, colour: green };
@@ -384,7 +244,7 @@ test('a point is round, and an approximate position looks different', async ({ p
 });
 
 test('only the given names show, each in its colour, and only they can be chosen', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await show(page, among([pontSaintMartin, alGuet]));
   await fly(page, over(pontSaintMartin, 100));
   expect(await clickOn(page, pontSaintMartin)).toEqual([pontSaintMartin.id]);
@@ -417,7 +277,7 @@ test('only the given names show, each in its colour, and only they can be chosen
 });
 
 test('names stand beside their points where there is room', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await show(page, names);
   const { width, height } = page.viewportSize()!;
 
@@ -437,7 +297,7 @@ test('names stand beside their points where there is room', async ({ page }) => 
 });
 
 test('a press on a written name chooses it, whatever points lie under it, and a drag from there moves the map', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   // Many points around Aosta, each with only a dot for a name.
   const around = Array.from({ length: 400 }, (_, at) => ({
     ...fixed('·', aosta.x + ((at % 20) - 9.5) * 2, aosta.y + (Math.floor(at / 20) - 9.5) * 2),
@@ -467,7 +327,7 @@ test('a press on a written name chooses it, whatever points lie under it, and a 
 });
 
 test('names follow the size of the letters', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await show(page, [aosta, monteRosa]);
   const highOf = async () => (await labelsOf(page)).map(({ top, bottom }) => bottom - top);
   const [before] = await highOf();
@@ -492,7 +352,7 @@ async function cover(page: Page, ...boxes: Box[]) {
 }
 
 test('names keep clear of what lies over the map', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await show(page, names);
   const before = await labelsOf(page);
   // Where names were written just now.
@@ -513,7 +373,7 @@ test('names keep clear of what lies over the map', async ({ page }) => {
 });
 
 test('the chosen name shows also where there is no room beside its point, or a mountain before it', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   await show(page, [aosta], aosta);
   await fly(page, over(aosta, 200));
   const { width, height } = page.viewportSize()!;
@@ -571,10 +431,54 @@ test('the chosen name shows also where there is no room beside its point, or a m
   expect((await spotOf(page, green)).pixels).toBe(0);
 });
 
+test('related names show before a mountain too, larger, while all others fade without their names', async ({ page }) => {
+  await openMapAlone(page);
+  const related = { ...entreves, colour: magenta };
+  const other = { ...aosta, colour: green };
+  /** How much greener than without it the map is around the other one. */
+  const greenOf = async () => {
+    const [x, y] = (await placeOf(page, other)).map(Math.round) as Point;
+    const { data, width } = await pixelsOf(await photograph(page, 'canvas.map'));
+    let sum = 0;
+    for (let down = y - 12; down <= y + 12; down++) {
+      for (let at = (down * width + x - 12) * 3; at <= (down * width + x + 12) * 3; at += 3) {
+        sum += data[at + 1]! - Math.max(data[at]!, data[at + 2]!);
+      }
+    }
+    return sum;
+  };
+  const photoOf = async (isRelated: boolean) => {
+    await show(page, [other, { ...related, isRelated }]);
+    return { related: await spotOf(page, magenta), texts: await textsOf(page) };
+  };
+
+  const middle = { x: (entreves.x + aosta.x) / 2, y: (entreves.y + aosta.y) / 2 };
+  await fly(page, { ...over(middle, page.viewportSize()!.width > 860 ? 700 : 2200), pitch: 1.5 });
+  await show(page, [related]);
+  const without = await greenOf();
+  const plain = await photoOf(false);
+  const plainGreen = (await greenOf()) - without;
+  const lit = await photoOf(true);
+  const fadedGreen = (await greenOf()) - without;
+  expect(plain.texts).toEqual([aosta.name, entreves.name].sort());
+  expect(lit.texts).toEqual([entreves.name]);
+  expect(lit.related.pixels / plain.related.pixels, 'the related one').toBeGreaterThan(1.1);
+  expect(plainGreen).toBeGreaterThan(0);
+  expect(fadedGreen / plainGreen, 'the other one').toBeLessThan(0.6);
+  expect(fadedGreen / plainGreen, 'the other one').toBeGreaterThan(0.1);
+
+  await fly(page, behindTheMountain);
+  expect((await photoOf(false)).related.pixels, 'behind the mountain').toBe(0);
+  const before = await photoOf(true);
+  expect(before.related.pixels).toBeGreaterThan(0);
+  expect(before.texts).toEqual([entreves.name]);
+  expect(await clickOn(page, entreves)).toEqual([entreves.id]);
+});
+
 test('from afar, grey points have a thinner edge than coloured ones and leave more of the ground free', async ({ page }) => {
   // On a wide screen the points of so few names are never that small.
   await page.setViewportSize({ width: 390, height: 844 });
-  await open(page);
+  await openMapAlone(page);
   // All but one at the same place: only their number makes the points small.
   const others = Array.from({ length: 2000 }, (_, at) => ({ ...fixed('·', 700, 200), id: `${at}` }));
   const photoWith = async (...more: ShownName[]) => {
@@ -589,7 +493,7 @@ test('from afar, grey points have a thinner edge than coloured ones and leave mo
 });
 
 test('the points come back after the browser drops the map, also those given meanwhile', async ({ page }) => {
-  await open(page);
+  await openMapAlone(page);
   const step = Math.floor(names.length / 59);
   const some = names.filter((_, at) => at % step === 0).slice(0, 59).map((name) => ({ ...name, colour: green }));
   expect(some).toHaveLength(59);
@@ -601,32 +505,8 @@ test('the points come back after the browser drops the map, also those given mea
   const labels = await labelsOf(page);
   expect((await spotOf(page, green)).pixels).toBeGreaterThan(59);
 
-  const lose = () =>
-    canvasOf(page).evaluate(async (canvas: HTMLCanvasElement) => {
-      const { kept } = window as unknown as KeptWindow;
-      kept.loss ??= canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
-      const heard = new Promise((resolve) => canvas.addEventListener('webglcontextlost', resolve, { once: true }));
-      kept.loss.loseContext();
-      await heard;
-    });
-  const restore = async () => {
-    const frames = await page.evaluate(() => {
-      const { kept } = window as unknown as KeptWindow;
-      kept.loss.restoreContext();
-      return kept.frames;
-    });
-    // WebKit goes on showing the old picture during the loss, so a photo alone would prove nothing.
-    const drawn = () => page.evaluate(() => (window as unknown as KeptWindow).kept.frames);
-    await expect.poll(drawn, 'frames after the return').toBeGreaterThan(frames);
-    await settle(page);
-    const isLost = (canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.isContextLost();
-    expect(await canvasOf(page).evaluate(isLost), 'the context is lost').toBe(false);
-    const error = (canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getError();
-    expect(await canvasOf(page).evaluate(error), 'WebGL error').toBe(0);
-  };
-
-  await lose();
-  await restore();
+  await lose(page);
+  await restore(page);
   expect(await differentPixels(before, await photo())).toBe(0);
   expect(await labelsOf(page)).toEqual(labels);
 
@@ -635,9 +515,9 @@ test('the points come back after the browser drops the map, also those given mea
   const expected = await photo();
   expect((await spotOf(page, magenta)).pixels).toBeGreaterThan(0);
   await show(page, some);
-  await lose();
+  await lose(page);
   await show(page, [other], other);
-  await restore();
+  await restore(page);
   expect(await differentPixels(expected, await photo())).toBe(0);
 });
 

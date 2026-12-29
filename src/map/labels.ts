@@ -91,14 +91,14 @@ export function createLabels(layer: HTMLElement, surface: Surface, changed: () =
 
     for (const place of places) {
       if (written.size === most) break;
-      const at = project(place, sight);
+      const at = !place.isFaded && project(place, sight);
       if (!at) continue;
 
-      const { isChosen } = place;
+      const { isChosen, isInFront } = place;
       const font = isChosen ? fonts.chosen : fonts.plain;
       const long = widthOf(place.name, font);
       const high = size * lineHeight * (isChosen ? 1.4 : 1);
-      const away = (isChosen ? chosenRadius : radius) + gap;
+      const away = (isInFront ? chosenRadius : radius) + gap;
       let top = at[1] - high / 2;
       const fits = (left: number) => isFree(left, top, left + long, top + high);
       let left = [at[0] + away, at[0] - away - long].find(fits);
@@ -115,7 +115,7 @@ export function createLabels(layer: HTMLElement, surface: Surface, changed: () =
         if (clear === undefined && document.querySelector('.card')) continue;
         top = clear ?? (above < startTop ? below : above);
       }
-      if (!isChosen && !isSeen(place, sight, surface)) continue;
+      if (!isSeen(place, sight, surface)) continue;
 
       const key = place.id + font;
       const label = before.get(key)?.label ?? createLabel(place.name, font);

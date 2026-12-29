@@ -16,9 +16,12 @@ export interface View {
   distance: number;
   azimuth: number;
   pitch: number;
+  /** How far right of and below the lens's point the place looked at stands, in CSS pixels. */
+  right: number;
+  down: number;
 }
 
-/** How a view is laid on the screen: the focal length and the place of the point looked at, in CSS pixels. */
+/** The focal length, and where the point looked at stands in a view without a shift, in CSS pixels. */
 export interface Lens {
   focal: number;
   x: number;
@@ -31,7 +34,7 @@ interface Start {
   picture: { width: number; height: number; lens: Lens };
 }
 
-const middle = { x: 500, y: 335, height: 16.5, azimuth: 0 };
+const middle = { x: 500, y: 335, height: 16.5, azimuth: 0, right: 0, down: 0 };
 
 export const starts: Record<'wide' | 'small', Start> = {
   wide: {
@@ -72,8 +75,8 @@ export function matrixOf(view: View, lens: Lens, mapWidth: number, mapHeight: nu
   const far = distance + 1600;
   const across = (2 * lens.focal) / mapWidth;
   const upward = (2 * lens.focal) / mapHeight;
-  const shiftX = (2 * lens.x) / mapWidth - 1;
-  const shiftY = 1 - (2 * lens.y) / mapHeight;
+  const shiftX = (2 * (lens.x + view.right)) / mapWidth - 1;
+  const shiftY = 1 - (2 * (lens.y + view.down)) / mapHeight;
   const depth = (far + near) / (near - far);
 
   const column = (r: number, u: number, b: number) => [across * r - shiftX * b, upward * u - shiftY * b, depth * b, -b];

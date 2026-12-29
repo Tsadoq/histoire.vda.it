@@ -5,7 +5,7 @@ import { onScreen } from './on-screen';
 const width = 1000;
 const height = 600;
 const lens = { focal: 800, x: 420, y: 330 };
-const target: View = { x: 300, y: 200, height: 10, distance: 400, azimuth: 0, pitch: 0 };
+const target: View = { x: 300, y: 200, height: 10, distance: 400, azimuth: 0, pitch: 0, right: 0, down: 0 };
 
 /** Where a point lands, given as so many units east, up and south of the point looked at. */
 function place(view: Partial<View>, east: number, up: number, south: number) {
@@ -22,6 +22,29 @@ function expectPlace(view: Partial<View>, [east, up, south]: [number, number, nu
 test('the point looked at lands where the lens puts it, from every side', () => {
   for (const view of [{}, { azimuth: 2, pitch: 0.4 }, { azimuth: -1, pitch: 1.5, distance: 90 }]) {
     expectPlace(view, [0, 0, 0], lens.x, lens.y);
+  }
+});
+
+test('without a shift the matrix has these numbers', () => {
+  const matrix = matrixOf({ ...target, azimuth: 0.7, pitch: 0.9 }, lens, width, height);
+  const numbers = [
+    [1.28782, -1.305643, -0.413475, -0.4004521],
+    [0.1253323, 1.735959, -0.8088009, -0.7833269],
+    [-0.954679, -1.550114, -0.4908948, -0.4754335],
+    [-260.6635, 644.3561, 578.2769, 623.0556],
+  ].flat();
+  matrix.forEach((number, at) => expect(number, `number ${at}`).toBeCloseTo(numbers[at]!, 3));
+});
+
+test('a shift moves the whole picture by so many pixels to the right and down', () => {
+  for (const view of [{}, { azimuth: 2, pitch: 0.4 }, { azimuth: -1, pitch: 1.5, distance: 90 }]) {
+    expectPlace({ ...view, right: -120, down: 45 }, [0, 0, 0], lens.x - 120, lens.y + 45);
+    // Also what is nearer or farther away, and as deep as before.
+    const before = place(view, 12, 5, 30);
+    const after = place({ ...view, right: -120, down: 45 }, 12, 5, 30);
+    expect(after.x).toBeCloseTo(before.x - 120, 1);
+    expect(after.y).toBeCloseTo(before.y + 45, 1);
+    expect(after.depth).toBeCloseTo(before.depth, 5);
   }
 });
 
