@@ -1,12 +1,14 @@
 # Pictures of the valley
 
-`uv run python pictures/draw.py` draws everything in `src/pictures/` again from the files in `input/`:
+`uv run python pictures/draw.py` draws these files in `src/pictures/` again from the files in `input/`:
 
 - `<scene>-<width>.avif` and `.webp`: the model of the valley in eight kinds of light, 1000 and 1700 pixels wide.
 - `relief` and `river`: the greys that the 3D map lays over its ground.
 - `lines.json`: the lines and points that lie on the valley pictures. They are SVG paths and `[x, y]` positions in a view box of `0 0 1000 604.7`, so they fit both widths. Each of the `summits` is `{at, height}`, with the height in metres, and each of the `sightlines` is `[x, y, x, y]`.
 
 `uv run python pictures/sightlines.py` calculates `input/sightlines.json` again from `input/castles.geojson` and `input/heights-32m.png`. Run it before `draw.py` whenever a castle moves: a few metres can open or close a line.
+
+`npm run still` takes `map-wide` and `map-small` in `src/pictures/`, the still pictures of the 3D map; the `README.md` of the repository says when.
 
 `accepted/` holds the pictures that the tests compare with.
 

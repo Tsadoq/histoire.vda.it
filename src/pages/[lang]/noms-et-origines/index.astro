@@ -1,14 +1,17 @@
 ---
 import Page from '../../../layouts/Page.astro';
 import { getStaticPaths } from '../../../languages';
+import App from '../../../names/App';
 import { texts } from '../../../texts';
 
 export { getStaticPaths };
 
 const { lang } = Astro.params;
+const { home, names } = texts[lang];
 ---
 
-<Page lang={lang} title={texts[lang].home.pages.names.title} fullScreen>
+<Page lang={lang} title={home.pages.names.title} fullScreen>
+  <App texts={{ map: names.map }} client:load />
   <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </Page>
 

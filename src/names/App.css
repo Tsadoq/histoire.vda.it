@@ -1,0 +1,50 @@
+/* Below everything else in `<main>`, whether it has a position or not. */
+.still,
+.map {
+  position: absolute;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+}
+
+.still {
+  object-fit: contain;
+}
+
+/* Stays under the canvas until that covers it, or the background would shine through both. */
+.still.replaced {
+  visibility: hidden;
+  transition: visibility 0s 0.6s;
+}
+
+.map {
+  top: 0;
+  height: 100%;
+  opacity: 0;
+}
+
+.map.drawn {
+  opacity: 1;
+  transition: opacity 0.5s;
+}
+
+/* Beside the link in the header, where it covers no part of the valley. */
+.map-message {
+  position: absolute;
+  top: 10px;
+  right: 220px;
+  left: 220px;
+  width: fit-content;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: 16px;
+  font: var(--text-small) var(--font-geologica);
+}
+
+@media (max-width: 860px) {
+  .map-message {
+    right: 14px;
+    left: 70px;
+  }
+}

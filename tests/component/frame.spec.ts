@@ -5,6 +5,10 @@ import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
 
+// Without a graphics card, a busy machine can take many seconds to show the first frame of the map.
+const patience = 30_000;
+test.describe.configure({ timeout: 3 * patience });
+
 const texts = { it, fr, en };
 const names = 'noms-et-origines/';
 const paths = ['', names, 'credits/', '404.html'];
@@ -38,9 +42,9 @@ async function tabTo(page: Page, target: Locator) {
 
 /** Fails when `target` is not whole on the screen or something lies over it. */
 async function expectInReach(target: Locator) {
-  await expect(target).toBeInViewport({ ratio: 1 });
+  await expect(target).toBeInViewport({ ratio: 1, timeout: patience });
   // A trial does all the checks of a click, such as what lies on top, without the click.
-  await target.click({ trial: true, timeout: 2000 });
+  await target.click({ trial: true, timeout: patience });
 }
 
 /** Puts a panel over the whole page content, as large and as far in front as any could be. */
