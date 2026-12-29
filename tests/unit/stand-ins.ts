@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect } from 'vitest';
 import { parse } from 'yaml';
+import type { GitHub } from './github';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -49,8 +50,19 @@ export const mergedPullRequest = {
   token: 'key',
   // Empty when the account shows no address for a version.
   previewUrl: 'https://99999999-histoire-vda-it.example.workers.dev',
+  // The places of the dataset releases that can be downloaded.
+  releases: {},
+  // Without a line break at its end, as an editor can leave it.
+  branches: { main: '1.0.5' },
+  pullRequests: [],
+  mayOpen: true,
 };
-export type World = Omit<typeof mergedPullRequest, 'versions' | 'runs'> & { versions: object[]; runs: object };
+export interface Place {
+  id: string;
+  toponym: string;
+}
+export type World = Omit<typeof mergedPullRequest, 'versions' | 'runs' | 'releases' | keyof GitHub> &
+  GitHub & { versions: object[]; runs: object; releases: Record<string, Place[]> };
 
 // Exit code of a command during which somebody cancels the run.
 export const cancelled = 99;
@@ -62,7 +74,7 @@ let answers: Record<string, string>;
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'live-'));
   mkdirSync(join(folder, 'bin'));
-  mkdirSync(join(folder, 'public/data'), { recursive: true });
+  mkdirSync(join(folder, 'releases'));
   symlinkSync(join(root, 'scripts'), join(folder, 'scripts'));
   const standIn = readFileSync(join(root, 'tests/unit/stand-in.sh'));
   for (const command of ['git', 'npx', 'npm', 'uv', 'gh', 'curl', 'sleep']) {
@@ -74,8 +86,10 @@ afterEach(() => rmSync(folder, { recursive: true }));
 
 /** Sets what the stand-ins answer: `changes` say what differs from a merged and tested pull request. */
 export function prepare(changes: Partial<World>) {
-  const world = { ...mergedPullRequest, ...changes };
-  const files = {
+  const world: World = { ...mergedPullRequest, ...changes };
+  const { branches, pullRequests, mayOpen, brokenList } = world;
+  mkdirSync(join(folder, 'public/data'), { recursive: true });
+  const files: Record<string, string> = {
     'versions.json': JSON.stringify(world.versions),
     'runs.json': JSON.stringify(world.runs),
     'public/data/release.json': JSON.stringify({ release: world.releaseInBuild || world.newestRelease }),
@@ -85,7 +99,13 @@ export function prepare(changes: Partial<World>) {
     refusals: String(world.refusals),
     calls: '',
     'wrangler.ndjson': '',
+    'github.json': JSON.stringify({ branches, pullRequests, mayOpen, brokenList }),
   };
+  for (const [release, places] of Object.entries(world.releases)) {
+    // As large as the real file, which is more than a program reads from a command unless told to.
+    const metadata = { version: release, notes: ['.'.repeat(11_000_000)] };
+    files[`releases/${release}.json`] = JSON.stringify({ metadata, places });
+  }
   rmSync(join(folder, 'uv-installed'), { force: true });
   for (const [name, content] of Object.entries(files)) writeFileSync(join(folder, name), content);
   answers = {
@@ -96,6 +116,7 @@ export function prepare(changes: Partial<World>) {
     EXIT_CODE: String(world.exitCode),
     PREVIEW_URL: world.previewUrl,
     UPLOADED: uploaded,
+    GITHUB_STAND_IN: join(root, 'tests/unit/github.ts'),
   };
   return world;
 }
@@ -134,84 +155,137 @@ interface Step {
 const read = (name: string) => parse(readFileSync(join(root, '.github/workflows', name), 'utf8'));
 export const pullRequest = read('pull-request.yml');
 export const live = read('live.yml');
-export const stepsOf = (workflow: any) => (Object.values(workflow.jobs) as { steps: Step[] }[])[0]!.steps;
+
+interface Job {
+  needs?: string | string[];
+  if?: string;
+  outputs?: Record<string, string>;
+  steps: Step[];
+}
+const jobsOf = (workflow: any) => Object.entries(workflow.jobs) as [string, Job][];
+export const stepsOf = (workflow: any) => jobsOf(workflow)[0]![1].steps;
 
 export type Outcome = 'success' | 'failure' | 'cancelled' | 'skipped';
+interface JobResult {
+  result: Outcome;
+  outputs: Record<string, string>;
+}
 
-/** Runs the job of a workflow as GitHub does on `main`, in the prepared folder. */
-export function runJob(workflow: any, changes: Partial<World> = {}) {
-  const { token } = prepare(changes);
-  const [job, ...otherJobs] = Object.values(workflow.jobs) as Record<string, unknown>[];
-  // Whatever this function does not know could change what GitHub does.
-  expect(otherJobs).toEqual([]);
-  expect(['if', 'runs-on', 'timeout-minutes', 'steps']).toEqual(expect.arrayContaining(Object.keys(job!)));
+// GitHub reads a missing output as an empty text.
+const outputs = (values = {}) => new Proxy(values, { get: (all: any, name) => all[name] ?? '' });
 
-  let result: Outcome = 'success';
-  let printed = '';
-  const actions: string[] = [];
-  const outcomes: Record<string, Outcome> = {};
-  const steps: Record<string, { outcome: Outcome; conclusion: Outcome; outputs: Record<string, string> }> = {};
-  // GitHub reads a missing output as an empty text.
-  const outputs = (values = {}) => new Proxy(values, { get: (all: any, name) => all[name] ?? '' });
-  for (const { id } of stepsOf(workflow)) {
-    if (id) steps[id] = { outcome: 'skipped', conclusion: 'skipped', outputs: outputs() };
-  }
+/** Reads GitHub's expressions, whose operators and texts mean the same in JavaScript. `results` are those before. */
+function reader(values: object, results: () => Outcome[]) {
   const context = {
-    steps,
-    secrets: { CLOUDFLARE_ACCOUNT_ID: 'account', CLOUDFLARE_API_TOKEN: token, GITHUB_TOKEN: 'token' },
-    github: { token: 'token', repository: 'Tsadoq/histoire.vda.it' },
-    runner: { temp: folder },
-    success: () => result === 'success',
-    failure: () => result === 'failure',
-    cancelled: () => result === 'cancelled',
+    ...values,
+    success: () => results().every((result) => result === 'success'),
+    failure: () => results().includes('failure'),
+    cancelled: () => results().includes('cancelled'),
     always: () => true,
   };
-  // The operators and texts of GitHub's expressions mean the same in JavaScript.
   const evaluate = (expression: string) =>
     new Function(...Object.keys(context), `return (${expression});`)(...Object.values(context));
-  const fill = (text: string) => String(text).replace(/\$\{\{(.+?)\}\}/g, (_, expression) => evaluate(expression));
+  return {
+    fill: (text: string) => String(text).replace(/\$\{\{(.+?)\}\}/g, (_, expression) => evaluate(expression)),
+    holds(text = 'success()') {
+      const condition = String(text).replace(/^\$\{\{(.+)\}\}$/, '$1');
+      const asksForResult = /\b(success|failure|cancelled|always)\(\)/.test(condition);
+      return Boolean(evaluate(asksForResult ? condition : `success() && (${condition})`));
+    },
+  };
+}
 
-  for (const [index, step] of stepsOf(workflow).entries()) {
-    expect(['name', 'id', 'if', 'uses', 'with', 'env', 'run']).toEqual(expect.arrayContaining(Object.keys(step)));
-    const condition = String(step.if ?? 'success()').replace(/^\$\{\{(.+)\}\}$/, '$1');
-    const asksForResult = /\b(success|failure|cancelled|always)\(\)/.test(condition);
-    if (!evaluate(asksForResult ? condition : `success() && (${condition})`)) continue;
+/** Runs the jobs of a workflow as GitHub does on `main`, one after the other, in the prepared folder. */
+export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
+  const { token, releaseInBuild } = prepare(changes);
+  const github = { token: 'token', repository: 'Tsadoq/histoire.vda.it', ref: 'refs/heads/main' };
+  const secrets = { CLOUDFLARE_ACCOUNT_ID: 'account', CLOUDFLARE_API_TOKEN: token, GITHUB_TOKEN: 'token' };
+  const jobs: Record<string, JobResult> = {};
+  let printed = '';
+  let errors = '';
+  const actions: string[] = [];
+  const outcomes: Record<string, Outcome> = {};
 
-    if (step.uses) {
-      actions.push(step.uses);
-      if (step.uses.startsWith('astral-sh/setup-uv@')) writeFileSync(join(folder, 'uv-installed'), '');
+  for (const [name, job] of jobsOf(workflow)) {
+    // Whatever this function does not know could change what GitHub does.
+    expect(['name', 'needs', 'if', 'permissions', 'outputs', 'runs-on', 'timeout-minutes', 'steps']).toEqual(
+      expect.arrayContaining(Object.keys(job)),
+    );
+    const needs = Object.fromEntries([job.needs ?? []].flat().map((needed) => [needed, jobs[needed]!]));
+    const resultsBefore = () => Object.values(needs).map(({ result }) => result);
+    if (reader({ github, needs }, resultsBefore).holds(job.if)) {
+      jobs[name] = runSteps(name, job, needs);
+    } else {
+      jobs[name] = { result: 'skipped', outputs: outputs() };
     }
-    let outcome: Outcome = 'success';
-    const output = join(folder, `output-${index}`);
-    if (step.run) {
-      const env = Object.entries(step.env ?? {}).map(([name, value]) => [name, fill(value)]);
-      const { status, stdout } = start('bash', ['-e', '-c', fill(step.run)], {
-        ...Object.fromEntries(env),
-        GITHUB_OUTPUT: output,
-        GITHUB_RUN_ID: '72',
-        GITHUB_RUN_ATTEMPT: '2',
-      });
-      printed += stdout;
-      if (status !== 0) outcome = status === cancelled ? 'cancelled' : 'failure';
+  }
+
+  function runSteps(name: string, job: Job, needs: Record<string, JobResult>): JobResult {
+    let result: Outcome = 'success';
+    const steps: Record<string, { outcome: Outcome; conclusion: Outcome; outputs: Record<string, string> }> = {};
+    for (const { id } of job.steps) {
+      if (id) steps[id] = { outcome: 'skipped', conclusion: 'skipped', outputs: outputs() };
     }
-    if (outcome !== 'success' && result === 'success') result = outcome;
-    if (step.name) outcomes[step.name] = outcome;
-    if (step.id) {
-      const lines = existsSync(output) ? readFileSync(output, 'utf8').split('\n').filter(Boolean) : [];
-      const values = Object.fromEntries(lines.map((line) => line.split(/=(.*)/s).slice(0, 2)));
-      steps[step.id] = { outcome, conclusion: outcome, outputs: outputs(values) };
+    const { fill, holds } = reader({ steps, needs, secrets, github, runner: { temp: folder } }, () => [result]);
+    // Each job gets a new machine, without what the job before installed or built.
+    if (Object.keys(needs).length > 0) {
+      for (const left of ['uv-installed', 'public', 'wrangler.ndjson']) {
+        rmSync(join(folder, left), { recursive: true, force: true });
+      }
+      if (releaseInBuild) answers.NEWEST_RELEASE = releaseInBuild;
     }
+
+    for (const [index, step] of job.steps.entries()) {
+      expect(['name', 'id', 'if', 'uses', 'with', 'env', 'run']).toEqual(expect.arrayContaining(Object.keys(step)));
+      if (!holds(step.if)) continue;
+
+      if (step.uses) {
+        actions.push(step.uses);
+        if (step.uses.startsWith('astral-sh/setup-uv@')) writeFileSync(join(folder, 'uv-installed'), '');
+      }
+      let outcome: Outcome = 'success';
+      const output = join(folder, `output-${name}-${index}`);
+      if (step.run) {
+        const env = Object.entries(step.env ?? {}).map(([name, value]) => [name, fill(value)]);
+        const { status, stdout, stderr } = start('bash', ['-e', '-c', fill(step.run)], {
+          ...Object.fromEntries(env),
+          GITHUB_OUTPUT: output,
+          GITHUB_RUN_ID: '72',
+          GITHUB_RUN_ATTEMPT: '2',
+        });
+        printed += stdout;
+        errors += stderr;
+        if (status !== 0) outcome = status === cancelled ? 'cancelled' : 'failure';
+      }
+      if (outcome !== 'success' && result === 'success') result = outcome;
+      if (step.name) outcomes[step.name] = outcome;
+      if (step.id) {
+        const lines = existsSync(output) ? readFileSync(output, 'utf8').split('\n').filter(Boolean) : [];
+        const values = Object.fromEntries(lines.map((line) => line.split(/=(.*)/s).slice(0, 2)));
+        steps[step.id] = { outcome, conclusion: outcome, outputs: outputs(values) };
+      }
+    }
+
+    const shared = Object.entries(job.outputs ?? {}).map(([output, value]) => [output, fill(value)]);
+    return { result, outputs: outputs(Object.fromEntries(shared)) };
   }
 
   const contentOf = (name: string) => readFileSync(join(folder, name), 'utf8').trim();
   const calls = contentOf('calls')
     .split('\n')
     .map((line) => ({ key: line.startsWith('key\t'), command: line.replace(/^.*?\t/, '') }));
+  const results = Object.values(jobs).map(({ result }) => result);
+  const { branches, pullRequests }: GitHub = JSON.parse(contentOf('github.json'));
   return {
-    result,
+    result: (['cancelled', 'failure'] as const).find((result) => results.includes(result)) ?? 'success',
+    // Of each job, in the order of the workflow.
+    results,
     outcomes,
     actions,
     printed,
+    errors,
+    branches,
+    pullRequests,
     calls,
     // Without the commands that only read or wait.
     commands: calls

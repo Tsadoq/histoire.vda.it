@@ -3,7 +3,7 @@
 # `stand-ins.ts` says what they answer: fixed answers in variables, whatever a command can change in files.
 command="${0##*/} $*"
 call="$command${SITE_URL:+ @ $SITE_URL}"
-printf '%s\t%s\n' "${CLOUDFLARE_API_TOKEN:+key}" "$call" >> calls
+printf '%s\t%s\n' "${CLOUDFLARE_API_TOKEN:+key}" "${call//$'\n'/ }" >> calls
 
 stop() {
   echo "$command: $1" >&2
@@ -69,14 +69,25 @@ case "$command" in
     fail_if_asked
     ;;
   'gh api '*)
-    [[ $# -eq 2 ]] || stop 'only the path of the answer is known here'
     path=${2#/}
     run=${path#"repos/$GITHUB_REPOSITORY/actions/runs/"}
-    if [[ "$path" == repos/Tsadoq/aosta-valley-toponyms/releases/latest ]]; then
+    if [[ $# -gt 2 ]]; then
+      node "$GITHUB_STAND_IN" "${@:2}"
+    elif [[ "$path" == repos/Tsadoq/aosta-valley-toponyms/releases/latest ]]; then
       echo "{\"tag_name\": \"v$NEWEST_RELEASE\"}"
-    else
+    elif [[ "$run" != "$path" ]]; then
       jq --exit-status --arg run "$run" 'select(has($run)) | {conclusion: .[$run]}' runs.json || stop 'HTTP 404'
+    else
+      stop 'not known here'
     fi
+    ;;
+  'curl '*'https://github.com/Tsadoq/aosta-valley-toponyms/releases/'*)
+    release=${command#*/releases/download/v}
+    release=${release%/toponyms.json}
+    # Without --location curl prints nothing: GitHub answers with the address of another server.
+    [[ "$command" == "curl --fail --silent --show-error --location https://github.com/Tsadoq/aosta-valley-toponyms/releases/download/v$release/toponyms.json" ]] ||
+      stop 'not known here'
+    cat "releases/$release.json"
     ;;
   'curl '*'https://histoire.vda.it'*)
     pending=$(< pending)

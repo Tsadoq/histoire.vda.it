@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { mergedPullRequest, pullRequest, runJob, tree } from './stand-ins';
+import { mergedPullRequest, pullRequest, runWorkflow, tree } from './stand-ins';
 
 const address = mergedPullRequest.previewUrl;
 
@@ -48,7 +48,7 @@ test('each level starts only after the one before it, and only the upload gets t
 });
 
 test('the version carries its tree, its dataset release and its run, and its address goes to the next steps', () => {
-  const { result, calls, commands } = runJob(pullRequest);
+  const { result, calls, commands } = runWorkflow(pullRequest);
   const all = calls.map(({ command }) => command);
 
   expect(result).toBe('success');
@@ -62,7 +62,7 @@ test('the version carries its tree, its dataset release and its run, and its add
 
 // Without an address in SITE_URL the browser tests would pass on a local build.
 test('an upload that gives no address stops the pull request', () => {
-  const { result, commands } = runJob(pullRequest, { previewUrl: '' });
+  const { result, commands } = runWorkflow(pullRequest, { previewUrl: '' });
 
   expect(result).toBe('failure');
   expect(commands.at(-1)).toContain('versions upload');
@@ -70,7 +70,7 @@ test('an upload that gives no address stops the pull request', () => {
 
 // GitHub leaves the secrets empty for a pull request from a fork.
 test('a pull request from a fork is stopped before the upload and says why', () => {
-  const { result, commands, printed } = runJob(pullRequest, { token: '' });
+  const { result, commands, printed } = runWorkflow(pullRequest, { token: '' });
 
   expect(result).toBe('failure');
   expect(commands.at(-1)).toBe('npm run test:component');
