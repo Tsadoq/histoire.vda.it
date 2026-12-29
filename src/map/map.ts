@@ -59,6 +59,8 @@ interface NamesOptions {
 export interface NamesMap extends Camera {
   /** Shows these names in place of those before, and marks the chosen one. */
   show(names: readonly ShownName[], chosen?: string): void;
+  /** Whether the terrain reaches this place, in map units. */
+  hasGround(x: number, y: number): boolean;
 }
 
 /**
@@ -101,11 +103,11 @@ export async function startMap(
 
   const small = matchMedia(smallScreen);
   const ground = buildGround(heights, small.matches ? 2 : 1);
+  const surface = createSurface(heights, ground.walls);
   let drawScene: ReturnType<typeof buildScene> | undefined;
 
   const start = () => (small.matches ? starts.small : starts.wide);
   const lens = () => startLens(start().picture, canvas.clientWidth, canvas.clientHeight);
-  const surface = createSurface(heights, ground.walls);
   let places: Places = [];
   let sight: Sight | undefined;
   let nextFrame = 0;
@@ -184,5 +186,6 @@ export async function startMap(
       places = placeNames(names, chosen, surface);
       changed();
     },
+    hasGround: (x, y) => surface.height(x, y) > 0,
   };
 }

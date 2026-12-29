@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Language } from '../languages';
+import type { NamesMap } from '../map/map';
 import { written } from '../number';
 import type { Texts } from '../texts';
 import CloseButton from './CloseButton';
@@ -16,13 +17,17 @@ interface Props {
   names: {
     id: string[];
     name: string[];
+    x: (number | null)[];
+    y: (number | null)[];
     kind: number[];
     height: (number | null)[];
     status: number[];
     words: { kind: Kind[]; status: string[] };
   };
-  texts: Pick<Texts, 'names' | 'themes' | 'kinds' | 'languageGroups'>;
+  texts: Pick<Texts, 'names' | 'themes' | 'kinds' | 'languageGroups' | 'noPoint'>;
   language: Language;
+  /** Missing until the map has loaded. */
+  hasGround?: NamesMap['hasGround'];
 }
 
 /** The card of the open name. Without one it shows nothing. */
@@ -92,7 +97,7 @@ interface OpenProps extends Omit<Props, 'state'> {
   number: number;
 }
 
-function OpenCard({ row, number, names, texts, language }: OpenProps) {
+function OpenCard({ row, number, names, texts, language, hasGround }: OpenProps) {
   const { explanations, hasFailed, tryAgain } = useExplanations(names.id[row]!, language);
   const kind = names.words.kind[names.kind[row]!]!;
   const explanation = explanations?.[number];
@@ -109,6 +114,7 @@ function OpenCard({ row, number, names, texts, language }: OpenProps) {
         text={card.oldWord}
       />
       <Height names={names} row={row} text={texts.names.cut.height} language={language} />
+      <Reason names={names} row={row} texts={texts} hasGround={hasGround} />
       <div aria-live="polite">
         {explanation && <ShownExplanation key={number} explanation={explanation} kind={kind} texts={texts} />}
         {hasFailed && (
@@ -140,6 +146,15 @@ function Height({ names, row, text, language }: Pick<Props, 'names' | 'language'
   return isExact && height[row] ? (
     <p class="card-height">{text.replace('{height}', written(language, height[row]))}</p>
   ) : null;
+}
+
+/** Says why the name has no point, or else why the ground cannot be opened there. */
+function Reason({ names, row, texts, hasGround }: Pick<OpenProps, 'names' | 'row' | 'texts' | 'hasGround'>) {
+  const { x, y, status, words } = names;
+  const noPoint: Record<string, string> = texts.noPoint;
+  const isOutside = () => hasGround?.(x[row]!, y[row]!) === false;
+  const reason = noPoint[words.status[status[row]!]!] ?? (isOutside() && texts.names.cut.outside);
+  return reason ? <p class="card-note">{reason}</p> : null;
 }
 
 interface ExplanationProps {

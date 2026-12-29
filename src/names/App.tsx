@@ -24,7 +24,7 @@ import './App.css';
 interface Props {
   language: Language;
   texts: Texts['names'];
-  values: Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown'>;
+  values: Pick<Texts, 'themes' | 'kinds' | 'languageGroups' | 'languageNotKnown' | 'noPoint'>;
 }
 
 /** What the map needs of `names.json`: a list for each column, with one entry for each name. */
@@ -187,7 +187,14 @@ export default function App({ language, texts, values }: Props) {
           {problem}
         </p>
       )}
-      {opened && <Card {...opened} language={language} texts={{ ...values, names: texts }} />}
+      {opened && (
+        <Card
+          {...opened}
+          language={language}
+          texts={{ ...values, names: texts }}
+          hasGround={camera.current?.hasGround}
+        />
+      )}
     </>
   );
 }

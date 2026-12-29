@@ -95,7 +95,7 @@ export const madeUp = {
 
 const madeUpOf = (id: string) => Object.values<MadeUp>(madeUp).find((place) => place.id === id);
 
-const data = (file: string) =>
+export const data = (file: string) =>
   JSON.parse(readFileSync(new URL(`../../public/data/${file}`, import.meta.url), 'utf8'));
 
 const names: { id: string[]; name: string[]; kind: number[]; words: { kind: (keyof Texts['kinds'])[] } } =
