@@ -142,7 +142,7 @@ def test_valley_picture_is_the_accepted_one(
 
 def test_lines_and_points_are_the_accepted_ones(drawing: Drawing) -> None:
     # The hash of src/pictures/lines.json; it changes only when the lines are meant to change.
-    accepted = "89a1439e06ae0c81c6940f24d4d6c776b02e5dae4a86df314978160f487bca87"
+    accepted = "1972309151c08776e4f842ea9d2a988b6aa792693deffe1c9effa3f5baa03449"
 
     assert hashlib.sha256(drawn(drawing, "lines.json").read_bytes()).hexdigest() == accepted
 

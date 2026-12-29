@@ -6,6 +6,8 @@
 - `relief` and `river`: the greys that the 3D map lays over its ground.
 - `lines.json`: the lines and points that lie on the valley pictures. They are SVG paths and `[x, y]` positions in a view box of `0 0 1000 604.7`, so they fit both widths. Each of the `summits` is `{at, height}`, with the height in metres, and each of the `sightlines` is `[x, y, x, y]`.
 
+`uv run python pictures/sightlines.py` calculates `input/sightlines.json` again from `input/castles.geojson` and `input/heights-32m.png`. Run it before `draw.py` whenever a castle moves: a few metres can open or close a line.
+
 `accepted/` holds the pictures that the tests compare with.
 
 ## Sources and licences
@@ -17,13 +19,13 @@
 | `input/river.json` | Course of the Dora Baltea, in map units | Calculated from the same terrain model, CC BY 4.0 |
 | `input/valleys.geojson` | 14 side valleys as catchment areas | Calculated from the same terrain model, CC BY 4.0 |
 | `input/road.geojson` | Indicative course of the Roman road, not the archaeological one, in two stretches: Pont-Saint-Martin to Aosta and Aosta to Gran San Bernardo. The branch to the Piccolo San Bernardo is not in the file | Calculated as the easiest way over the same terrain model, CC BY 4.0 |
-| `input/sightlines.json` | Pairs of castles that see each other | Calculated from the same terrain model with towers of 12 m, CC BY 4.0 |
+| `input/sightlines.json` | Pairs of castles that see each other | Calculated by `sightlines.py`, with towers of 12 m and the earth's curve, from the same terrain model, CC BY 4.0, and the positions in `input/castles.geojson`, ODbL 1.0 |
 | `input/names.json` | 2,020 place names with their position in map units | [Aosta Valley Place Names](https://github.com/Tsadoq/aosta-valley-toponyms), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), reduced to name and position; it includes data of © OpenStreetMap contributors and the other sources in its `ATTRIBUTION.md` |
 | `input/summits.geojson` | Four summits above 4,000 m, and Becca di Nona | The four: Wikipedia, [List of Alpine four-thousanders](https://en.wikipedia.org/wiki/List_of_Alpine_four-thousanders), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Becca di Nona: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0 |
-| `input/castles.geojson` | 18 castles | Positions from Wikivoyage and Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and from the trail data of the Regione Autonoma Valle d'Aosta, no licence recorded |
+| `input/castles.geojson` | 18 castles, each with its object in OpenStreetMap, such as `way/180736202`; Passerin d’Entrèves is the Castello di Châtillon there | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0 |
 | `input/legends.geojson` | 20 places of legends, each placed on its municipality, not on the exact spot | *Nouvelles du Centre d'études francoprovençales* no. 45, 2002; Italia.it for the Ponte del diavolo. No licence recorded; only titles and positions are kept |
 | Pictures in `src/pictures/`, and `accepted/*.webp` | The finished pictures, and the eight valley pictures as they were accepted | Drawn from the same terrain model, CC BY 4.0 |
-| `src/pictures/lines.json` | The finished lines and points | Drawn from the files above, each part under the licence of its file: place names and towns ODbL 1.0; summits CC BY-SA 4.0 and ODbL 1.0; castles and the ends of the sightlines CC BY-SA 4.0, and the trail data without a recorded licence; legends without a recorded licence; river, valleys and road CC BY 4.0 |
+| `src/pictures/lines.json` | The finished lines and points | Drawn from the files above, each part under the licence of its file: place names and towns ODbL 1.0; summits CC BY-SA 4.0 and ODbL 1.0; castles ODbL 1.0; sightlines ODbL 1.0 and CC BY 4.0; legends without a recorded licence; river, valleys and road CC BY 4.0 |
 | `tests/component/heights.png` | Reference heights for the test of the map's ground, in metres as red × 256 + green; 0 lies outside the region | Calculated from the same terrain model, CC BY 4.0 |
 
 A map unit is 88.352 m. The map is 1,000 units wide and starts at its upper left corner.
