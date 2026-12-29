@@ -283,7 +283,7 @@
     },
     "terrain": {
       "name": "Terrain",
-      "inSentence": "les rochers et les pentes"
+      "inSentence": "les vallées et les rochers"
     },
     "building": {
       "name": "Bâtiments",

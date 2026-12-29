@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { languages } from '../../src/languages';
 import { counted } from '../../src/number';
 import { tabTo } from './keyboard';
+import { expectMap } from './map';
 import {
   all,
   animals,
@@ -339,7 +340,7 @@ test('without WebGL2 the open list and the message leave each other free', async
     const size = `${width}x${height}`;
     await expect(message, size).toBeInViewport({ ratio: 1 });
     const [text, main, ...others] = await Promise.all(
-      [message, page.getByRole('main'), panel, page.getByRole('status')].map(async (part) => (await part.boundingBox())!),
+      [message, page.getByRole('main'), panel, page.locator('.filter-line')].map(async (part) => (await part.boundingBox())!),
     );
     expect(text!.y + text!.height, size).toBeLessThanOrEqual(main!.y + main!.height);
     for (const { x, y, width, height } of others) {
@@ -352,6 +353,103 @@ test('without WebGL2 the open list and the message leave each other free', async
     await page.getByRole('link', { name: '© OpenStreetMap', exact: true }).click({ trial: true });
     await page.getByRole('button', { name: new RegExp(`^${texts.fr.names.filter.open}\\b`) }).click({ trial: true });
   }
+});
+
+for (const withMap of [true, false]) {
+  test(`the open list and the sentence leave each other free, ${withMap ? 'beside the map' : 'with the message'}`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width <= 860, 'sets sizes of its own');
+    await page.addInitScript(() => localStorage.setItem('filter-form', 'sentence'));
+    if (!withMap) await withoutWebGL2(page);
+    await page.goto('/fr/noms-et-origines/#theme=animal&theme=plant&theme=event_or_legend&kind=mountain&language=latin');
+    if (withMap) {
+      await expectMap(page);
+      await openerOf(page, 'fr').click();
+    }
+    await expect(rowsOf(page, 'fr').first()).toBeVisible();
+    const words = page.getByRole('main').locator('button[aria-haspopup=listbox]');
+    const { map } = texts.fr.names;
+    const beside = withMap ? page.getByRole('button', { name: map.closer, exact: true }) : page.getByText(map.notAvailable, { exact: true });
+
+    for (const [width, height] of [
+      [1440, 900], [1366, 650], [1000, 640], [844, 390], [820, 1180], [568, 320], [390, 844], [390, 664], [360, 640], [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const size = `${width}x${height}`;
+      const parts = [panelOf(page, 'fr'), words.first().locator('xpath=ancestor::*[contains(@class, "glass")]'), beside];
+      const boxes = await Promise.all(parts.map(async (part) => (await part.boundingBox())!));
+      boxes.forEach((one, at) => {
+        for (const other of boxes.slice(at + 1)) {
+          const isApart =
+            one.x >= other.x + other.width || one.x + one.width <= other.x || one.y >= other.y + other.height || one.y + one.height <= other.y;
+          expect(isApart, size).toBe(true);
+        }
+      });
+      // A trial does all the checks of a click, such as what lies on top, without the click.
+      await beside.click({ trial: true });
+      await words.first().click({ trial: true });
+      await words.last().click({ trial: true });
+      await panelOf(page, 'fr').getByRole('button', { name: texts.fr.names.close, exact: true }).click({ trial: true });
+      for (const form of await page.getByRole('radio').all()) await form.click({ trial: true });
+      await openerOf(page, 'fr').click({ trial: true });
+    }
+  });
+}
+
+for (const form of ['buttons', 'sentence']) {
+  test(`a card from the list leaves everything beside it in reach, with the filter as ${form}`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width <= 860, 'sets sizes of its own');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript((form) => localStorage.setItem('filter-form', form), form);
+    await withoutWebGL2(page);
+    await page.goto('/fr/noms-et-origines/#theme=animal&theme=plant&theme=event_or_legend&kind=mountain&language=latin');
+    await rowsOf(page, 'fr').first().getByRole('button').click();
+    const card = page.getByRole('main').getByRole('region');
+    await expect(card.locator('.card-text')).toBeVisible();
+    const message = page.getByText(texts.fr.names.map.notAvailable, { exact: true });
+    const filter = page.getByRole('main').locator(form === 'sentence' ? '.sentence' : '.filter-line');
+    const cross = { name: texts.fr.names.close, exact: true };
+
+    for (const [width, height] of [
+      [1440, 900], [1366, 650], [1000, 640], [844, 390], [820, 1180], [568, 320], [390, 844], [390, 664], [360, 640], [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const size = `${width}x${height}`;
+      // On an upright phone the card lies over the list, which shows again when it closes.
+      const isBeside = width > height;
+      const parts = [card, message, filter, ...(isBeside ? [panelOf(page, 'fr')] : [])];
+      const seen = await Promise.all(parts.map((part) => part.evaluate((part) => part.checkVisibility({ visibilityProperty: true, opacityProperty: true }))));
+      const boxes = await Promise.all(parts.filter((_, at) => seen[at]).map(async (part) => (await part.boundingBox())!));
+      boxes.forEach((one, at) => {
+        for (const other of boxes.slice(at + 1)) {
+          const isApart =
+            one.x >= other.x + other.width || one.x + one.width <= other.x || one.y >= other.y + other.height || one.y + one.height <= other.y;
+          expect(isApart, size).toBe(true);
+        }
+      });
+      // A trial does all the checks of a click, such as what lies on top, without the click.
+      await message.click({ trial: true });
+      await card.getByRole('button', cross).click({ trial: true });
+      if (isBeside) await panelOf(page, 'fr').getByRole('button', cross).click({ trial: true });
+      for (const radio of await page.getByRole('radio').all()) await radio.click({ trial: true });
+      await openerOf(page, 'fr').click({ trial: true });
+    }
+  });
+}
+
+test('a list that opens beside a card shows its names, and the card of the next name lies over it', async ({ page }) => {
+  await openPage(page);
+  await goTo(page, `nom=${names.id[0]}`);
+  const card = page.getByRole('main').getByRole('region');
+  await expect(card).toBeVisible();
+  await openerOf(page).click();
+  await panelOf(page).getByRole('button', { name: close, exact: true }).click({ trial: true });
+  await lettersOf(page).last().click();
+  await rowsOf(page).last().getByRole('button').click();
+  await expect(card).toBeVisible();
+  await expect(card).not.toHaveAccessibleName(names.name[0]!);
+  await card.getByRole('button', { name: close, exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(panelOf(page)).toBeVisible();
 });
 
 test('letters twice as large leave room for the names and the cross', async ({ page }) => {

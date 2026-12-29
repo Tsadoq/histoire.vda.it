@@ -42,6 +42,16 @@
   }
 }
 
+@container (max-width: 100px) {
+  .search-field input {
+    padding: 0 10px;
+  }
+
+  .search-hint {
+    inset: 0 0 0 10px;
+  }
+}
+
 .search-panel {
   position: absolute;
   top: 72px;
@@ -107,11 +117,11 @@
  * The results lie over a part of the filter's row; the rest of it would stick out at their side. The keyboard still
  * gets there, which closes the results.
  */
-.search:has(.search-panel.glass) ~ .filter-bar {
+.search:has(.search-panel.glass) ~ :is(.filter-bar, .sentence-area) {
   opacity: 0;
 }
 
-.search:has(.search-panel.glass) ~ .filter-bar * {
+.search:has(.search-panel.glass) ~ :is(.filter-bar, .sentence-area) * {
   pointer-events: none;
 }
 
@@ -124,8 +134,8 @@
 @media (max-width: 860px) {
   .search-field {
     top: 10px;
-    /* The button of the list stands beside it. */
-    right: 66px;
+    /* The button of the list and the switch of the filter stand beside it. */
+    right: 166px;
     left: 66px;
     width: auto;
     max-width: 480px;

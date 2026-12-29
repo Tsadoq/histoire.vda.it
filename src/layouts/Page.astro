@@ -116,6 +116,7 @@ const address = (language: Language) => new URL(`/${language}/${path}`, Astro.si
   .full-screen main {
     /* Holds everything inside, whatever its `position` and `z-index`, so that nothing can cover the frame. */
     contain: strict;
+    container-type: inline-size;
   }
 
   .full-screen header {

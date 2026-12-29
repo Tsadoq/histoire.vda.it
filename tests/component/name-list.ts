@@ -14,7 +14,13 @@ interface Names {
   themes: number[][];
   languages: number[][];
   communes: number[][];
-  words: { kind: (keyof typeof it.kinds)[]; themes: string[]; languages: string[]; communes: string[] };
+  otherNames: string[][];
+  x: (number | null)[];
+  y: (number | null)[];
+  height: (number | null)[];
+  exactKind: number[];
+  status: number[];
+  words: Record<'themes' | 'languages' | 'communes' | 'exactKind' | 'status', string[]> & { kind: (keyof typeof it.kinds)[] };
 }
 
 export const names: Names = JSON.parse(
@@ -63,7 +69,20 @@ export const madeUp = (() => {
     themes: places.map((_, place) => (place === 1 ? [0, 1] : place < 8 ? [0] : [])),
     languages: places.map((): number[] => []),
     communes: places.map(([, words]) => words.map((word) => communes.indexOf(word))),
-    words: { kind, themes: ['animal', 'plant', 'water'], languages: ['latin'], communes },
+    otherNames: places.map((): string[] => []),
+    x: places.map(() => null),
+    y: places.map(() => null),
+    height: places.map(() => null),
+    exactKind: places.map(() => 0),
+    status: places.map(() => 0),
+    words: {
+      kind,
+      themes: ['animal', 'plant', 'water'],
+      languages: ['latin'],
+      communes,
+      exactKind: ['hamlet'],
+      status: ['not_found'],
+    },
   };
 })();
 

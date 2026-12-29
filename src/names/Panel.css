@@ -2,6 +2,25 @@
 main {
   --panel-left: 24px;
   --panel-width: 400px;
+  --message-room: 0px;
+}
+
+/* Three lines of the message about the map, and what is around them. */
+main:has(.map-message) {
+  --message-room: calc(56px + 3.75rem);
+}
+
+/* Here, and on small phones, large letters scroll in the message, or the rest would have no room. */
+@media (max-height: 359.98px) {
+  main:has(.map-message) {
+    --message-room: 116px;
+  }
+}
+
+@media (min-width: 860.02px) and (min-height: 500.02px) {
+  main:has(.map-message) {
+    --message-room: calc(56px + 5rem);
+  }
 }
 
 /* Between the row of the filter and the buttons of the map. */
@@ -21,20 +40,32 @@ main {
 .side-panel h2 {
   margin: 0;
   font-weight: 600;
-  font-size: 1.625rem;
+  font-size: min(1.625rem, 7vmin);
   line-height: 1.2;
   letter-spacing: -0.04em;
 }
 
 @media (max-width: 860px) and (min-height: 500.02px) {
+  main {
+    /* The buttons of the map end 262 px from the top. */
+    --panel-top: 270px;
+    /* Only large letters need more, and get it up to the line of the filter. */
+    --panel-least: min(9rem, 100% - 158px - var(--message-room));
+    --panel-height: max(min(62%, 100% - var(--panel-top) - var(--message-room)), var(--panel-least));
+  }
+
+  main:has(.map-message) {
+    --panel-top: max(200px, 30%);
+    --message-room: max(116px, min(56px + 3.75rem, 26%));
+  }
+
   .side-panel {
     top: auto;
     right: 0;
-    bottom: 0;
+    bottom: var(--message-room);
     left: 0;
     width: auto;
-    /* The buttons of the map end 262 px from the top. Only large letters need more, and get it up to the line. */
-    max-height: max(min(62%, 100% - 270px), min(9rem, 100% - 158px));
+    max-height: var(--panel-height);
     border-radius: 26px 26px 0 0;
   }
 }
@@ -54,6 +85,13 @@ main {
   }
 }
 
+/* A card at the right keeps its place. */
+@media (min-width: 860.02px) and (max-height: 700px) {
+  main:has(.card) {
+    --panel-width: min(400px, 60vw - 212px);
+  }
+}
+
 @media (max-width: 860px) and (max-height: 500px) {
   main {
     --panel-left: 14px;
@@ -61,6 +99,12 @@ main {
 
   .side-panel {
     top: 62px;
+  }
+}
+
+@media (max-width: 860px) and (min-height: 360px) and (max-height: 500px) {
+  main:has(.card) {
+    --panel-width: min(400px, 56vw - 96px);
   }
 }
 
@@ -80,7 +124,7 @@ main {
   .side-panel {
     top: 8px;
     right: 8px;
-    bottom: 8px;
+    bottom: max(8px, var(--message-room));
     left: 66px;
     width: auto;
   }

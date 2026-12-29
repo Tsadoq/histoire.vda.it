@@ -283,7 +283,7 @@
     },
     "terrain": {
       "name": "Terrain",
-      "inSentence": "rocks and slopes"
+      "inSentence": "valleys and rocks"
     },
     "building": {
       "name": "Buildings",

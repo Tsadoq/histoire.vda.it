@@ -283,7 +283,7 @@
     },
     "terrain": {
       "name": "Terreno",
-      "inSentence": "le rocce e i pendii"
+      "inSentence": "le valli e le rocce"
     },
     "building": {
       "name": "Edifici",

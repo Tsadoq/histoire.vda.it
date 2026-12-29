@@ -1,12 +1,13 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Language } from '../../src/languages';
-import { groups, type Choice, type FilterNames } from '../../src/names/filter';
+import { groups, type Choice } from '../../src/names/filter';
 import { counted, written } from '../../src/number';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
 import { choiceShowing, shownBy } from '../filter-choices';
+import { namesOf, opener, withoutMap } from './filter-forms';
 import { patience } from './map';
 
 const texts = { it, fr, en };
@@ -16,8 +17,7 @@ const keys = { themes: 'theme', kinds: 'kind', languages: 'language' };
 
 /** Opens the names page with a choice in its address, over the still picture of the map. */
 async function open(page: Page, chosen: Partial<Choice> = {}, language: Language = 'it') {
-  // Never answered: the map then neither starts nor says that it failed.
-  await page.route('**/data/heights.bin', () => {});
+  await withoutMap(page);
   const values = groups.flatMap((group) => (chosen[group] ?? []).map((value) => [keys[group], value]));
   await page.goto(`/${language}/noms-et-origines/#${new URLSearchParams(values)}`);
   await expect(line(page)).toBeVisible();
@@ -29,10 +29,7 @@ async function openPanel(page: Page, chosen?: Partial<Choice>) {
   await opener(page).click();
 }
 
-const namesOf = async (page: Page): Promise<FilterNames> => (await page.request.get('/data/names.json')).json();
-
 const main = (page: Page) => page.getByRole('main');
-const opener = (page: Page) => main(page).getByRole('button', { name: new RegExp(`^${filter.open}\\b`) });
 const panel = (page: Page) => page.getByRole('dialog', { name: filter.title, exact: true });
 const line = (page: Page) => main(page).locator('.filter-bar').getByRole('status');
 

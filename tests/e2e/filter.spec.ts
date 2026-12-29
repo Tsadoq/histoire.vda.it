@@ -1,6 +1,7 @@
 import { test, type Page } from '@playwright/test';
 import { counted } from '../../src/number';
 import it from '../../src/texts/it.json' with { type: 'json' };
+import { namesOf, opener } from '../component/filter-forms';
 import { tabTo } from '../component/keyboard';
 import { address, expect, expectMap, patience, photograph, pixelsOf, withoutTransitions } from '../component/map';
 import { choiceShowing, shownBy } from '../filter-choices';
@@ -10,7 +11,6 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const { filter } = it.names;
 
-const opener = (page: Page) => page.getByRole('main').getByRole('button', { name: new RegExp(`^${filter.open}\\b`) });
 const panel = (page: Page) => page.getByRole('dialog', { name: filter.title, exact: true });
 
 /** How many pixels differ between two photos of the map. */
@@ -24,7 +24,7 @@ async function difference(...photos: [string, string]) {
 }
 
 test('the keyboard chooses a theme, and the map keeps only its points', async ({ page, context }) => {
-  const names = await (await page.request.get('/data/names.json')).json();
+  const names = await namesOf(page);
   const { themes, kinds, languages } = choiceShowing(names, 0);
   const bare = await context.newPage();
   await withoutTransitions(bare);

@@ -31,7 +31,10 @@ const initialOf = (name: string) => name.normalize('NFD')[0]!.toUpperCase();
 export default function NameList(props: Props) {
   const { state, texts } = props;
   const opener = useRef<HTMLButtonElement>(null);
-  const isOpen = state.get().panel === 'list';
+  const { name, panel } = state.get();
+  const isOpen = panel === 'list';
+  /** The name whose card was open when the visitor asked for the list, which then lies over that card. */
+  const [covered, setCovered] = useState<string>();
 
   const close = () => {
     state.set({ panel: undefined });
@@ -46,17 +49,28 @@ export default function NameList(props: Props) {
         ref={opener}
         class="list-open"
         aria-expanded={isOpen}
-        onClick={() => state.set({ panel: isOpen ? undefined : 'list' })}
+        onClick={() => {
+          setCovered(name);
+          state.set({ panel: isOpen ? undefined : 'list' });
+        }}
       >
         <Icon path="M7 5h10M7 10h10M7 15h10M3 5h.01M3 10h.01M3 15h.01" size={18} />
         <span class="only-spoken">{texts.names.list.open}</span>
       </button>
-      {isOpen && <OpenList {...props} close={close} />}
+      {isOpen && (
+        <OpenList {...props} close={close} isOverCard={!!name && name === covered} uncover={() => setCovered(undefined)} />
+      )}
     </>
   );
 }
 
-function OpenList({ state, names, shown, language, texts, close }: Props & { close: () => void }) {
+interface OpenProps extends Props {
+  close: () => void;
+  isOverCard: boolean;
+  uncover: () => void;
+}
+
+function OpenList({ state, names, shown, language, texts, close, isOverCard, uncover }: OpenProps) {
   const { list, filter } = texts.names;
 
   const sorted = useMemo(() => {
@@ -94,7 +108,7 @@ function OpenList({ state, names, shown, language, texts, close }: Props & { clo
   };
 
   return (
-    <div class="side-panel list-panel glass" role="dialog" aria-labelledby="list-title">
+    <div class={`side-panel list-panel glass${isOverCard ? ' over-card' : ''}`} role="dialog" aria-labelledby="list-title">
       <header>
         <h2 id="list-title">{list.title}</h2>
         <p>{order.length ? counted(language, filter.count, order.length) : filter.noMatch}</p>
@@ -123,6 +137,7 @@ function OpenList({ state, names, shown, language, texts, close }: Props & { clo
                     onClick={({ currentTarget }) => {
                       // Safari gives a button no focus when it is clicked, and the card gives it back when it closes.
                       currentTarget.focus();
+                      uncover();
                       state.set({ name: id });
                     }}
                   >

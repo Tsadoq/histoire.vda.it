@@ -11,6 +11,8 @@ import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
 import Card from './Card';
 import FilterButtons from './FilterButtons';
+import FilterForm from './FilterForm';
+import FilterSentence from './FilterSentence';
 import { filterNames, type FilterNames } from './filter';
 import Icon from './Icon';
 import NameList from './NameList';
@@ -131,6 +133,8 @@ export default function App({ language, texts, values }: Props) {
   const problem =
     map === 'failed' ? texts.map.failed : opened === null ? texts.failed : map === 'notAvailable' && texts.map.notAvailable;
 
+  const Filter = opened?.state.get().form === 'sentence' ? FilterSentence : FilterButtons;
+
   return (
     <>
       <picture>
@@ -154,7 +158,8 @@ export default function App({ language, texts, values }: Props) {
             language={language}
             texts={{ ...values, names: texts }}
           />
-          <FilterButtons {...opened} language={language} texts={{ ...values, names: texts }} />
+          <FilterForm state={opened.state} texts={texts.filter.form} />
+          <Filter {...opened} language={language} texts={{ ...values, names: texts }} />
         </>
       )}
       <canvas

@@ -92,37 +92,38 @@
   outline-offset: -3px;
 }
 
-/* Beside the list, which is open when there is no map, and under it where large letters leave no room for both. */
+/* At the bottom, beside the place of an open panel. */
 .map-message {
   position: absolute;
-  top: 136px;
   right: 24px;
+  bottom: 30px;
   left: calc(var(--panel-left) + var(--panel-width) + 16px);
-  z-index: -1;
   width: fit-content;
   max-width: 34rem;
-  margin: 0 auto;
+  max-height: calc(var(--message-room) - 36px);
+  margin: 0;
   padding: 10px 16px;
+  overflow-y: auto;
   border-radius: 16px;
   font: var(--text-small) var(--font-geologica);
 }
 
-/* Here the line with the number of names shows beside or above the list, and the message below that line. */
-@media (max-height: 500px), (min-width: 860.02px) and (max-height: 700px) {
+@media (max-height: 500px) {
   .map-message {
-    top: 172px;
+    bottom: 8px;
   }
 }
 
 @media (max-width: 860px) {
   .map-message {
-    top: 158px;
     right: 14px;
   }
 }
 
-@media (max-width: 860px) and (min-height: 500.02px) {
+/* Over the whole width, above the credit; an open panel ends above it. */
+@media (max-width: 860px) and (min-height: 500.02px), (max-width: 500px) {
   .map-message {
+    bottom: 30px;
     left: 14px;
   }
 }
@@ -158,10 +159,5 @@
 @media (min-width: 500.02px) and (max-width: 860px) and (max-height: 299.98px) {
   .map-buttons {
     bottom: 30px;
-  }
-
-  main:not(:has(.side-panel)) .filter-line {
-    max-width: calc(100% - 184px);
-    margin-left: 170px;
   }
 }
