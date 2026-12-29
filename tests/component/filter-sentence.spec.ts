@@ -1,5 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { test, type Locator, type Page } from '@playwright/test';
+import { languages } from '../../src/languages';
 import { counted } from '../../src/number';
 import it from '../../src/texts/it.json' with { type: 'json' };
 import { choiceShowing, shownBy } from '../filter-choices';
@@ -358,6 +359,38 @@ test.describe('in the sentence', () => {
       // Otherwise no word is cut.
       expect(moved).toBeGreaterThan(20);
       expect(wrong).toEqual([]);
+    });
+  }
+
+  for (const language of languages) {
+    test(`the comma and the full stop stand right behind their words in ${language}`, async ({ page }) => {
+      for (const size of [page.viewportSize()!, { width: 320, height: 568 }]) {
+        await page.setViewportSize(size);
+        await page.goto(`/${language}/noms-et-origines/`);
+        const text = page.locator('.sentence p');
+        await expect(text).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        const gaps = await text.evaluate((text) => {
+          const found: number[] = [];
+          const letter = document.createRange();
+          const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+          let before = new DOMRect();
+          while (walker.nextNode()) {
+            const { data } = walker.currentNode as Text;
+            for (let at = 0; at < data.length; at++) {
+              letter.setStart(walker.currentNode, at);
+              letter.setEnd(walker.currentNode, at + 1);
+              const box = letter.getBoundingClientRect();
+              if (/[,.]/.test(data[at]!)) found.push(Math.hypot(box.left - before.right, box.bottom - before.bottom));
+              // A space at the end of a line has no width.
+              if (box.width) before = box;
+            }
+          }
+          return found;
+        });
+        expect(gaps, `at ${size.width} px`).toHaveLength(2);
+        expect(Math.max(...gaps), `pixels before a sign at ${size.width} px`).toBeLessThan(4);
+      }
     });
   }
 

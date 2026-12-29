@@ -697,3 +697,20 @@ test('a click on the page of the map marks the name', async ({ page }) => {
     .toBeGreaterThan(20);
   expect(await textsOf(page)).toEqual([aosta.name]);
 });
+
+test('the names look the same where the system sets the colours', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'it has no such setting');
+  await withoutTransitions(page);
+  await followFrames(page);
+  await serve(page, [aosta]);
+  await page.goto(address);
+  await expectMap(page);
+  await expect.poll(() => textsOf(page)).toEqual([aosta.name]);
+  await settle(page);
+
+  const clip = (await page.locator('.map-labels > *').boundingBox())!;
+  const photo = async () => `data:image/png;base64,${(await page.screenshot({ clip, scale: 'css' })).toString('base64')}`;
+  const usual = await photo();
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+  expect(await differentPixels(usual, await photo())).toBe(0);
+});

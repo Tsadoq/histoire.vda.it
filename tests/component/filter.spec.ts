@@ -9,6 +9,7 @@ import it from '../../src/texts/it.json' with { type: 'json' };
 import { choiceShowing, shownBy } from '../filter-choices';
 import { namesOf, opener, withoutMap } from './filter-forms';
 import { patience } from './map';
+import { goTo } from './name-list';
 
 const texts = { it, fr, en };
 const { filter } = it.names;
@@ -234,6 +235,26 @@ for (const size of [undefined, { width: 360, height: 640 }, { width: 844, height
     await expect(valueIn(panel(page), it.languageNotKnown.name)).toHaveAttribute('aria-pressed', 'true');
   });
 }
+
+test('on a phone on its side no scraps of the row stand between the open panel and a card', async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 860, 'sets sizes of phones');
+  await open(page);
+  const { id } = await (await page.request.get('/data/names.json')).json();
+  await goTo(page, `nom=${id[0]}`);
+  await expect(main(page).locator('.card')).toBeVisible();
+  const bar = main(page).locator('.filter-bar');
+  for (const [width, height] of [[844, 390], [667, 375]] as const) {
+    await page.setViewportSize({ width, height });
+    await opener(page).click();
+    await expect(panel(page)).toBeFocused();
+    await expect(bar).toHaveCSS('opacity', '0');
+    // Whoever cannot see it does not press it by chance.
+    await expect(opener(page)).toHaveCSS('pointer-events', 'none');
+    await page.keyboard.press('Escape');
+    await expect(opener(page)).toBeFocused();
+    await expect(bar).toHaveCSS('opacity', '1');
+  }
+});
 
 test('the panel stays open when something else has used Escape', async ({ page }) => {
   await openPanel(page);

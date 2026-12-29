@@ -328,11 +328,26 @@ path.road {
   }
 }
 
-@media (max-width: 599px) {
+@media (max-width: 599px), (width < 27em) {
   h1 {
     /* Beside the languages. */
     justify-items: start;
     padding-left: 20px;
+  }
+}
+
+/* Large letters leave no room beside the languages. */
+@media (width < 19em) {
+  .journey {
+    /* The words below move up by some pixels while they show. */
+    --name-row: calc(76px + 1.5rem);
+  }
+
+  h1 {
+    /* Below the languages. */
+    align-items: start;
+    height: var(--name-row);
+    padding-top: 54px;
   }
 }
 
@@ -466,7 +481,7 @@ path.road {
       position: absolute;
       inset: 0 0 auto;
       display: grid;
-      grid-template: 64px auto minmax(0, 1fr) 76px / 100%;
+      grid-template: var(--name-row, 64px) auto minmax(0, 1fr) 76px / 100%;
       height: 100svh;
       isolation: isolate;
     }

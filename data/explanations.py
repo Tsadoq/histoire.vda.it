@@ -27,7 +27,8 @@ def text_of(claim: Claim, field: str, language: str) -> str:
     if language == "fr":
         # Keeps the signs that French parts from a word by a space on the line of that word.
         text = re.sub(r" (?=[:;!?»])|(?<=«) ", "\N{NO-BREAK SPACE}", text)
-    return text
+    # WebKit would part the hyphen of an ending such as "-acum" from its letters.
+    return re.sub(r"(?<!\w)-(?=\w)", "-\N{WORD JOINER}", text)
 
 
 def letters(name: str) -> str:

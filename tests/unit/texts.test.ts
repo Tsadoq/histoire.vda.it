@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { texts } from '../../src/texts';
+import { aiWords, mentionsAi } from '../ai-words';
 
 const languages = ['it', 'fr', 'en'];
 
@@ -165,12 +166,20 @@ test.each([
 });
 
 const forbidden = [
-  // Capitals only: `ai` is an ordinary word in Italian and French.
-  /\b(AI|IA|A\.I\.|I\.A\.)(?!\p{L})/u,
-  /artificial(ly)? intelligen|intelligenz[ae] artificial|intelligences? artificielle/i,
+  ...aiWords,
   // Any word for translation: no text of the site needs one.
   /translat|tradu|tradott/i,
 ];
+
+test.each([
+  ['Tradotto con l’IA.', true],
+  ['Translated by AI', true],
+  ['Texte écrit par I.A.', true],
+  ['MONUMENTO AI CADUTI', false],
+  ['A.I. Pini, Città medievali', false],
+])('"%s" mentions AI: %s', (text, isMentioned) => {
+  expect(mentionsAi(text)).toBe(isMentioned);
+});
 
 test.each(languages)('no text in %s mentions AI or machine translation', (language) => {
   const found = allTexts(read(language)).filter(([, text]) =>

@@ -188,6 +188,15 @@ main:has(.sentence-list, .over-card) .card {
   outline-offset: -3px;
 }
 
+@media (forced-colors: active) {
+  .card-views [aria-pressed='true'] {
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+    forced-color-adjust: none;
+  }
+}
+
 /* A low window, such as a page at 200 %: up to the row of the header, beside that of the filter. */
 @media (min-width: 860.02px) and (max-height: 560px) {
   .card,

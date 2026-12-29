@@ -132,6 +132,8 @@ export default function FilterSentence({ state, names, language, texts, paint }:
           onClick={() => (expanded ? close() : openList(word, at))}
         >
           {text}
+          {/* Inside, because a word of two lines makes its button as wide as the line. */}
+          {!value && <span aria-hidden="true">{mark}</span>}
         </button>
         {value && (
           <button
@@ -145,7 +147,7 @@ export default function FilterSentence({ state, names, language, texts, paint }:
             <Icon path={cross} size={16} />
           </button>
         )}
-        {mark}
+        {value && mark}
       </span>
     );
   };
