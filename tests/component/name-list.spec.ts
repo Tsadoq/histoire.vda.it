@@ -154,6 +154,9 @@ async function scrollFar(page: Page) {
     expect(positions.length).toBeGreaterThan(2);
     expect(positions[0]).toBeGreaterThan(200);
     expect(positions).toEqual(positions.map((_, at) => positions[0]! + at));
+    // Some browsers glide for a while after the wheel has turned.
+    await page.waitForTimeout(100);
+    expect(await seen(page)).toEqual(positions);
   }).toPass({ timeout: 10_000 });
 }
 
@@ -236,6 +239,82 @@ test('scrolling back up moves the names no farther than the wheel turns', async 
     await page.mouse.wheel(0, -100);
     await expect.poll(async () => Math.abs((await row.boundingBox())!.y - y - 100)).toBeLessThanOrEqual(2);
   }
+});
+
+/** Opens the list of a narrow phone, where most names take one line more than the list expects until it has built them. */
+async function showLongNames(page: Page, names = madeUp.name) {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const name = names.map((name) => `${name} dal nome lungo davvero`);
+  await showList(page, { from: { ...madeUp, name } });
+  const box = (await rowAt(page, 1).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Waits until the list has stood still for longer than the pause that ends a scroll. */
+async function rest(page: Page) {
+  await expect(async () => {
+    const before = await seen(page);
+    await page.waitForTimeout(700);
+    expect(await seen(page)).toEqual(before);
+  }).toPass({ timeout: 10_000 });
+}
+
+test('the wheel reaches the last and the first name', async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 860, 'sets a size of phones');
+  test.setTimeout(60_000);
+  await showLongNames(page);
+  for (const [direction, row, edge] of [[1, madeUp.id.length, -1], [-1, 1, 0]] as const) {
+    await page.mouse.wheel(0, direction * 120_000);
+    await rest(page);
+    const isReached = () =>
+      expect(rowAt(page, row)).toBeInViewport({ ratio: 0.9, timeout: 500 }).then(() => true, () => false);
+    // On the way down the list can grow at its end, and the turn then stops a few names before it.
+    for (let more = 0; direction > 0 && more < 3 && !(await isReached()); more++) {
+      await page.mouse.wheel(0, direction * 120_000);
+      await rest(page);
+    }
+    await expect(rowAt(page, row)).toBeInViewport({ ratio: 0.9 });
+    expect((await seen(page)).at(edge)).toBe(row);
+  }
+});
+
+test('the names do not leap when the wheel comes back to the top after pauses', async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 860, 'sets a size of phones');
+  test.setTimeout(60_000);
+  await showLongNames(page);
+  // Far enough that the list builds names above the visible ones for the first time.
+  await page.mouse.wheel(0, 5000);
+  await rest(page);
+  await page.mouse.wheel(0, -3500);
+  await rest(page);
+  let [first] = await seen(page);
+  expect(first).toBeGreaterThan(10);
+  for (let step = 0; step < 25 && first! > 1; step++) {
+    const row = rowAt(page, first!);
+    const { y } = (await row.boundingBox())!;
+    await page.mouse.wheel(0, -250);
+    await rest(page);
+    expect((await row.boundingBox())!.y - y).toBeLessThanOrEqual(252);
+    [first] = await seen(page);
+  }
+  expect(first).toBe(1);
+});
+
+test('a letter leads to its first name right after the wheel', async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 860, 'sets a size of phones');
+  // The second letter begins so near the top that a list that is out of place cannot scroll to it.
+  const names = madeUp.name.map((_, place) => `${place ? 'Bosco' : 'Alpe'} ${String(place).padStart(4, '0')} di Valbella`);
+  await showLongNames(page, names);
+  const letter = lettersOf(page).nth(1);
+  await letter.focus();
+  await page.mouse.wheel(0, 5000);
+  await expect.poll(async () => (await seen(page))[0], { intervals: [20] }).toBeGreaterThan(50);
+  await letter.press('Enter');
+  await expect(rowAt(page, 2)).toBeFocused();
+  await rest(page);
+  expect((await seen(page))[0]).toBe(2);
+  // Only names of two lines move the list out of its place.
+  expect((await rowAt(page, 2).boundingBox())!.height).toBeGreaterThan(60);
 });
 
 test('the open list follows the names that match', async ({ page }) => {

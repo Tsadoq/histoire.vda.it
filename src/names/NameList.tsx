@@ -171,7 +171,24 @@ function useRows(order: number[]) {
   /** The scrolled place, in steps, so that most movements of the list draw nothing. */
   const [top, setTop] = useState(0);
   const moveTo = (top: number) => setTop(Math.round(top / 300) * 300);
-  const follow = () => moveTo(scroller.current!.scrollTop);
+  /** How far the rows stand above their places, so that the names in sight stay where they are. */
+  const shift = useRef(0);
+  const rest = useRef(0);
+  const topInSight = () => scroller.current!.scrollTop + shift.current;
+  /** Not while the list moves, because Safari ends a scroll when the program sets its position. */
+  const settle = (top = topInSight()) => {
+    if (!shift.current) return;
+    shift.current = 0;
+    rows.current!.style.marginTop = '0';
+    scroller.current!.scrollTop = top;
+  };
+  const follow = () => {
+    // Names above the top would be out of reach.
+    if (scroller.current!.scrollTop <= 0) settle(0);
+    moveTo(topInSight());
+    clearTimeout(rest.current);
+    rest.current = window.setTimeout(settle, 500);
+  };
   const [activePlace, setActive] = useState<number>();
   const [, setDrawing] = useState(0);
   const drawAgain = () => setDrawing((drawing) => drawing + 1);
@@ -209,11 +226,12 @@ function useRows(order: number[]) {
   };
 
   useLayoutEffect(() => {
+    settle();
     scroller.current!.scrollTop = 0;
   }, [order]);
 
   useLayoutEffect(() => {
-    const { scrollTop } = scroller.current!;
+    const top = topInSight();
     let hasChanged = false;
     let grownAbove = 0;
     built.forEach((at, index) => {
@@ -221,19 +239,20 @@ function useRows(order: number[]) {
       const grown = height - heightOf(at);
       if (Math.abs(grown) < 0.1) return;
       hasChanged = true;
-      if (tops[at]! < scrollTop) grownAbove += grown;
+      if (tops[at]! < top) grownAbove += grown;
       heights.set(order[at]!, height);
     });
 
     if (hasChanged) {
-      // What the visitor sees stays in its place.
-      if (grownAbove && !goal.current) scroller.current!.scrollTop = scrollTop + grownAbove;
+      shift.current += grownAbove;
+      rows.current!.style.marginTop = `${-shift.current}px`;
       drawAgain();
       return;
     }
     if (goal.current) {
       const { at, block } = goal.current;
       goal.current = undefined;
+      settle();
       const row = rows.current!.children[built.indexOf(at)];
       row?.querySelector('button')!.focus({ preventScroll: true });
       row?.scrollIntoView({ block });
@@ -245,7 +264,10 @@ function useRows(order: number[]) {
     // Names take other numbers of lines in another width.
     const observer = new ResizeObserver(drawAgain);
     observer.observe(scroller.current!);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      clearTimeout(rest.current);
+    };
   }, []);
 
   return { scroller, rows, built, gaps, total, active, setActive, pageFrom, goTo, follow };
