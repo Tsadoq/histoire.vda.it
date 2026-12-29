@@ -1,19 +1,14 @@
-import { expect as playwrightExpect, test, type Page, type Route } from '@playwright/test';
-import sharp from 'sharp';
+import { test, type Page, type Route } from '@playwright/test';
 import { languages } from '../../src/languages';
 import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
+import { address, canvasOf, expect, expectMap, measure, patience, photograph, pixelsOf, withoutTransitions } from './map';
 
-// Without a graphics card, a busy machine can take many seconds to show the first frame of the map.
-const patience = 30_000;
-const expect = playwrightExpect.configure({ timeout: patience });
 test.describe.configure({ timeout: 3 * patience });
 
 const texts = { it, fr, en };
-const address = '/it/noms-et-origines/';
 
-const canvasOf = (page: Page) => page.locator('main canvas.map');
 const stillOf = (page: Page) => page.locator('main picture img');
 const messageOf = (page: Page, language: keyof typeof texts) =>
   page.getByText(texts[language].names.map.notAvailable, { exact: true });
@@ -31,13 +26,7 @@ interface Drawing {
 
 /** Follows what the page draws from its start; the terrain can be left out of the drawing. */
 async function openMap(page: Page, { withoutTerrain = false, fading = false } = {}) {
-  if (!fading) {
-    await page.addInitScript(() => {
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync('* { transition: none !important }');
-      document.adoptedStyleSheets.push(sheet);
-    });
-  }
+  if (!fading) await withoutTransitions(page);
   await page.addInitScript((withoutTerrain) => {
     const drawing: Drawing = { calls: 0, triangles: 0, fade: [] };
     Object.assign(window, { drawing });
@@ -84,8 +73,6 @@ async function openMap(page: Page, { withoutTerrain = false, fading = false } = 
 
 const drawingOf = (page: Page) => page.evaluate(() => (window as unknown as { drawing: Drawing }).drawing);
 
-const expectMap = (page: Page) => expect(canvasOf(page)).toHaveCSS('opacity', '1');
-
 const withoutWebGL2 = (page: Page) =>
   page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;
@@ -100,70 +87,6 @@ async function holdMap(page: Page) {
     await route.continue();
   });
   return release;
-}
-
-/** The map's area with only the canvas or only the still picture on it, on blue, which neither of them holds. */
-async function photograph(page: Page, shown: 'canvas.map' | 'img') {
-  const { x, y, width, height } = (await page.locator('main').boundingBox())!;
-  const photo = await page.screenshot({
-    clip: { x, y, width, height },
-    scale: 'css',
-    style: `
-      html, body { background: #00f !important }
-      /* A transition that runs would win over the rules here. */
-      body * { visibility: hidden !important; background: none !important; transition: none !important }
-      main ${shown} { visibility: visible !important }`,
-  });
-  return `data:image/png;base64,${photo.toString('base64')}`;
-}
-
-/** The pixels of a photo, red, green and blue; what is transparent in it becomes blue. */
-async function pixelsOf(photo: string) {
-  const { data, info } = await sharp(Buffer.from(photo.split(',')[1]!, 'base64'))
-    .flatten({ background: '#00f' })
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return { data, width: info.width, height: info.height };
-}
-
-/** What can be told from a photo by numbers; shares are between 0 and 1, shades between 0 and 255. */
-async function measure(photo: string) {
-  const { data, width, height } = await pixelsOf(photo);
-
-  const colours = new Map<number, number>();
-  let red = 0;
-  let steps = 0;
-  const ground: number[] = [];
-  const feet: number[] = [];
-  for (let x = 0; x < width; x++) {
-    let foot = 0;
-    for (let y = 0; y < height; y++) {
-      const at = (y * width + x) * 3;
-      const [r, g, b] = [data[at]!, data[at + 1]!, data[at + 2]!];
-      const colour = (r << 16) | (g << 8) | b;
-      colours.set(colour, (colours.get(colour) ?? 0) + 1);
-      if (Math.abs(r - 200) + Math.abs(g - 16) + Math.abs(b - 46) < 40) red++;
-      else if (b - r < 60) ground.push(r);
-      if (r > 100) {
-        foot = y;
-        const above = data[at - width * 3] ?? 0;
-        if (above > 100) steps += Math.abs(r - above);
-      }
-    }
-    if (foot > 2) feet.push(data[((foot - 2) * width + x) * 3]!);
-  }
-  feet.sort((a, b) => a - b);
-
-  const pixels = width * height;
-  return {
-    filled: 1 - Math.max(...colours.values()) / pixels,
-    red: red / pixels,
-    // The mean difference in shade between a pixel of the valley and the one above it.
-    detail: steps / ground.length,
-    // Darker than the walls are anywhere.
-    dark: ground.filter((shade) => shade < 175).length / ground.length,
-    foot: feet[Math.floor(feet.length / 2)] ?? 255,
-  };
 }
 
 /** A photo of the still picture, once the browser has painted it, which WebKit does some time after loading it. */

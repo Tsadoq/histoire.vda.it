@@ -2,7 +2,7 @@ import type { Heights } from './heights';
 import { metre } from './view';
 
 /** Size of the map in map units, to the east and to the south. */
-const mapSize = { width: 1000, height: 646.505 };
+export const mapSize = { width: 1000, height: 646.505 };
 /** Where the side walls end, below every height. */
 const foot = -4;
 

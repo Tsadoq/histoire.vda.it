@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { matrixOf, startLens, startTop, type View } from '../../src/map/view';
+import { onScreen } from './on-screen';
 
 const width = 1000;
 const height = 600;
@@ -9,11 +10,7 @@ const target: View = { x: 300, y: 200, height: 10, distance: 400, azimuth: 0, pi
 /** Where a point lands, given as so many units east, up and south of the point looked at. */
 function place(view: Partial<View>, east: number, up: number, south: number) {
   const matrix = matrixOf({ ...target, ...view }, lens, width, height);
-  const point = [target.x + east, target.height + up, target.y + south, 1];
-  const [x, y, z, w] = [0, 1, 2, 3].map((row) =>
-    point.reduce((sum, value, column) => sum + matrix[column * 4 + row]! * value, 0),
-  ) as [number, number, number, number];
-  return { x: ((x / w + 1) / 2) * width, y: ((1 - y / w) / 2) * height, depth: z / w };
+  return onScreen(matrix, width, height, [target.x + east, target.height + up, target.y + south]);
 }
 
 function expectPlace(view: Partial<View>, [east, up, south]: [number, number, number], x: number, y: number) {

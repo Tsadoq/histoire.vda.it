@@ -1,6 +1,9 @@
 /** Metres to map units, of 88.352 m each, with the heights raised by a factor of 1.6. */
 export const metre = 1.6 / 88.352;
 
+/** The nearest that the picture shows, as a share of the distance to the place looked at. */
+export const nearShare = 0.08;
+
 /** The screens that get the coarser ground, the view from farther above and the still picture for them. */
 export const smallScreen = '(max-width: 860px)';
 
@@ -65,7 +68,7 @@ export function matrixOf(view: View, lens: Lens, mapWidth: number, mapHeight: nu
   const from = (axis: number[]) => axis[0]! * x + axis[1]! * height + axis[2]! * y;
   const [toRight, toUp, toBack] = [-from(right), -from(up), -from(back) - distance];
 
-  const near = Math.max(2, distance * 0.08);
+  const near = Math.max(2, distance * nearShare);
   const far = distance + 1600;
   const across = (2 * lens.focal) / mapWidth;
   const upward = (2 * lens.focal) / mapHeight;

@@ -2,8 +2,11 @@ import reliefAvif from '../pictures/relief.avif';
 import reliefWebp from '../pictures/relief.webp';
 import riverAvif from '../pictures/river.avif';
 import riverWebp from '../pictures/river.webp';
+import { createCamera, type Camera } from './camera';
 import { buildGround } from './ground';
 import { readHeights } from './heights';
+import { listen } from './input';
+import { createSurface } from './surface';
 import { createTerrain } from './terrain';
 import { matrixOf, smallScreen, startLens, starts } from './view';
 
@@ -37,40 +40,64 @@ const loadFiles = () =>
     loadPicture(riverAvif, riverWebp),
   ]);
 
-/** Draws the valley on the canvas, again whenever the canvas changes its size, and reports the first frame. */
-export async function startMap(canvas: HTMLCanvasElement, report: (state: MapState) => void) {
+/**
+ * Draws the valley on the canvas, again whenever the camera moves or the canvas changes its size, and reports the
+ * first frame. Without a map there is no camera.
+ */
+export async function startMap(canvas: HTMLCanvasElement, report: (state: MapState) => void): Promise<Camera | undefined> {
   // Dense screens hide the steps at the edges by themselves.
   const gl = canvas.getContext('webgl2', { antialias: devicePixelRatio < 2 });
-  if (!gl) return report('notAvailable');
+  if (!gl) return void report('notAvailable');
 
   const files = await loadFiles().catch(() => null);
-  if (!files) return report('failed');
+  if (!files) return void report('failed');
   const [heights, relief, river] = files;
 
   const small = matchMedia(smallScreen);
+  const ground = buildGround(heights, small.matches ? 2 : 1);
   let drawTerrain: ReturnType<typeof createTerrain>;
   try {
-    drawTerrain = createTerrain(gl, buildGround(heights, small.matches ? 2 : 1), { relief, river });
+    drawTerrain = createTerrain(gl, ground, { relief, river });
   } catch (error) {
     console.error(error);
-    return report('notAvailable');
+    return void report('notAvailable');
   }
   gl.enable(gl.DEPTH_TEST);
 
-  const draw = () => {
+  const start = () => (small.matches ? starts.small : starts.wide);
+  const lens = () => startLens(start().picture, canvas.clientWidth, canvas.clientHeight);
+  let nextFrame = 0;
+  const draw = (now: number) => {
+    cancelAnimationFrame(nextFrame);
+    nextFrame = 0;
     const { clientWidth: width, clientHeight: height } = canvas;
-    const { view, picture } = small.matches ? starts.small : starts.wide;
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    // The density changes without a new size when the window goes to another screen.
+    const density = Math.min(devicePixelRatio, 2);
+    const [across, down] = [Math.round(width * density), Math.round(height * density)];
+    // Setting a size empties the canvas, also when it is the same.
+    if (canvas.width !== across) canvas.width = across;
+    if (canvas.height !== down) canvas.height = down;
+
+    const view = camera.viewAt(now);
+    gl.viewport(0, 0, across, down);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    drawTerrain(matrixOf(view, startLens(picture, width, height), width, height), view.distance);
+    drawTerrain(matrixOf(view, lens(), width, height), view.distance);
   };
+  const camera = createCamera({
+    surface: createSurface(heights, ground.walls),
+    home: () => start().view,
+    lens,
+    changed: () => {
+      nextFrame ||= requestAnimationFrame(draw);
+    },
+  });
 
   // Its first call comes at once, and a new size empties the canvas, so it draws without waiting for a frame.
   new ResizeObserver(() => {
-    const density = Math.min(devicePixelRatio, 2);
-    canvas.width = Math.round(canvas.clientWidth * density);
-    canvas.height = Math.round(canvas.clientHeight * density);
-    draw();
+    draw(performance.now());
     report('drawn');
   }).observe(canvas);
+
+  listen(canvas, camera);
+  return camera;
 }
