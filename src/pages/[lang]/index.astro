@@ -9,7 +9,8 @@ import '../../styles/home.css';
 export { getStaticPaths };
 
 const { lang } = Astro.params;
-const { pages, upcoming } = texts[lang].home;
+const { scroll, scenes: overview, pages, upcoming } = texts[lang].home;
+const scenes = Object.keys(pages) as SceneName[];
 
 // Written by `npm run data`.
 const names: { id: string[] } = JSON.parse(await readFile('public/data/names.json', 'utf8'));
@@ -17,12 +18,22 @@ const names: { id: string[] } = JSON.parse(await readFile('public/data/names.jso
 
 <Page lang={lang}>
   <div class="journey">
+    {scenes.map((scene, place) => <div class="target" id={scene} style={`--place: ${place}`}></div>)}
     <div class="stage">
       <h1>histoire.vda.it</h1>
       <div class="scenes">
-        {(Object.keys(pages) as SceneName[]).map((scene, place) => (
+        {scenes.map((scene, place) => (
           <Scene lang={lang} scene={scene} place={place} count={names.id.length} />
         ))}
+        <a class="frame-link hint" href={`#${scenes[1]}`}>
+          {scroll}
+          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="m2 5 6 6 6-6" /></svg>
+        </a>
+        <nav class="overview" aria-label={overview}>
+          {scenes.map((scene, place) => (
+            <a class={scene} href={`#${scene}`} title={pages[scene].title} style={`--place: ${place}`}><span></span></a>
+          ))}
+        </nav>
       </div>
     </div>
   </div>

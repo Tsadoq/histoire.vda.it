@@ -494,6 +494,10 @@ test('Tab stops at the link and then at every button', async ({ page, browserNam
     if (reached.some(Boolean)) expect(reached.indexOf(true)).toBe(next++);
   }
   expect(next).toBe(stops.length);
+
+  // The dots and the hint, links too, belong to pages that change in one place.
+  await page.keyboard.press(key);
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: it.frame.credits })).toBeFocused();
 });
 
 test('the focus ring stands out on every page', async ({ page }) => {
