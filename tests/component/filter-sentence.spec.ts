@@ -372,19 +372,15 @@ test.describe('in the sentence', () => {
         await page.evaluate(() => document.fonts.ready);
         const gaps = await text.evaluate((text) => {
           const found: number[] = [];
-          const letter = document.createRange();
+          const part = document.createRange();
           const walker = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
           let before = new DOMRect();
           while (walker.nextNode()) {
-            const { data } = walker.currentNode as Text;
-            for (let at = 0; at < data.length; at++) {
-              letter.setStart(walker.currentNode, at);
-              letter.setEnd(walker.currentNode, at + 1);
-              const box = letter.getBoundingClientRect();
-              if (/[,.]/.test(data[at]!)) found.push(Math.hypot(box.left - before.right, box.bottom - before.bottom));
-              // A space at the end of a line has no width.
-              if (box.width) before = box;
-            }
+            part.selectNodeContents(walker.currentNode);
+            const boxes = [...part.getClientRects()];
+            const [box] = boxes as [DOMRect];
+            if (/^[,.]/.test(walker.currentNode.textContent!)) found.push(Math.hypot(box.left - before.right, box.bottom - before.bottom));
+            before = boxes.at(-1)!;
           }
           return found;
         });

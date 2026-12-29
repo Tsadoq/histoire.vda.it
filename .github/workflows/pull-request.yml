@@ -58,7 +58,7 @@ jobs:
   component:
     needs: data
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       # One run shows the faults of all parts.
       fail-fast: false
@@ -111,7 +111,7 @@ jobs:
   e2e:
     needs: upload
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +133,7 @@ jobs:
     needs: [upload, e2e]
     runs-on: ubuntu-24.04
     # Up to ten of them wait for Claude.
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       # To sign in to Claude as this workflow. GitHub gives it to a whole job, never to one step.

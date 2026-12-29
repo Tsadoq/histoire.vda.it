@@ -1,6 +1,6 @@
 /** The words for AI and for a translation by a machine, in the three languages. */
 export const aiWords = [
-  // Capitals only: `ai` is an ordinary word in Italian and French. In a title in capitals, more of these follow.
+  // Capitals only: `ai` is an ordinary word in Italian and French. Nor is it a mention in a title in capitals, where more capitals follow.
   /\b(AI(?!\s+\p{Lu}{2})|IA)(?!\p{L})/u,
   // Not the initials of an author.
   /\b(A\.I\.|I\.A\.)(?!\s?\p{Lu}\p{Ll})/u,
