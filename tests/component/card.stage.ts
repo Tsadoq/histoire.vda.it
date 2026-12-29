@@ -26,12 +26,13 @@ type Names = Parameters<typeof Card>[0]['names'];
 /** Puts the made-up places after those of the dataset. */
 function add(places: MadeUp[], { words, ...names }: Names) {
   const numberOf = (list: string[], word: string) => (list.includes(word) ? list.indexOf(word) : list.push(word) - 1);
-  for (const { id, name, kind, status, height } of places) {
+  for (const { id, name, kind, status, height, agreement = 'single_claim' } of places) {
     names.id.push(id);
     names.name.push(name);
     names.kind.push(numberOf(words.kind, kind));
     names.status.push(numberOf(words.status, status));
     names.height.push(height);
+    names.agreement.push(numberOf(words.agreement, agreement));
   }
 }
 

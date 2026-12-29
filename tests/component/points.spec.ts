@@ -560,7 +560,7 @@ test('the page of the map shows the names of the dataset, clear of what lies ove
     if (!(await canvasOf(page).evaluate(isFree, [across, down] as Point))) continue;
     await page.mouse.click(across, down);
     const card = page.locator('main').getByRole('region', { name: name.name, exact: true });
-    await expect(card.locator('.card-text')).toBeVisible();
+    await expect(card.locator('.card-text').first()).toBeVisible();
     // A name does not show where its own card lies over it.
     if (!(await canvasOf(page).evaluate(isFree, [across, down] as Point))) {
       await page.goBack();
@@ -597,7 +597,7 @@ test.describe('with motion', () => {
     await field.fill(lost);
     await page.getByRole('option').filter({ has: page.getByText(lost, { exact: true }) }).first().click();
     const card = page.locator('main .card');
-    await expect(card.locator('.card-text')).toBeVisible();
+    await expect(card.locator('.card-text').first()).toBeVisible();
     await card.evaluate((card) => Promise.all(card.getAnimations().map(({ finished }) => finished)));
     await expect.poll(under, 'names under the card').toEqual([]);
 
@@ -623,7 +623,7 @@ test('the card does not cut the name that it explains', async ({ page }) => {
   for (const { id, name } of some) {
     await page.evaluate((id) => (location.hash = `nom=${id}`), id);
     await expect(page.locator('main').getByRole('region', { name, exact: true })).toBeVisible();
-    await expect(card.locator('.card-text')).toBeVisible();
+    await expect(card.locator('.card-text').first()).toBeVisible();
     await settle(page);
     const covers = await coversOf(page);
     const own = (await labelsOf(page)).filter(({ text }) => text === name);

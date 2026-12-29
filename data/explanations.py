@@ -58,7 +58,9 @@ def in_order(claims: list[Claim], toponym: str) -> list[Claim]:
     )
 
 
-def explanation(claim: Claim, toponym: str, language: str, group_of: dict[str, str]) -> Explanation:
+def explanation(
+    claim: Claim, toponym: str, language: str, group_of: dict[str, str], group: int | None
+) -> Explanation:
     root, source = claim["root"], claim["source"]
     given, verdict = claim["toponym_as_given"], claim["verification"]["verdict"]
     when_known = {
@@ -67,6 +69,7 @@ def explanation(claim: Claim, toponym: str, language: str, group_of: dict[str, s
         "source": re.sub(r" — https?://\S+", "", source["citation"] or ""),
         "given": given if is_another_name(given, toponym) else None,
         "note": verdict if verdict in DOUBTFUL else None,
+        "group": group,
     }
     return {
         "text": text_of(claim, "explanation", language),
@@ -85,9 +88,16 @@ def write_explanations(dataset: dict[str, Any], output: Path) -> None:
         files: list[dict[str, list[Explanation]]] = [{} for _ in range(FILES)]
         for place in dataset["places"]:
             number = int(place["id"].removeprefix("vda-"))
+            claims = in_order(shown_claims(place), place["toponym"])
+            # Counted from 1. A place may have no groups.
+            groups = {
+                id: group_number
+                for group_number, group in enumerate(place["explanation_groups"], 1)
+                for id in group["claim_ids"]
+            }
             files[number % FILES][place["id"]] = [
-                explanation(claim, place["toponym"], language, group_of)
-                for claim in in_order(shown_claims(place), place["toponym"])
+                explanation(claim, place["toponym"], language, group_of, groups.get(claim["id"]))
+                for claim in claims
             ]
         folder = output / "explanations" / language
         folder.mkdir(parents=True, exist_ok=True)

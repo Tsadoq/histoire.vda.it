@@ -9,6 +9,7 @@ import { useExplanations, type Explanation } from './explanations';
 import Failed from './Failed';
 import OldWord from './OldWord';
 import type { openState, State } from './state';
+import Steps from './Steps';
 import './Card.css';
 
 type Kind = keyof Texts['kinds'];
@@ -23,7 +24,8 @@ interface Props {
     kind: number[];
     height: (number | null)[];
     status: number[];
-    words: { kind: Kind[]; status: string[] };
+    agreement: number[];
+    words: { kind: Kind[]; status: string[]; agreement: string[] };
   };
   texts: Pick<Texts, 'names' | 'themes' | 'kinds' | 'languageGroups' | 'noPoint'>;
   language: Language;
@@ -140,7 +142,16 @@ function OpenCard({ row, now, state, names, texts, language, hasGround, children
         <Height names={names} row={row} text={texts.names.cut.height} language={language} />
         <Reason names={names} row={row} texts={texts} hasGround={hasGround} />
         <div aria-live="polite">
-          {explanation && <ShownExplanation key={number} explanation={explanation} kind={kind} texts={texts} />}
+          {explanations && (
+            <Steps
+              explanations={explanations}
+              number={number}
+              isDisputed={names.words.agreement[names.agreement[row]!] === 'conflicting'}
+              choose={(explanation) => state.set({ explanation })}
+              show={(at) => <ShownExplanation key={at} explanation={explanations[at]!} kind={kind} texts={texts} />}
+              texts={card}
+            />
+          )}
           {hasFailed && <Failed text={card.failed} again={texts.names.tryAgain} tryAgain={tryAgain} />}
           {!explanations && !hasFailed && <p class="card-message card-loading">{card.loading}</p>}
         </div>

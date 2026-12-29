@@ -1,0 +1,93 @@
+.card-steps {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.card-steps button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  outline-offset: -3px;
+  color: var(--accent);
+  /* A step brings the button into view, and with it the beginning of the next text. */
+  scroll-margin-bottom: 5rem;
+}
+
+/* Puts the first arrow in line with the text. */
+.card-steps button:first-child {
+  margin-left: -17px;
+}
+
+.card-steps button[aria-disabled] {
+  color: #a0a0a6;
+  cursor: default;
+}
+
+.card-groups {
+  display: grid;
+  gap: 20px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-groups > li {
+  border-top: 2px solid var(--soft);
+}
+
+@media (min-width: 860.02px) {
+  /*
+   * As wide as the columns of the groups ask for, and as what stands at the left allows. An open panel leaves no room,
+   * and another view of the card hides the groups.
+   */
+  main:has(.card-groups):not(:has(.card-content > [hidden], .side-panel)) {
+    --card-width: min(var(--columns-width, 40rem), 100% - 24px - var(--beside, 288px));
+  }
+
+  main:has(.sentence-area) {
+    --beside: min(592px, 50vw + 8px);
+  }
+
+  main:has(.card-groups > :nth-child(3)) {
+    --columns-width: 58rem;
+  }
+
+  main:has(.card-groups > :nth-child(4)) {
+    --columns-width: 76rem;
+  }
+
+  main:has(.card-groups) .filter-line {
+    max-width: 256px;
+  }
+
+  /* From here on there is room for two columns. */
+  @container (min-width: 21.25rem) {
+    .card-groups {
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    }
+
+    .card-groups .card-text {
+      font-size: 1.125rem;
+    }
+
+    /* A group without steps starts its text level with the others. */
+    .card-groups:has(.card-steps) .card-text:first-child {
+      margin-top: 64px;
+    }
+
+    /* A column has no room for the values beside their labels. `.card` outweighs the card's rule for every `dl`. */
+    .card .card-groups dl {
+      display: block;
+    }
+
+    .card-groups dd {
+      margin-bottom: 6px;
+    }
+  }
+}

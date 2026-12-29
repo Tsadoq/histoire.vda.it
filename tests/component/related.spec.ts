@@ -92,8 +92,8 @@ const viewsOf = (card: Locator, language: Language = 'it') =>
   card.getByRole('group', { name: texts[language].names.card.views.label, exact: true });
 const viewOf = (card: Locator, view: 'explanation' | 'related', language: Language = 'it') =>
   viewsOf(card, language).getByRole('button', { name: texts[language].names.card.views[view], exact: true });
-/** The names that the card lists, each a button. */
-const listedIn = (card: Locator) => card.getByRole('listitem').filter({ has: card.page().getByRole('button') });
+/** The names that the card lists. */
+const listedIn = (card: Locator) => card.locator('.related-names').getByRole('listitem');
 
 const count = (number: number, language: Language = 'it') => counted(language, texts[language].names.related.count, number);
 

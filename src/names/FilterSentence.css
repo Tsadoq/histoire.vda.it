@@ -29,7 +29,7 @@ main:has(.list-panel) {
 /* Between the list and a card. */
 @media (min-width: 860.02px) {
   main:has(.list-panel):has(.card) .sentence-area {
-    right: calc(40px + min(480px, 40vw));
+    right: calc(40px + var(--card-width));
   }
 }
 

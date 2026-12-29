@@ -12,6 +12,8 @@ export interface Explanation {
   source?: string;
   /** The old word that the name comes from. */
   word?: string;
+  /** The same number for those that say the same. Missing where the dataset has no groups for the place. */
+  group?: number;
   /** Another name of the place, when the explanation is about that one. */
   given?: string;
   /** Stands only where the explanation is in doubt. */
