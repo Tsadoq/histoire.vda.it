@@ -3,7 +3,10 @@
 # `stand-ins.ts` says what they answer: fixed answers in variables, whatever a command can change in files.
 command="${0##*/} $*"
 call="$command${SITE_URL:+ @ $SITE_URL}"
-printf '%s\t%s\n' "${CLOUDFLARE_API_TOKEN:+key}" "${call//$'\n'/ }" >> calls
+# Only `sleep` moves this clock, and `date +%s` reads it. Bash's own SECONDS does not follow it.
+# The files here have no lock: one request at a time.
+read -r clock < clock
+printf '%s\t%s\t%s\n' "$clock" "${CLOUDFLARE_API_TOKEN:+key}" "${call//$'\n'/ }" >> calls
 
 stop() {
   echo "$command: $1" >&2
@@ -15,11 +18,24 @@ fail_if_asked() {
 switch_to() {
   jq --exit-status --arg id "$1" 'any(.[]; .id == $id)' versions.json > /dev/null || stop 'no such version'
   echo "$1" > online
-  echo "$LATE" > pending
+  echo "$clock" > switched
+  # Written once, because a wait asks hundreds of times.
+  site_of "$1" > site-online
+  site_of "$(< before)" > site-before
 }
-
-release_of() {
-  jq --raw-output --arg id "$1" '.[] | select(.id == $id).annotations["workers/message"] | split(" ")[0]' versions.json
+# The files and the release of a version.
+site_of() {
+  jq --raw-output --arg id "$1" '.[] | select(.id == $id).annotations
+    | "\(.["workers/tag"]) \(.["workers/message"] | split(" ")[0])"' versions.json
+}
+# Whether the first entry of the file is for this address and its second has come. Takes the entry out.
+is_due() {
+  local second address rest
+  # Nothing was switched yet, or nothing is left.
+  [[ -e switched && -s "$1" ]] || return 1
+  { read -r second address; read -r -d '' rest; } < "$1"
+  [[ $((clock - $(< switched))) -ge "$second" && "$2" == "${address:-$2}" ]] || return 1
+  printf '%s' "${rest:+$rest$'\n'}" > "$1"
 }
 
 [[ "$command" != 'npx wrangler '* || -n "$CLOUDFLARE_API_TOKEN" ]] || stop 'not signed in'
@@ -39,6 +55,9 @@ esac
 [[ "$command" == 'npx wrangler versions upload '* ]] || fail_if_asked
 
 case "$command" in
+  'sleep '*) echo $((clock + $1)) > clock ;;
+  'date +%s') echo "$clock" ;;
+  'date'*) stop 'not known here' ;;
   'uv '*) [[ -e uv-installed ]] || stop 'not installed' ;;
   'git rev-parse HEAD^{tree}') echo "$TREE" ;;
   'npx wrangler versions list'*' --json'*) jq 'sort_by(.metadata.created_on)[-10:]' versions.json ;;
@@ -90,20 +109,25 @@ case "$command" in
     cat "releases/$release.json"
     ;;
   'curl '*'https://histoire.vda.it'*)
-    pending=$(< pending)
-    shown=$(< online)
-    if [[ "$pending" -gt 0 ]]; then
-      shown=$(< before)
-      echo $((pending - 1)) > pending
-    fi
-    if [[ "$command" == */data/release.json* ]]; then
-      release_of "$shown" | jq --raw-input --compact-output '{release: ., places: 2365}'
-    elif [[ "$command" == */it/ ]]; then
-      jq --raw-output --arg id "$shown" '.[] | select(.id == $id).annotations
-        | "<meta name=\"git-tree\" content=\"\(.["workers/tag"])\">"' versions.json
+    # Two addresses in one command would share a connection, and match nothing below.
+    address=${command#*https://histoire.vda.it}
+    ! is_due no-answers "$address" || stop 'timed out' 28
+    shown=online
+    if is_due old-answers "$address"; then shown=before; fi
+    [[ -e switched ]] || site_of "$(< online)" > site-online
+    read -r files release < "site-$shown"
+    page='^/(it|fr|en)/(noms-et-origines/|credits/)?$'
+    if [[ "$address" == /data/release.json ]]; then
+      echo "{\"release\":\"$release\",\"places\":2365}"
+    elif [[ "$address" =~ $page ]]; then
+      echo "<meta name=\"git-tree\" content=\"$files\">"
+    else
+      stop 'not known here'
     fi
     ;;
   'npm run test:smoke')
-    [[ "$SITE_URL" != 'https://histoire.vda.it' || "$(< pending)" -eq 0 ]] || stop 'the site still shows the version before'
+    [[ "$SITE_URL" != 'https://histoire.vda.it' ]] ||
+      [[ ! -s old-answers ]] ||
+      stop 'the site still shows the version before'
     ;;
 esac

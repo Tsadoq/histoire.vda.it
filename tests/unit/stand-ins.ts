@@ -39,8 +39,11 @@ export const mergedPullRequest = {
   ],
   // What GitHub says about the attempts that it still knows.
   runs: { '70/attempts/1': 'success', '71/attempts/1': 'failure', '71/attempts/2': 'success' },
-  // How many answers of the site still show the version before, after a switch.
-  late: 2,
+  // Answers of the site that still show the version before, in their order: each so many seconds after the switch or
+  // later, at this address or at any.
+  oldAnswers: [[0], [0]],
+  // Requests that get no answer, given in the same way.
+  noAnswers: [],
   // How often Cloudflare refuses to go back: it can be out of order just then.
   refusals: 1,
   // A command that fails, and the exit code it fails with.
@@ -61,8 +64,15 @@ export interface Place {
   id: string;
   toponym: string;
 }
-export type World = Omit<typeof mergedPullRequest, 'versions' | 'runs' | 'releases' | keyof GitHub> &
-  GitHub & { versions: object[]; runs: object; releases: Record<string, Place[]> };
+type Moment = [second: number, address?: string];
+export type World = Omit<typeof mergedPullRequest, 'versions' | 'runs' | 'releases' | 'oldAnswers' | 'noAnswers' | keyof GitHub> &
+  GitHub & {
+    versions: object[];
+    runs: object;
+    releases: Record<string, Place[]>;
+    oldAnswers: Moment[];
+    noAnswers: Moment[];
+  };
 
 // Exit code of a command during which somebody cancels the run.
 export const cancelled = 99;
@@ -77,16 +87,18 @@ beforeEach(() => {
   mkdirSync(join(folder, 'releases'));
   symlinkSync(join(root, 'scripts'), join(folder, 'scripts'));
   const standIn = readFileSync(join(root, 'tests/unit/stand-in.sh'));
-  for (const command of ['git', 'npx', 'npm', 'uv', 'gh', 'curl', 'sleep']) {
+  for (const command of ['git', 'npx', 'npm', 'uv', 'gh', 'curl', 'sleep', 'date']) {
     writeFileSync(join(folder, 'bin', command), standIn, { mode: 0o755 });
   }
 });
 
 afterEach(() => rmSync(folder, { recursive: true }));
 
+const linesOf = (moments: Moment[]) => moments.map((moment) => `${moment.join(' ')}\n`).join('');
+
 /** Sets what the stand-ins answer: `changes` say what differs from a merged and tested pull request. */
 export function prepare(changes: Partial<World>) {
-  const world: World = { ...mergedPullRequest, ...changes };
+  const world = { ...mergedPullRequest, ...changes } as World;
   const { branches, pullRequests, mayOpen, brokenList } = world;
   mkdirSync(join(folder, 'public/data'), { recursive: true });
   const files: Record<string, string> = {
@@ -95,7 +107,9 @@ export function prepare(changes: Partial<World>) {
     'public/data/release.json': JSON.stringify({ release: world.releaseInBuild || world.newestRelease }),
     online: world.online,
     before: world.online,
-    pending: '0',
+    clock: '1798534871',
+    'old-answers': linesOf(world.oldAnswers),
+    'no-answers': linesOf(world.noAnswers),
     refusals: String(world.refusals),
     calls: '',
     'wrangler.ndjson': '',
@@ -106,12 +120,11 @@ export function prepare(changes: Partial<World>) {
     const metadata = { version: release, notes: ['.'.repeat(11_000_000)] };
     files[`releases/${release}.json`] = JSON.stringify({ metadata, places });
   }
-  rmSync(join(folder, 'uv-installed'), { force: true });
+  for (const left of ['uv-installed', 'switched']) rmSync(join(folder, left), { force: true });
   for (const [name, content] of Object.entries(files)) writeFileSync(join(folder, name), content);
   answers = {
     TREE: tree,
     NEWEST_RELEASE: world.newestRelease,
-    LATE: String(world.late),
     FAILS: world.fails,
     EXIT_CODE: String(world.exitCode),
     PREVIEW_URL: world.previewUrl,
@@ -126,7 +139,8 @@ export function start(command: string, options: string[], env: Record<string, st
   const { error, ...result } = spawnSync(command, options, {
     cwd: folder,
     encoding: 'utf8',
-    timeout: 20_000,
+    // A wait of five minutes starts hundreds of stand-ins, which takes a busy computer more than 20 seconds.
+    timeout: 50_000,
     // Nothing else of the shell that runs the tests: it can hold a key.
     env: {
       ...answers,
@@ -135,7 +149,8 @@ export function start(command: string, options: string[], env: Record<string, st
       ...env,
     },
   });
-  // A command that hangs did not fail.
+  // A command that hangs did not fail. A wait that counts with bash's SECONDS ends here too: the stand-ins' clock
+  // does not move it.
   if (error) throw error;
   return result;
 }
@@ -273,7 +288,10 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
   const contentOf = (name: string) => readFileSync(join(folder, name), 'utf8').trim();
   const calls = contentOf('calls')
     .split('\n')
-    .map((line) => ({ key: line.startsWith('key\t'), command: line.replace(/^.*?\t/, '') }));
+    .map((line) => {
+      const [, second, key, command] = /^(\d+)\t(.*?)\t(.*)$/.exec(line)!;
+      return { second: Number(second), key: key === 'key', command: command! };
+    });
   const results = Object.values(jobs).map(({ result }) => result);
   const { branches, pullRequests }: GitHub = JSON.parse(contentOf('github.json'));
   return {
@@ -290,7 +308,7 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
     // Without the commands that only read or wait.
     commands: calls
       .map(({ command }) => command.replace(/^curl .*(https:\S+).*/, 'curl $1'))
-      .filter((command) => !/^(git |gh |sleep |curl https:\/\/histoire\.vda\.it|npx wrangler .*--json)/.test(command)),
+      .filter((command) => !/^(git |gh |sleep |date |curl https:\/\/histoire\.vda\.it|npx wrangler .*--json)/.test(command)),
     online: contentOf('online'),
   };
 }

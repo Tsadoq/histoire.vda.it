@@ -2,6 +2,8 @@ import { expect, test } from 'vitest';
 import { mergedPullRequest, pullRequest, runWorkflow, tree } from './stand-ins';
 
 const address = mergedPullRequest.previewUrl;
+// Running a workflow takes a busy computer more than the 5 seconds that a test has.
+const slow = { timeout: 60_000 };
 
 // Compared as a whole: GitHub stops at the first step that fails, unless a key such as `if` or
 // `continue-on-error` says otherwise, and a key such as `env` could hand the secrets to every step.
@@ -65,7 +67,7 @@ test('each level starts only after the one before it, and each secret goes to on
   });
 });
 
-test('the version carries its tree, its dataset release and its run, and its address goes to the next steps', () => {
+test('the version carries its tree, its dataset release and its run, and its address goes to the next steps', slow, () => {
   const { result, calls, commands } = runWorkflow(pullRequest);
   const all = calls.map(({ command }) => command);
 
@@ -79,7 +81,7 @@ test('the version carries its tree, its dataset release and its run, and its add
 });
 
 // Without an address in SITE_URL the browser tests would pass on a local build.
-test('an upload that gives no address stops the pull request', () => {
+test('an upload that gives no address stops the pull request', slow, () => {
   const { result, commands } = runWorkflow(pullRequest, { previewUrl: '' });
 
   expect(result).toBe('failure');
@@ -87,7 +89,7 @@ test('an upload that gives no address stops the pull request', () => {
 });
 
 // GitHub leaves the secrets empty for a pull request from a fork.
-test('a pull request from a fork is stopped before the upload and says why', () => {
+test('a pull request from a fork is stopped before the upload and says why', slow, () => {
   const { result, commands, printed } = runWorkflow(pullRequest, { token: '' });
 
   expect(result).toBe('failure');
