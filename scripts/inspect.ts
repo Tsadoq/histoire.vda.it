@@ -51,7 +51,7 @@ export function touchedPages(folder: string): string[] {
   );
 }
 
-interface Picture {
+export interface Picture {
   address: string;
   /** Such as `/it/credits/ on a phone, 2 of 5`. */
   name: string;
@@ -125,7 +125,7 @@ async function open(page: Page, address: string) {
   }
 }
 
-async function photograph(browser: Browser, path: string, screen: keyof typeof screens): Promise<Picture[]> {
+export async function photograph(browser: Browser, path: string, screen: keyof typeof screens): Promise<Picture[]> {
   const page = await browser.newPage(screens[screen]);
   const address = new URL(`/${path}`, process.env.SITE_URL).href;
   await open(page, address);
@@ -194,7 +194,7 @@ const answerSchema = {
   additionalProperties: false,
 };
 
-interface Fault {
+export interface Fault {
   picture: Picture;
   kind: string;
   description: string;
@@ -222,7 +222,7 @@ async function identityToken(signal: AbortSignal) {
 }
 
 /** A client that signs in as this run of the workflow, so that no key has to be stored. */
-function signIn(signal: AbortSignal) {
+export function signIn(signal: AbortSignal) {
   const [federationRuleId, organizationId, serviceAccountId, workspaceId] = ids.map((name) => process.env[name]!);
   return new Anthropic({
     credentials: oidcFederationProvider({
@@ -240,7 +240,7 @@ function signIn(signal: AbortSignal) {
 }
 
 /** Throws when the service gives no usable answer. */
-async function look(client: Anthropic, pictures: Picture[], signal: AbortSignal): Promise<Fault[]> {
+export async function look(client: Anthropic, pictures: Picture[], signal: AbortSignal): Promise<Fault[]> {
   // As a stream: Node ends a connection that stays silent for five minutes, and the SDK would then send, and pay, all again.
   const stream = client.messages.stream(
     {
@@ -287,7 +287,7 @@ function say(level: 'notice' | 'warning' | 'error', message: string) {
   console.log(`::${level}::${escaped}`);
 }
 
-const described = ({ picture, kind, description }: Fault) =>
+export const described = ({ picture, kind, description }: Fault) =>
   `${picture.name}: ${kind}. ${description} ${picture.address}`;
 
 async function inspect() {
