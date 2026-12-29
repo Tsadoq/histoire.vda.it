@@ -10,7 +10,7 @@ const source = new URL('../../src/names/state.ts', import.meta.url);
 // The newest dataset may have dropped a name that a test opens.
 const names = {
   id: Array.from({ length: 52 }, (_, row) => `vda-${String(row + 1).padStart(5, '0')}`),
-  words: { kind: ['mountain'], themes: ['animal', 'plant'], languages: ['latin'] },
+  words: { kind: ['mountain', 'water'], themes: ['animal', 'plant'], languages: ['latin'] },
 };
 
 declare global {
@@ -391,6 +391,60 @@ test('without a name and a filter, only the part from # on leaves the address', 
   await set(page, { themes: [] });
 
   await expect(page).toHaveURL('/it/credits/?from=mail');
+});
+
+for (const [address, group] of [
+  ['#language=latin', 'languages'],
+  ['#theme=plant&kind=mountain&kind=water', 'themes'],
+  ['#kind=mountain&language=latin', 'kinds'],
+  ['#kind=mountain&language=latin&language=not_known', 'languages'],
+] as const) {
+  test(`the address ${address} opens coloured by the ${group}, and stays as it is`, async ({ page }) => {
+    await page.goto('/it/');
+    await open(page, address);
+    expect(await get(page)).toMatchObject({ colourBy: group });
+    expect(hashOf(page)).toBe(address);
+
+    await page.goBack();
+    await expect(page).toHaveURL('/it/');
+  });
+}
+
+test('another group colours only when the one that did has no value left', async ({ page }) => {
+  await open(page, '#theme=plant&kind=mountain');
+  await set(page, { kinds: ['mountain', 'water'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'themes' });
+  await set(page, { themes: [] });
+  expect(await lastTold(page)).toMatchObject({ themes: [], colourBy: 'kinds' });
+  expect(await page.evaluate(() => opened.told.length)).toBe(2);
+
+  await set(page, { kinds: [] });
+  expect(await get(page)).toMatchObject({ colourBy: 'kinds' });
+  await set(page, { languages: ['latin'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'languages' });
+
+  await page.evaluate(() => (location.hash = '#theme=animal'));
+  await expect.poll(() => lastTold(page)).toMatchObject({ themes: ['animal'], colourBy: 'themes' });
+});
+
+test('a group chosen by hand colours while it has a value, and without one until the filter changes', async ({ page }) => {
+  await open(page, '#theme=plant&kind=mountain');
+  await set(page, { colourBy: 'kinds' });
+  await set(page, { themes: ['plant', 'animal'] });
+  await set(page, { kinds: ['mountain', 'water'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'kinds' });
+
+  await set(page, { colourBy: 'languages' });
+  await set(page, { panel: 'filter' });
+  await set(page, { name: 'vda-00014' });
+  expect(await get(page)).toMatchObject({ colourBy: 'languages' });
+  await set(page, { languages: ['latin'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'languages' });
+
+  await set(page, { languages: [] });
+  await set(page, { colourBy: 'languages' });
+  await set(page, { themes: ['plant'] });
+  expect(await get(page)).toMatchObject({ colourBy: 'kinds' });
 });
 
 test('the device remembers the form of the filter', async ({ page, context }) => {

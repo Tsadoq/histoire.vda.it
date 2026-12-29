@@ -156,14 +156,24 @@ async function darknessAt(picture: string, spots: ScreenPoint[]) {
 }
 
 /**
- * How many pixels are red right around each of these spots. A point has 40 or more, an arc alone up to about 20. The
- * arcs hide from `darknessAt` whether there is a point.
+ * How many pixels right around each of these spots have the red of the arcs, or the grey of names without a chosen
+ * value. A red point has 40 or more, an arc alone up to about 20. The arcs hide from `darknessAt` whether there is a point.
  */
-async function redAround(page: Page, ids: string[]) {
+async function pixelsAround(page: Page, ids: string[], colour: 'red' | 'grey') {
   await settle(page);
-  const { pixels } = await redOf(await photo(page));
+  const { data, width } = await pixelsOf(await photo(page));
   const spots = await spotsOf(page, ids.map((id) => placeOf(id)!));
-  return spots.map(([x, y]) => pixels.filter(([toX, toY]) => Math.hypot(toX + 0.5 - x, toY + 0.5 - y) < 6).length);
+  return spots.map(([x, y]) => {
+    let count = 0;
+    for (let row = Math.floor(y) - 6; row <= y + 6; row++) {
+      for (let column = Math.floor(x) - 6; column <= x + 6; column++) {
+        if (Math.hypot(column + 0.5 - x, row + 0.5 - y) >= 6) continue;
+        const [red, green, blue] = data.subarray((row * width + column) * 3) as unknown as [number, number, number];
+        if (colour === 'red' ? red - green > 80 : Math.max(Math.abs(red - 85), Math.abs(green - 85), Math.abs(blue - 92)) < 7) count++;
+      }
+    }
+    return count;
+  });
 }
 
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
@@ -230,15 +240,18 @@ test('the card offers the two views that there are, and opens with the explanati
   await expect(card.locator('dl')).toBeVisible();
 });
 
-for (const { what, filter } of [
-  { what: 'without a filter', filter: '' },
+for (const { what, filter, colour, least } of [
+  { what: 'in red without a filter', filter: '', colour: 'red', least: 30 },
   {
-    what: 'with a filter that leaves them out',
+    what: 'in grey with a filter that leaves them out',
     filter: `&theme=${names.words.themes.find(
       (theme) => !['unknown', 'other'].includes(theme) && ![montClapier, ...itsRelatives].some((id) => themesOf(id).includes(theme)),
     )}`,
+    colour: 'grey',
+    // The arc covers a part.
+    least: 20,
   },
-]) {
+] as const) {
   test(`the names from the same word light up ${what}, joined by arcs, all in view`, async ({ page }) => {
     expect(filter, 'a theme that none of them has').not.toContain('undefined');
     const card = await open(page, montClapier, { filter });
@@ -250,7 +263,7 @@ for (const { what, filter } of [
     const onMap = placed(itsRelatives);
     await expectInView(page, [montClapier, ...onMap]);
     await expect.poll(() => joinedTo(page, montClapier, onMap)).toEqual(onMap);
-    for (const pixels of await redAround(page, onMap)) expect(pixels).toBeGreaterThan(30);
+    for (const pixels of await pixelsAround(page, [montClapier, ...onMap], colour)) expect(pixels).toBeGreaterThan(least);
   });
 }
 

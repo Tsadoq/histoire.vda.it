@@ -1,6 +1,7 @@
 import type { Texts } from '../texts';
 import Icon from './Icon';
 import type { openState } from './state';
+import './Switch.css';
 import './FilterForm.css';
 
 interface Props {
@@ -16,7 +17,7 @@ const forms = [
 /** The switch between the two forms of the filter. */
 export default function FilterForm({ state, texts }: Props) {
   return (
-    <div class="filter-form" role="group" aria-label={texts.label}>
+    <div class="filter-form switch" role="group" aria-label={texts.label}>
       {forms.map(({ form, picture }) => (
         <label key={form}>
           <input

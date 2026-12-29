@@ -10,10 +10,11 @@ import wideAvif from '../pictures/map-wide.avif';
 import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
 import Card from './Card';
+import { openColours } from './colours';
 import FilterButtons from './FilterButtons';
 import FilterForm from './FilterForm';
 import FilterSentence from './FilterSentence';
-import { filterNames, groups, type FilterNames } from './filter';
+import { filterNames, groups, valuesOf, type FilterNames } from './filter';
 import Icon from './Icon';
 import NameList from './NameList';
 import type { RelatedColumns } from './related';
@@ -65,7 +66,7 @@ const wellKnown = new Set([
  * The names that have a position. The best known, then municipalities, then the highest peaks come first, so they are
  * written first.
  */
-function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNames): ShownName[] {
+function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNames): (ShownName & { row: number })[] {
   return id
     .flatMap((id, row) => {
       const [across, down] = [x[row], y[row]];
@@ -74,7 +75,7 @@ function namesOnMap({ id, name, x, y, height, exactKind, status, words }: MapNam
       const first = wellKnown.has(name[row]!) ? 20_000 : 0;
       const rank = first + (kind === 'municipality' ? 10_000 : kind === 'peak' ? height[row]! : 0);
       const approximate = words.status[status[row]!] === 'approximate';
-      return [{ id, name: name[row]!, x: across, y: down, approximate, colour: grey, rank }];
+      return [{ row, id, name: name[row]!, x: across, y: down, approximate, colour: grey, rank }];
     })
     .sort((a, b) => b.rank - a.rank);
 }
@@ -98,6 +99,7 @@ export default function App({ language, texts, values }: Props) {
   const [opened, setOpened] = useState<{ names: Names; state: ReturnType<typeof openState> } | null>();
   // Draws the page again after every change of the state.
   const [, setNow] = useState<State>();
+  const [colours] = useState(openColours);
   const choose = useRef((_id: string) => {});
 
   useEffect(() => {
@@ -110,7 +112,11 @@ export default function App({ language, texts, values }: Props) {
     load<Names>('/data/names.json', (file) => file.json()).then(
       (names) => {
         const state = openState(names);
-        state.subscribe(setNow);
+        colours.follow(state.get());
+        state.subscribe((next) => {
+          colours.follow(next);
+          setNow(next);
+        });
         setOpened({ names, state });
       },
       () => setOpened(null),
@@ -128,8 +134,12 @@ export default function App({ language, texts, values }: Props) {
     const { names } = opened!;
     // The open name and those related to it have their points also when the filter leaves them out.
     const shown = new Set([now.name, ...(related?.names ?? []), ...filterNames(names, now).map((row) => names.id[row])]);
-    camera.current?.show(markRelated(onMap!.filter(({ id }) => shown.has(id)), now.name, related), now.name);
-    camera.current?.mute(groups.some((group) => now[group].length > 0) || (!!now.name && now.view !== 'explanation'));
+    const points = onMap!
+      .filter(({ id }) => shown.has(id))
+      .map((point) => ({ ...point, colour: colours.of(valuesOf(names, point.row)[now.colourBy]) }));
+    const isFiltered = groups.some((group) => now[group].length > 0);
+    camera.current?.show(markRelated(points, now.name, related, isFiltered), now.name);
+    camera.current?.mute(isFiltered || (!!now.name && now.view !== 'explanation'));
   }, [map, onMap, now, related]);
   useRelatedOnMap(map === 'drawn' ? camera.current : undefined, onMap, now, related);
 
@@ -168,7 +178,7 @@ export default function App({ language, texts, values }: Props) {
             texts={{ ...values, names: texts }}
           />
           <FilterForm state={opened.state} texts={texts.filter.form} />
-          <Filter {...opened} language={language} texts={{ ...values, names: texts }} />
+          <Filter {...opened} paint={colours.paint} language={language} texts={{ ...values, names: texts }} />
         </>
       )}
       <canvas

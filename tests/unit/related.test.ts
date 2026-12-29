@@ -116,14 +116,17 @@ test('where nothing is shared, there are no names', () => {
   expect(findRelated(withoutCommune, [], 'open')).toEqual(none);
 });
 
-test('on the map only names from the same word get a colour of their own', () => {
+test('on the map only names from the same word get a colour of their own, and only without a chosen value', () => {
   const [open, relative, other] = ['open', 'relative', 'other'].map((id) => (
     { id, name: id, x: 0, y: 0, approximate: false, colour: '#123456' }
   )) as [ShownName, ShownName, ShownName];
-  const mark = (reason: 'sameWord' | 'nearest') => markRelated([open, relative, other], 'open', { reason, names: ['relative'] });
+  const mark = (reason: 'sameWord' | 'nearest', isFiltered = false) =>
+    markRelated([open, relative, other], 'open', { reason, names: ['relative'] }, isFiltered);
   const [marked, markedToo, ...rest] = mark('sameWord');
   expect(marked!.colour).not.toBe(open.colour);
   expect(markedToo!.colour).toBe(marked!.colour);
   expect(rest).toEqual([{ ...other, isRelated: false }]);
-  expect(mark('nearest')).toEqual([{ ...open, isRelated: true }, { ...relative, isRelated: true }, { ...other, isRelated: false }]);
+  const inOwnColours = [{ ...open, isRelated: true }, { ...relative, isRelated: true }, { ...other, isRelated: false }];
+  expect(mark('nearest')).toEqual(inOwnColours);
+  expect(mark('sameWord', true)).toEqual(inOwnColours);
 });

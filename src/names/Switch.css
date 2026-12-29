@@ -1,0 +1,53 @@
+/* Some choices side by side, of which one holds. */
+.switch {
+  display: flex;
+  padding: 3px;
+  border-radius: 23px;
+  background: #e3e3e8;
+  color: var(--ink);
+}
+
+.switch label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.switch label:has(:checked) {
+  background: #fff;
+  box-shadow: var(--chosen-edge);
+}
+
+/* Stays in its place, so that a screen reader and a finger find it there. */
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 20px;
+  appearance: none;
+  cursor: inherit;
+}
+
+@media (hover: hover) {
+  .switch label:hover {
+    color: var(--accent);
+  }
+}
+
+@media (forced-colors: active) {
+  .switch label:has(:checked) {
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+    forced-color-adjust: none;
+  }
+}

@@ -90,6 +90,15 @@ main:has(.list-panel) {
   text-decoration-color: var(--value, var(--ink));
 }
 
+/* The points keep their colours, so the words do too, on the white that these are made for. */
+@media (forced-colors: active) {
+  .chosen .sentence-open {
+    background: #fff;
+    color: var(--ink);
+    forced-color-adjust: none;
+  }
+}
+
 .sentence-remove {
   position: relative;
   display: inline-grid;
@@ -148,14 +157,35 @@ main:has(.list-panel) {
   font-size: 1.0625rem;
 }
 
+.sentence-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.sentence-list .colour-choice {
+  padding: 5px 14px 8px 24px;
+}
+
 .sentence-list ul {
   margin: 0;
   padding: 0 10px 10px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   outline: none;
   list-style: none;
-  scrollbar-width: thin;
+}
+
+/* With room for both, the choice of what colours the points stays in sight. In `rem`, because large letters need more. */
+@media (min-height: 44rem) {
+  .sentence-options {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sentence-list ul {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
 }
 
 .sentence-list li {
@@ -212,6 +242,12 @@ main:has(.list-panel) {
   .sentence-list li:not([aria-disabled]):hover {
     color: var(--accent);
   }
+
+  /* Red would say that its points are red. */
+  .chosen .sentence-open:hover {
+    color: var(--ink);
+    text-decoration-thickness: 5px;
+  }
 }
 
 @media (max-width: 860px) {
@@ -237,7 +273,8 @@ main:has(.list-panel) {
     text-decoration-thickness: 2px;
   }
 
-  .sentence-list header {
+  .sentence-list header,
+  .sentence-list .colour-choice {
     padding-left: 20px;
   }
 

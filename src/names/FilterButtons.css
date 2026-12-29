@@ -84,8 +84,22 @@
 }
 
 .filter-value[aria-pressed='true'] {
-  background: var(--ink);
-  color: #fff;
+  background: var(--value, var(--ink));
+  color: var(--on-value, #fff);
+}
+
+/* The points keep their colours, so the buttons do too. */
+@media (forced-colors: active) {
+  .filter-value[aria-pressed='true'] {
+    background: var(--value, Highlight);
+    color: var(--on-value, HighlightText);
+    forced-color-adjust: none;
+  }
+}
+
+/* Parts the ring from a red button, and from dark ground. */
+.filter-value:focus-visible {
+  box-shadow: 0 0 0 2px #fff;
 }
 
 .filter-bar [aria-disabled],

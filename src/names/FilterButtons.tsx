@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { Language } from '../languages';
 import { counted, written } from '../number';
 import CloseButton from './CloseButton';
+import ColourChoice from './ColourChoice';
+import type { Paint } from './colours';
 import { useCloseOnEscape } from './closing';
 import {
   countValues,
@@ -25,6 +27,7 @@ interface Props {
   names: FilterNames;
   language: Language;
   texts: FilterTexts;
+  paint: Paint;
 }
 
 /** The themes that the row offers also when they are not chosen. */
@@ -44,7 +47,7 @@ const rowThemes = [
 const staysInRow = (group: Group, value: string) => group === 'themes' && rowThemes.includes(value);
 
 /** The filter as buttons: a row with some themes and what is chosen, and a panel with every value. */
-export default function FilterButtons({ state, names, language, texts }: Props) {
+export default function FilterButtons({ state, names, language, texts, paint }: Props) {
   const opener = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
 
@@ -82,6 +85,7 @@ export default function FilterButtons({ state, names, language, texts }: Props) 
       <button
         key={`${group} ${value}`}
         class="filter-value"
+        style={paint(group, value)}
         aria-pressed={pressed}
         aria-disabled={empty || undefined}
         onClick={press}
@@ -137,6 +141,7 @@ export default function FilterButtons({ state, names, language, texts }: Props) 
             <CloseButton label={closeText} onClick={close} />
           </header>
           <div class="filter-groups">
+            <ColourChoice state={state} texts={texts.names} />
             {groups.map((group) => (
               <div key={group} role="group" aria-labelledby={`filter-${group}`}>
                 <h3 id={`filter-${group}`}>{filter.headings[group]}</h3>

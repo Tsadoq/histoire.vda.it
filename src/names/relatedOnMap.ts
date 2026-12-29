@@ -9,11 +9,19 @@ import type { State } from './state';
 /** That of the arcs. */
 const red = '#c8102e';
 
-/** Lets the open name and those related to it stand out, in red when they come from the same word. */
-export function markRelated(names: ShownName[], open: string | undefined, related: Related | undefined): ShownName[] {
+/**
+ * Lets the open name and those related to it stand out, in red when they come from the same word. With a chosen value
+ * the colours tell the values, and only the arcs are red.
+ */
+export function markRelated(
+  names: ShownName[],
+  open: string | undefined,
+  related: Related | undefined,
+  isFiltered = false,
+): ShownName[] {
   if (!related) return names;
   const marked = new Set([open, ...related.names]);
-  const colour = related.reason === 'sameWord' && { colour: red };
+  const colour = related.reason === 'sameWord' && !isFiltered && { colour: red };
   return names.map((name) =>
     marked.has(name.id) ? { ...name, ...colour, isRelated: true } : { ...name, isRelated: false },
   );

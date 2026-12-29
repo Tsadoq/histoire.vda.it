@@ -1,3 +1,6 @@
+export const groups = ['themes', 'kinds', 'languages'] as const;
+export type Group = (typeof groups)[number];
+
 /** The part of `names.json` that says which ids and values there are. */
 interface Names {
   id: string[];
@@ -14,7 +17,7 @@ interface Address {
 }
 
 export interface State extends Address {
-  colourBy: 'themes' | 'kinds' | 'languages';
+  colourBy: Group;
   /** Which explanation of the open name shows, from 0. */
   explanation: number;
   view: 'explanation' | 'related' | 'cut';
@@ -34,6 +37,12 @@ interface Step {
 }
 
 const formKey = 'filter-form';
+
+/** A group in which nothing is chosen colours nothing, so another one with a choice takes its place. */
+function colouring(state: State): Group {
+  if (state[state.colourBy].length) return state.colourBy;
+  return groups.find((group) => state[group].length > 1) ?? groups.find((group) => state[group].length) ?? state.colourBy;
+}
 
 /** Reads the part of an address from `#` on. What this dataset does not know is left out. */
 export function fromAddress(hash: string, { id, words }: Names): Address {
@@ -78,10 +87,13 @@ export function openState(names: Names) {
     explanation: 0,
     form,
   };
+  state.colourBy = colouring(state);
 
   const change = (changed: Partial<State>) => {
     const otherName = 'name' in changed && changed.name !== state.name;
     state = { ...state, ...(otherName && { explanation: 0, view: 'explanation' }), ...changed };
+    // Not after every change, or a group chosen by hand could not stay before it has a value.
+    if (groups.some((group) => group in changed)) state.colourBy = colouring(state);
   };
   const write = ({ name, themes, kinds, languages, view }: State, number = here.step) => {
     const parts = new URLSearchParams(name && { nom: name });

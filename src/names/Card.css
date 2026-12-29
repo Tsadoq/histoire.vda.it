@@ -59,6 +59,7 @@ main:has(.sentence-list, .over-card) .card {
 
 .card-views [aria-pressed='true'] {
   background: #fff;
+  box-shadow: var(--chosen-edge);
 }
 
 .card h2 {
