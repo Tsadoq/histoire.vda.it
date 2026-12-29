@@ -18,7 +18,7 @@ jobs:
     # A start by hand can name another branch, and then runs the workflow as it is there.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     outputs:
       large_loss: ${{ steps.data.outputs.large_loss }}
     steps:
@@ -49,7 +49,7 @@ jobs:
           python-version: "3.14"
       - run: npx playwright install --with-deps chromium webkit
 
-      # From here to the switch, the same commands as in pull-request.yml.
+      # From here to the switch, the same tests and upload as in pull-request.yml, which spreads them over several machines.
       - name: Get the newest dataset
         id: data
         if: steps.decision.outputs.answer == 'build'

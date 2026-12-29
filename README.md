@@ -17,9 +17,9 @@ npm run build
 
 ## The look at the changed pages
 
-The last step for a pull request, `scripts/inspect.ts`, takes pictures of the pages that the change touches, on a desktop and a phone, and asks Claude Sonnet for visible faults: cut text, a missing part, an overlap, unreadable text. A change to shared code touches every page.
+At the end of a pull request's checks, `scripts/inspect.ts` takes pictures of the pages that the change touches, on a desktop and a phone, and asks Claude Sonnet for visible faults: cut text, a missing part, an overlap, unreadable text. A change to shared code touches every page.
 
-No key is stored for this. The step shows Claude a token in which GitHub states the repository and the event, and gets access for a few minutes ([Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)). In the [Claude Console](https://platform.claude.com) this needs an issuer for GitHub Actions, a service account, a workspace of its own with a monthly spend limit, and a federation rule that accepts only pull requests of this repository, with the audience `https://api.anthropic.com` and the scope `workspace:inference`, which allows calls to the models and nothing else. The rule must be for that one workspace: with a rule for all, a pull request could choose another, where the limit does not hold. Four repository variables, which are not secret, name them:
+No key is stored for this. The script shows Claude a token in which GitHub states the repository and the event, and gets access for a few minutes ([Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)). In the [Claude Console](https://platform.claude.com) this needs an issuer for GitHub Actions, a service account, a workspace of its own with a monthly spend limit, and a federation rule that accepts only pull requests of this repository, with the audience `https://api.anthropic.com` and the scope `workspace:inference`, which allows calls to the models and nothing else. The rule must be for that one workspace: with a rule for all, a pull request could choose another, where the limit does not hold. Four repository variables, which are not secret, name them:
 
 | Variable | Content |
 | --- | --- |
@@ -28,11 +28,11 @@ No key is stored for this. The step shows Claude a token in which GitHub states 
 | `ANTHROPIC_SERVICE_ACCOUNT_ID` | the id of the service account, `svac_…` |
 | `ANTHROPIC_WORKSPACE_ID` | the id of the workspace, `wrkspc_…` |
 
-Everyone who can push a branch to this repository can spend money on Claude, up to the limit of the workspace. So can the code of every package that the run installs, because GitHub gives the right to sign in to a whole job, not to one step.
+Everyone who can push a branch to this repository can spend money on Claude, up to the limit of the workspace. So can the code of every npm package that the job `look` installs, because GitHub gives the right to sign in to a whole job, not to one step.
 
 A look at every page sends 90 pictures and costs about 35 cents. When it finds faults, the second look costs again, so a run can reach about 95 cents. Each push to the pull request is a new run. These prices are calculated, not measured.
 
-- Red: two looks found the same kind of fault in the same picture, or a page did not open. The message names the page. Correct the fault, or run the job again if there is none.
+- Red: two looks found the same kind of fault in the same picture, or a page did not open. The message names the page. Correct the fault; if there is none, start the run again with "Re-run all jobs".
 - A notice: only one look found the fault. It blocks nothing; open the page and see for yourself.
 - A warning: the look did not take place or did not finish, for example because the sign-in failed, the monthly limit is spent or the service failed. It blocks nothing, and the message says why.
 
@@ -62,7 +62,7 @@ npx wrangler deploy
 
 The last command makes `dist/` public at once and prints the address. `npx wrangler deploy --dry-run` shows what would be uploaded and needs no account.
 
-The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. This workflow and the one that runs after a merge need these two repository secrets; the pull requests also need the variables for [the look at the changed pages](#the-look-at-the-changed-pages):
+The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. When a check failed by chance, use "Re-run all jobs": after "Re-run failed jobs", a version that an earlier attempt has already uploaded stays with that attempt, and "Live site" builds and tests everything again after the merge. This workflow and the one that runs after a merge need these two repository secrets; the pull requests also need the variables for [the look at the changed pages](#the-look-at-the-changed-pages):
 
 | Secret | Content |
 | --- | --- |

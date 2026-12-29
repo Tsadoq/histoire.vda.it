@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, expect } from 'vitest';
 import { parse } from 'yaml';
@@ -29,6 +29,10 @@ export const mergedPullRequest = {
   newestRelease: '1.2.0',
   // The release that a build takes, when a newer one came out since the decision.
   releaseInBuild: '',
+  // The release that every build after the first one takes, when a newer one came out during the run.
+  laterRelease: '',
+  // What GitHub's list of the run's machines says, where it differs from what the workflow is told.
+  listed: {},
   online: former,
   versions: [
     version(former, '08:10', '70/attempts/1', otherTree),
@@ -65,10 +69,11 @@ export interface Place {
   toponym: string;
 }
 type Moment = [second: number, address?: string];
-export type World = Omit<typeof mergedPullRequest, 'versions' | 'runs' | 'releases' | 'oldAnswers' | 'noAnswers' | keyof GitHub> &
+export type World = Omit<typeof mergedPullRequest, 'versions' | 'runs' | 'listed' | 'releases' | 'oldAnswers' | 'noAnswers' | keyof GitHub> &
   GitHub & {
     versions: object[];
     runs: object;
+    listed: Record<string, Outcome>;
     releases: Record<string, Place[]>;
     oldAnswers: Moment[];
     noAnswers: Moment[];
@@ -113,6 +118,10 @@ export function prepare(changes: Partial<World>) {
     refusals: String(world.refusals),
     calls: '',
     'wrangler.ndjson': '',
+    'tested-releases': '',
+    'tested-builds': '',
+    'uploaded-build': '',
+    'machines.json': '[]',
     'github.json': JSON.stringify({ branches, pullRequests, mayOpen, brokenList }),
   };
   for (const [release, places] of Object.entries(world.releases)) {
@@ -120,11 +129,15 @@ export function prepare(changes: Partial<World>) {
     const metadata = { version: release, notes: ['.'.repeat(11_000_000)] };
     files[`releases/${release}.json`] = JSON.stringify({ metadata, places });
   }
-  for (const left of ['uv-installed', 'switched']) rmSync(join(folder, left), { force: true });
+  for (const left of ['uv-installed', 'switched', 'data-built', 'dist', 'artifacts']) {
+    rmSync(join(folder, left), { recursive: true, force: true });
+  }
   for (const [name, content] of Object.entries(files)) writeFileSync(join(folder, name), content);
   answers = {
     TREE: tree,
     NEWEST_RELEASE: world.newestRelease,
+    RELEASE_IN_BUILD: world.releaseInBuild || world.newestRelease,
+    LATER_RELEASE: world.laterRelease,
     FAILS: world.fails,
     EXIT_CODE: String(world.exitCode),
     PREVIEW_URL: world.previewUrl,
@@ -174,10 +187,25 @@ export const live = read('live.yml');
 interface Job {
   needs?: string | string[];
   if?: string;
+  strategy?: { 'fail-fast'?: boolean; 'max-parallel'?: number; matrix: Record<string, unknown[]> };
   outputs?: Record<string, string>;
   steps: Step[];
 }
 const jobsOf = (workflow: any) => Object.entries(workflow.jobs) as [string, Job][];
+/** The values of `matrix` on each machine that a job starts. */
+function machinesOf({ strategy }: Job): Record<string, unknown>[] {
+  if (!strategy) return [{}];
+  expect(['fail-fast', 'max-parallel', 'matrix']).toEqual(expect.arrayContaining(Object.keys(strategy)));
+  let machines: Record<string, unknown>[] = [{}];
+  for (const [name, values] of Object.entries(strategy.matrix)) {
+    // These two change the list in ways that are not played here.
+    expect(['include', 'exclude']).not.toContain(name);
+    expect(values).toEqual(expect.any(Array));
+    machines = machines.flatMap((machine) => values.map((value) => ({ ...machine, [name]: value })));
+  }
+  return machines;
+}
+
 export const stepsOf = (workflow: any) => jobsOf(workflow)[0]![1].steps;
 
 export type Outcome = 'success' | 'failure' | 'cancelled' | 'skipped';
@@ -197,9 +225,16 @@ function reader(values: object, results: () => Outcome[]) {
     failure: () => results().includes('failure'),
     cancelled: () => results().includes('cancelled'),
     always: () => true,
+    contains: (all: string | unknown[], one: string) => all.includes(one),
+    join: (all: unknown[], separator = ',') => all.join(separator),
   };
-  const evaluate = (expression: string) =>
-    new Function(...Object.keys(context), `return (${expression});`)(...Object.values(context));
+  const evaluate = (expression: string) => {
+    const script = expression
+      .replace(/\b([\w.-]+)\.\*\.([\w-]+)/g, "Object.values($1).map((each) => each['$2'])")
+      // GitHub has no minus: a hyphen belongs to the name.
+      .replace(/\.(\w+(?:-\w+)+)/g, "['$1']");
+    return new Function(...Object.keys(context), `return (${script});`)(...Object.values(context));
+  };
   return {
     fill: (text: string) => String(text).replace(/\$\{\{(.+?)\}\}/g, (_, expression) => evaluate(expression)),
     holds(text = 'success()') {
@@ -210,9 +245,38 @@ function reader(values: object, results: () => Outcome[]) {
   };
 }
 
-/** Runs the jobs of a workflow as GitHub does on `main`, one after the other, in the prepared folder. */
-export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
-  const { token, releaseInBuild } = prepare(changes);
+/** Plays the two actions that hand files from job to job. Says whether the action passes. */
+function handOver(action: string, options: Record<string, string>) {
+  const { name = 'artifact', path = '.', ...others } = options;
+  const kept = join(folder, 'artifacts', name);
+  if (action === 'download') {
+    // Any other option, such as `run-id`, could bring the files of another run.
+    expect(others).toEqual({});
+    if (!existsSync(kept)) return false;
+    cpSync(kept, join(folder, path), { recursive: true });
+    return true;
+  }
+  expect(['retention-days', 'if-no-files-found', 'compression-level']).toEqual(expect.arrayContaining(Object.keys(others)));
+  // Patterns are not played here.
+  expect(path).not.toMatch(/[*?![]/);
+  const paths = path.split('\n').map((line) => line.trim()).filter(Boolean);
+  const found = paths.map((path) => join(folder, path)).filter((path) => existsSync(path));
+  // A name can be taken once in a run.
+  if (existsSync(kept)) return false;
+  if (found.length === 0) return others['if-no-files-found'] !== 'error';
+  // One folder is kept without its own name, several paths with what they do not share.
+  let shared = found.length === 1 && statSync(found[0]!).isDirectory() ? found[0]! : dirname(found[0]!);
+  while (!found.every((path) => path === shared || path.startsWith(`${shared}/`))) shared = dirname(shared);
+  for (const path of found) cpSync(path, join(kept, relative(shared, path)), { recursive: true });
+  return true;
+}
+
+/**
+ * Runs the jobs of a workflow as GitHub does on `main`, one after the other, in the prepared folder. A job in `ended`
+ * does not run: it has that result.
+ */
+export function runWorkflow(workflow: any, changes: Partial<World> = {}, ended: Record<string, Outcome> = {}) {
+  const { token, releaseInBuild, listed } = prepare(changes);
   const github = { token: 'token', repository: 'Tsadoq/histoire.vda.it', ref: 'refs/heads/main' };
   const secrets = { CLOUDFLARE_ACCOUNT_ID: 'account', CLOUDFLARE_API_TOKEN: token, GITHUB_TOKEN: 'token' };
   const jobs: Record<string, JobResult> = {};
@@ -220,35 +284,64 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
   let errors = '';
   const actions: string[] = [];
   const outcomes: Record<string, Outcome> = {};
+  // The job of each call.
+  const callers: string[] = [];
+  const machinesSoFar: { name: string; conclusion: Outcome }[] = [];
+  function list(name: string, conclusion: Outcome) {
+    machinesSoFar.push({ name, conclusion: listed[name] ?? conclusion });
+    writeFileSync(join(folder, 'machines.json'), JSON.stringify(machinesSoFar));
+  }
 
-  for (const [name, job] of jobsOf(workflow)) {
+  const waiting = new Map(jobsOf(workflow));
+  while (waiting.size > 0) {
+    const next = [...waiting].find(([, job]) => [job.needs ?? []].flat().every((needed) => jobs[needed]));
+    if (!next) throw new Error(`These jobs never start: ${[...waiting.keys()]}`);
+    waiting.delete(next[0]);
+    runJob(...next);
+  }
+
+  function runJob(name: string, job: Job) {
     // Whatever this function does not know could change what GitHub does.
-    expect(['name', 'needs', 'if', 'permissions', 'outputs', 'runs-on', 'timeout-minutes', 'steps']).toEqual(
+    expect(['name', 'needs', 'if', 'permissions', 'strategy', 'outputs', 'runs-on', 'timeout-minutes', 'steps']).toEqual(
       expect.arrayContaining(Object.keys(job)),
     );
     const needs = Object.fromEntries([job.needs ?? []].flat().map((needed) => [needed, jobs[needed]!]));
     const resultsBefore = () => Object.values(needs).map(({ result }) => result);
-    if (reader({ github, needs }, resultsBefore).holds(job.if)) {
-      jobs[name] = runSteps(name, job, needs);
-    } else {
-      jobs[name] = { result: 'skipped', outputs: outputs() };
+    if (ended[name] || !reader({ github, needs }, resultsBefore).holds(job.if)) {
+      jobs[name] = { result: ended[name] ?? 'skipped', outputs: outputs() };
+      list(name, jobs[name].result);
+      return;
     }
+    const machines = machinesOf(job);
+    const done: JobResult[] = [];
+    for (const [index, matrix] of machines.entries()) {
+      const listedName = job.strategy ? `${name} (${Object.values(matrix).join(', ')})` : name;
+      if (job.strategy?.['fail-fast'] !== false && done.some(({ result }) => result === 'failure')) {
+        list(listedName, 'cancelled');
+        continue;
+      }
+      const strategy = { 'job-index': index, 'job-total': machines.length };
+      done.push(runSteps(`${name}-${index}`, job, needs, { matrix, strategy }));
+      list(listedName, done.at(-1)!.result);
+      while (callers.length < contentOf('calls').split('\n').filter(Boolean).length) callers.push(name);
+    }
+    const worst = (['failure', 'cancelled'] as const).find((result) => done.some((machine) => machine.result === result));
+    jobs[name] = { result: worst ?? 'success', outputs: done.at(-1)!.outputs };
   }
 
-  function runSteps(name: string, job: Job, needs: Record<string, JobResult>): JobResult {
+  function runSteps(name: string, job: Job, needs: Record<string, JobResult>, machine: object): JobResult {
     let result: Outcome = 'success';
     const steps: Record<string, { outcome: Outcome; conclusion: Outcome; outputs: Record<string, string> }> = {};
     for (const { id } of job.steps) {
       if (id) steps[id] = { outcome: 'skipped', conclusion: 'skipped', outputs: outputs() };
     }
-    const { fill, holds } = reader({ steps, needs, secrets, vars: outputs(), github, runner: { temp: folder } }, () => [result]);
-    // Each job gets a new machine, without what the job before installed or built.
-    if (Object.keys(needs).length > 0) {
-      for (const left of ['uv-installed', 'public', 'wrangler.ndjson']) {
-        rmSync(join(folder, left), { recursive: true, force: true });
-      }
-      if (releaseInBuild) answers.NEWEST_RELEASE = releaseInBuild;
+    const values = { steps, needs, secrets, vars: outputs(), github, runner: { temp: folder }, ...machine };
+    const { fill, holds } = reader(values, () => [result]);
+    // Each job gets a new machine, without what another one installed or built.
+    for (const left of ['uv-installed', 'public', 'dist', 'wrangler.ndjson']) {
+      rmSync(join(folder, left), { recursive: true, force: true });
     }
+    if (Object.keys(needs).length > 0 && releaseInBuild) answers.NEWEST_RELEASE = releaseInBuild;
 
     for (const [index, step] of job.steps.entries()) {
       expect(['name', 'id', 'if', 'uses', 'with', 'env', 'run']).toEqual(expect.arrayContaining(Object.keys(step)));
@@ -259,6 +352,11 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
         if (step.uses.startsWith('astral-sh/setup-uv@')) writeFileSync(join(folder, 'uv-installed'), '');
       }
       let outcome: Outcome = 'success';
+      const artifact = /^actions\/(upload|download)-artifact@/.exec(step.uses ?? '')?.[1];
+      if (artifact) {
+        const options = Object.entries(step.with ?? {}).map(([name, value]) => [name, fill(String(value))]);
+        if (!handOver(artifact, Object.fromEntries(options))) outcome = 'failure';
+      }
       const output = join(folder, `output-${name}-${index}`);
       if (step.run) {
         const env = Object.entries(step.env ?? {}).map(([name, value]) => [name, fill(value)]);
@@ -285,20 +383,29 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}) {
     return { result, outputs: outputs(Object.fromEntries(shared)) };
   }
 
-  const contentOf = (name: string) => readFileSync(join(folder, name), 'utf8').trim();
+  function contentOf(name: string) {
+    return readFileSync(join(folder, name), 'utf8').trim();
+  }
   const calls = contentOf('calls')
     .split('\n')
-    .map((line) => {
+    .filter(Boolean)
+    .map((line, index) => {
       const [, second, key, command] = /^(\d+)\t(.*?)\t(.*)$/.exec(line)!;
-      return { second: Number(second), key: key === 'key', command: command! };
+      return { second: Number(second), key: key === 'key', command: command!, job: callers[index]! };
     });
-  const results = Object.values(jobs).map(({ result }) => result);
+  const results = jobsOf(workflow).map(([name]) => jobs[name]!.result);
   const { branches, pullRequests }: GitHub = JSON.parse(contentOf('github.json'));
   return {
     result: (['cancelled', 'failure'] as const).find((result) => results.includes(result)) ?? 'success',
     // Of each job, in the order of the workflow.
     results,
+    jobs,
     outcomes,
+    // The release that each start of the browser tests had in its data.
+    testedReleases: contentOf('tested-releases').split('\n').filter(Boolean),
+    // Each build has its own number.
+    testedBuilds: contentOf('tested-builds').split('\n').filter(Boolean),
+    uploadedBuild: contentOf('uploaded-build'),
     actions,
     printed,
     errors,

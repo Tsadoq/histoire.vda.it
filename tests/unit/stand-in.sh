@@ -58,13 +58,34 @@ case "$command" in
   'sleep '*) echo $((clock + $1)) > clock ;;
   'date +%s') echo "$clock" ;;
   'date'*) stop 'not known here' ;;
-  'uv '*) [[ -e uv-installed ]] || stop 'not installed' ;;
+  'uv '*)
+    [[ -e uv-installed ]] || stop 'not installed'
+    if [[ "$command" == 'uv run data/build.py' ]]; then
+      release=$RELEASE_IN_BUILD
+      [[ ! -e data-built ]] || release=${LATER_RELEASE:-$release}
+      touch data-built
+      mkdir -p public/data
+      echo "{\"release\": \"$release\"}" > public/data/release.json
+    fi
+    ;;
+  # The browser tests compare the pages with the data beside them.
+  'npm run build' | 'npm run test:component'* | 'npm run test:e2e'*)
+    release=$(jq --raw-output --exit-status .release public/data/release.json) || stop 'no data'
+    [[ "$command" == 'npm run build' ]] || echo "$release" >> tested-releases
+    # With an address, no build is made.
+    if [[ -z "$SITE_URL" ]]; then
+      mkdir -p dist
+      echo "$release build $(wc -l < calls | tr -d ' ')" > dist/build
+      [[ "$command" == 'npm run build' ]] || cat dist/build >> tested-builds
+    fi
+    ;;
   'git rev-parse HEAD^{tree}') echo "$TREE" ;;
   'npx wrangler versions list'*' --json'*) jq 'sort_by(.metadata.created_on)[-10:]' versions.json ;;
   'npx wrangler deployments status'*' --json'*)
     jq --null-input --arg id "$(< online)" '{versions: [{version_id: $id, percentage: 100}]}'
     ;;
   'npx wrangler versions upload '*)
+    cp dist/build uploaded-build || stop 'no build'
     shift 3
     while [[ $# -gt 0 ]]; do
       case "$1" in
@@ -90,7 +111,9 @@ case "$command" in
   'gh api '*)
     path=${2#/}
     run=${path#"repos/$GITHUB_REPOSITORY/actions/runs/"}
-    if [[ $# -gt 2 ]]; then
+    if [[ "$run" == "$GITHUB_RUN_ID/jobs?per_page=100" && $# == 4 && "$3" == --jq ]]; then
+      jq '{total_count: length, jobs: .}' machines.json | jq --raw-output "$4"
+    elif [[ $# -gt 2 ]]; then
       node "$GITHUB_STAND_IN" "${@:2}"
     elif [[ "$path" == repos/Tsadoq/aosta-valley-toponyms/releases/latest ]]; then
       echo "{\"tag_name\": \"v$NEWEST_RELEASE\"}"

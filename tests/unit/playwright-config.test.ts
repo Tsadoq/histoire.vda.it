@@ -35,3 +35,13 @@ test.each([undefined, ''])('the browser tests make a local build when SITE_URL i
   expect(config.webServer).toMatchObject({ command: expect.stringContaining('npm run build') });
   expect(config.retries).toBe(0);
 });
+
+// GitHub Actions sets CI to true. On a computer, `test.only` is there to be used.
+test.each([
+  ['true', true],
+  [undefined, false],
+])('a forgotten test.only stops the browser tests when CI is %j: %j', async (ci, stops) => {
+  vi.stubEnv('CI', ci);
+
+  expect((await configWith(undefined)).forbidOnly).toBe(stops);
+});

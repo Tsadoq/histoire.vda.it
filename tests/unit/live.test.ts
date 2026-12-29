@@ -41,9 +41,19 @@ test('a new build goes online only after everything that a pull request has to p
   const inPullRequest = runWorkflow(pullRequest, { newestRelease });
   const { result, online, commands } = runWorkflow(live, { newestRelease });
 
-  expect(inPullRequest.commands).toContainEqual(expect.stringMatching(/^npm run test:e2e @ https:/));
+  // There, several machines prepare themselves and share the browser tests.
+  const preparation = /^(npm ci( --ignore-scripts)?|npx playwright install .*)$/;
+  const whole = inPullRequest.commands.map((command) => command.replace(/ -- --shard=\S+/, ''));
+  const checks = [...new Set(whole)].filter((command) => !preparation.test(command));
+  expect(checks).toContainEqual(expect.stringMatching(/^npm run test:e2e @ https:/));
   expect({ result, online }).toEqual({ result: 'success', online: uploaded });
-  expect(commands).toEqual([...inPullRequest.commands, deploy(uploaded), smokeTests]);
+  expect(commands).toEqual([
+    'npm ci',
+    'npx playwright install --with-deps chromium webkit',
+    ...checks,
+    deploy(uploaded),
+    smokeTests,
+  ]);
 });
 
 // The page of the version before carries the same tree, so only the release tells the two apart.
@@ -239,13 +249,19 @@ test('the workflow runs on main, one switch at a time, and only the job without 
 });
 
 test('the actions are those of the pull request, and an old run that is started again takes the newest main', () => {
-  const actions = (workflow: any) => stepsOf(workflow).filter(({ uses }) => uses);
-  const [checkout, ...others] = actions(live).map(({ if: _, ...step }) => step);
-  const [checkoutInPullRequest, ...othersInPullRequest] = actions(pullRequest);
+  const inPullRequest = Object.values<any>(pullRequest.jobs)
+    .flatMap(({ steps }) => steps)
+    // One machine has nothing to hand over.
+    .filter(({ uses }) => uses && !/^actions\/(upload|download)-artifact@/.test(uses));
+  const isCheckout = ({ uses }: any) => uses.startsWith('actions/checkout@');
+  const [checkout, ...others] = stepsOf(live)
+    .filter(({ uses }) => uses)
+    .map(({ if: _, ...step }) => step);
 
-  expect(checkout).toEqual({
-    uses: checkoutInPullRequest!.uses,
-    with: { 'persist-credentials': false, ref: 'main' },
-  });
-  expect(others).toEqual(othersInPullRequest);
+  const checkouts = new Set(inPullRequest.filter(isCheckout).map(({ uses }) => uses));
+  expect([...checkouts]).toEqual([checkout!.uses]);
+  expect(checkout!.with).toEqual({ 'persist-credentials': false, ref: 'main' });
+  // Each in one version and with the same options on every machine, in any order.
+  const different = new Set(inPullRequest.filter((step) => !isCheckout(step)).map((step) => JSON.stringify(step)));
+  expect(others.map((step) => JSON.stringify(step)).sort()).toEqual([...different].sort());
 });

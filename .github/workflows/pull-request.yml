@@ -10,40 +10,90 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # Once for all jobs: a dataset release that comes out during the run must not reach only some of them.
+  data:
     runs-on: ubuntu-24.04
-    # Up to ten of them wait for Claude in the last step.
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      # For the last step, which signs in to Claude as this workflow. GitHub gives it to a whole job, never to one step.
-      id-token: write
+    timeout-minutes: 10
     steps:
       # Takes the merge with the target branch, which holds the same files later only if the pull request is up to date.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # With the commit before the merge, so that the last step can tell what the pull request changes.
+          # With the commit before the merge, so that the job `look` can tell what the pull request changes.
           fetch-depth: 2
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: npm
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - &uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.13.1
           python-version: "3.14"
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-
       - run: uv run data/build.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: data
+          path: public/data/
 
+  code:
+    needs: data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - *uv
+      - run: npm ci
+      - &data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: data
+          path: public/data/
       - run: npm run check
       - run: npm test
       - run: uv run pytest
 
-      # Also makes the build in `dist/` that is uploaded below.
-      - run: npm run test:component
+  component:
+    needs: data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      # One run shows the faults of all parts.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - *data
+      - run: npm run test:component -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+      # For `upload`: the build that this part has just tested.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.part == 1
+        with:
+          name: dist
+          path: dist/
+
+  upload:
+    needs: [code, component]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      url: ${{ steps.upload.outputs.url }}
+    steps:
+      - *checkout
+      - *node
+      # Without the install scripts of the packages: this job gets the key to Cloudflare.
+      - run: npm ci --ignore-scripts
+      - *data
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
 
       - name: Upload the tested build
         id: upload
@@ -53,19 +103,74 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
         run: bash scripts/upload.sh
 
+      # These tests open no browser.
       - run: npm run test:smoke
         env:
           SITE_URL: ${{ steps.upload.outputs.url }}
-      - run: npm run test:e2e
+
+  e2e:
+    needs: upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - *data
+      - run: |
+          # GitHub empties an output that looks like a secret, and without an address the tests would use a local build.
+          : "${SITE_URL:?}"
+          npm run test:e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
         env:
-          SITE_URL: ${{ steps.upload.outputs.url }}
+          SITE_URL: ${{ needs.upload.outputs.url }}
+
+  look:
+    needs: [upload, e2e]
+    runs-on: ubuntu-24.04
+    # Up to ten of them wait for Claude.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # To sign in to Claude as this workflow. GitHub gives it to a whole job, never to one step.
+      id-token: write
+    steps:
+      - *checkout
+      - *node
+      # Without the install scripts of the packages: this job may sign in to Claude.
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
 
       # A fault that two looks report or a page that does not open makes it red; a spent limit or a service that fails does not.
       - name: Let Claude look at the changed pages
         run: node scripts/inspect.ts
         env:
-          SITE_URL: ${{ steps.upload.outputs.url }}
+          SITE_URL: ${{ needs.upload.outputs.url }}
           ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
           ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
           ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
           ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+
+  # The check that `main` requires. GitHub skips a job when one before it did not pass, and lets a skipped check
+  # through: so this job always runs.
+  test:
+    needs: look
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Check that every job before passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "${{ needs.look.result }}" == success ]]
+          # GitHub can count a job with several parts as passed although one part never got a machine, or failed and was
+          # not started again with the others (https://github.com/orgs/community/discussions/211624): so ask for each.
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq \
+            '[.jobs[] | select(.name != "look" and .name != "test").conclusion] | length > 0 and all(. == "success")')" == true ]]
