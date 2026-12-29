@@ -90,7 +90,7 @@ const cardOf = (page: Page, id: string) =>
   page.getByRole('main').getByRole('region', { name: nameOf(id), exact: true });
 const viewsOf = (card: Locator, language: Language = 'it') =>
   card.getByRole('group', { name: texts[language].names.card.views.label, exact: true });
-const viewOf = (card: Locator, view: 'explanation' | 'related', language: Language = 'it') =>
+const viewOf = (card: Locator, view: 'explanation' | 'related' | 'cut', language: Language = 'it') =>
   viewsOf(card, language).getByRole('button', { name: texts[language].names.card.views[view], exact: true });
 /** The names that the card lists. */
 const listedIn = (card: Locator) => card.locator('.related-names').getByRole('listitem');
@@ -508,33 +508,36 @@ test('the related names stay in view when the filter changes its form or its val
   await expectInView(page, all, 12);
 });
 
-test('a panel that closes gives the related names their room again, but leaves the map where the visitor moved it', async ({ page }) => {
-  test.skip(page.viewportSize()!.width <= 860, 'a panel covers a phone');
-  const card = await open(page, montClapier);
-  await viewOf(card, 'related').click();
-  await expectListed(card, itsRelatives);
-  const settled = async () => {
-    await settle(page);
-    return matrixOf(page);
-  };
-  const alone = await settled();
+for (const [view, what] of [['related', 'related names their'], ['cut', 'cut its']] as const) {
+  test(`a panel that closes gives the ${what} room again, but leaves the map where the visitor moved it`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width <= 860, 'a panel covers a phone');
+    const card = await open(page, montClapier);
+    await viewOf(card, view).click();
+    if (view === 'related') await expectListed(card, itsRelatives);
+    else await expect(card.getByRole('slider')).toBeVisible();
+    const settled = async () => {
+      await settle(page);
+      return matrixOf(page);
+    };
+    const alone = await settled();
 
-  await openerOf(page).click();
-  await expect(panelOf(page)).toBeVisible();
-  await expect.poll(settled).not.toEqual(alone);
-  await page.keyboard.press('Escape');
-  await expect.poll(settled).toEqual(alone);
+    await openerOf(page).click();
+    await expect(panelOf(page)).toBeVisible();
+    await expect.poll(settled).not.toEqual(alone);
+    await page.keyboard.press('Escape');
+    await expect.poll(settled).toEqual(alone);
 
-  await openerOf(page).click();
-  await expect.poll(settled).not.toEqual(alone);
-  const beside = await settled();
-  await page.getByRole('button', { name: mapWords.closer, exact: true }).click();
-  await expect.poll(settled).not.toEqual(beside);
-  const moved = await settled();
-  await page.keyboard.press('Escape');
-  await expect(panelOf(page)).toHaveCount(0);
-  expect(await settled()).toEqual(moved);
-});
+    await openerOf(page).click();
+    await expect.poll(settled).not.toEqual(alone);
+    const beside = await settled();
+    await page.getByRole('button', { name: mapWords.closer, exact: true }).click();
+    await expect.poll(settled).not.toEqual(beside);
+    const moved = await settled();
+    await page.keyboard.press('Escape');
+    await expect(panelOf(page)).toHaveCount(0);
+    expect(await settled()).toEqual(moved);
+  });
+}
 
 test('a filter value that covers none of the related names leaves the map where the visitor moved it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -552,6 +555,31 @@ test('a filter value that covers none of the related names leaves the map where 
   await settle(page);
   expect(await matrixOf(page)).toEqual(before);
 });
+
+for (const view of ['related', 'cut'] as const) {
+  test(`a list that leaves no room beside the card leaves the map where the visitor moved it (${view})`, async ({ page }) => {
+    test.skip(page.viewportSize()!.width > 860, 'one size of each browser is enough');
+    await page.setViewportSize({ width: 844, height: 390 });
+    const card = await open(page, montClapier);
+    await viewOf(card, view).click();
+    await expect(card).toHaveAttribute('data-view', view);
+    await settle(page);
+    const before = await matrixOf(page);
+    await page.getByRole('button', { name: mapWords.closer, exact: true }).click();
+    await settle(page);
+    const moved = await matrixOf(page);
+    expect(moved).not.toEqual(before);
+
+    await openerOf(page).click();
+    await expect(panelOf(page)).toBeVisible();
+    await settle(page);
+    expect(await matrixOf(page), 'with the list').toEqual(moved);
+    await page.keyboard.press('Escape');
+    await expect(panelOf(page)).toHaveCount(0);
+    await settle(page);
+    expect(await matrixOf(page), 'without the list').toEqual(moved);
+  });
+}
 
 for (const [width, height] of [[320, 568], [360, 640], [390, 844]] as const) {
   test(`at ${width}x${height} the related names take the place of the filter as a sentence`, async ({ page }) => {

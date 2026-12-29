@@ -283,9 +283,9 @@ main:has(.list-panel) {
   }
 }
 
-/* The sentence and the card would leave the related names no room on the map. */
+/* The sentence and the card would leave the related names or the cut no room on the map. */
 @media (max-width: 860px) {
-  main:has(.card[data-view='related']) .sentence-area {
+  main:has(.card:not([data-view='explanation'])) .sentence-area {
     visibility: hidden;
   }
 }

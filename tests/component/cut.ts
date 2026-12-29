@@ -12,6 +12,12 @@ export const bestDirectionAt = (place: Place) => bestDirection(surface, place, 0
 const groundBeside = ({ x, y }: Place, direction: number, right: number) =>
   surface.height(x + Math.cos(direction) * right, y - Math.sin(direction) * right) / metre;
 
+/** From where the camera looks, in radians; 0 is from the south, a quarter turn is from the east. */
+export async function azimuthOf(page: Page) {
+  const matrix = await matrixOf(page);
+  return Math.atan2(-matrix[3]!, -matrix[11]!);
+}
+
 /** How steeply the camera looks down, in radians. */
 export const pitchOf = async (page: Page) => Math.asin(-(await matrixOf(page))[7]!);
 

@@ -1,7 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Language } from '../languages';
-import type { NamesMap } from '../map/map';
 import { written } from '../number';
 import type { Texts } from '../texts';
 import CloseButton from './CloseButton';
@@ -19,8 +18,6 @@ interface Props {
   names: {
     id: string[];
     name: string[];
-    x: (number | null)[];
-    y: (number | null)[];
     kind: number[];
     height: (number | null)[];
     status: number[];
@@ -29,17 +26,21 @@ interface Props {
   };
   texts: Pick<Texts, 'names' | 'themes' | 'kinds' | 'languageGroups' | 'noPoint'>;
   language: Language;
-  /** Missing until the map has loaded. */
-  hasGround?: NamesMap['hasGround'];
+  /** Whether the terrain reaches the open name. Missing without a position, and until the map has loaded. */
+  hasGround?: boolean;
+  /** What the view of the cut shows, where the ground can be opened. */
+  cut?: ComponentChildren;
   /** What the view of the related names shows. */
   children?: ComponentChildren;
 }
 
 /** The card of the open name. Without one it shows nothing. */
 export default function Card(props: Props) {
-  const { state, names, texts } = props;
+  const { state, names, texts, cut } = props;
   const [now, setNow] = useState(state.get);
   const { name: id } = now;
+  // The map can go while the cut is open, and a step back can ask for one that is not there.
+  const view = now.view === 'cut' && !cut ? 'explanation' : now.view;
   const section = useRef<HTMLElement>(null);
   /** What had the focus before the card opened. */
   const before = useRef<HTMLElement>(null);
@@ -80,9 +81,9 @@ export default function Card(props: Props) {
       style={{ '--longest-word': Math.max(...name.split(/[ -]/).map((word) => word.length)) }}
       aria-label={name}
       tabIndex={-1}
-      data-view={now.view}
+      data-view={view}
     >
-      <OpenCard key={id} row={row} now={now} {...props} />
+      <OpenCard key={id} row={row} now={{ ...now, view }} {...props} />
       <CloseButton label={texts.names.close} onClick={close} />
     </section>
   );
@@ -103,9 +104,9 @@ interface OpenProps extends Props {
   now: State;
 }
 
-const views = ['explanation', 'related'] as const;
+const views = ['explanation', 'related', 'cut'] as const;
 
-function OpenCard({ row, now, state, names, texts, language, hasGround, children }: OpenProps) {
+function OpenCard({ row, now, state, names, texts, language, hasGround, cut, children }: OpenProps) {
   const { explanation: number, view } = now;
   const { explanations, hasFailed, tryAgain } = useExplanations(names.id[row]!, language);
   const kind = names.words.kind[names.kind[row]!]!;
@@ -115,7 +116,7 @@ function OpenCard({ row, now, state, names, texts, language, hasGround, children
   return (
     <div class="card-content">
       <div class="card-views" role="group" aria-label={card.views.label}>
-        {views.map((each) => (
+        {views.filter((each) => each !== 'cut' || cut).map((each) => (
           <button
             key={each}
             aria-pressed={each === view}
@@ -137,9 +138,10 @@ function OpenCard({ row, now, state, names, texts, language, hasGround, children
         name={names.name[row]!}
         text={card.oldWord}
       />
+      {view === 'cut' && cut}
+      <Height names={names} row={row} text={texts.names.cut.height} language={language} now={now} />
       {/* Hidden and not taken away, so that it comes back as the visitor left it. */}
       <div hidden={view !== 'explanation'}>
-        <Height names={names} row={row} text={texts.names.cut.height} language={language} />
         <Reason names={names} row={row} texts={texts} hasGround={hasGround} />
         <div aria-live="polite">
           {explanations && (
@@ -161,22 +163,25 @@ function OpenCard({ row, now, state, names, texts, language, hasGround, children
   );
 }
 
-/** Nothing for water, mostly streams and glaciers without a single height, and where the position is not exact. */
-function Height({ names, row, text, language }: Pick<Props, 'names' | 'language'> & { row: number; text: string }) {
+/**
+ * Nothing for water, mostly streams and glaciers without a single height. Where the position is not exact, only the view
+ * of the cut shows it.
+ */
+function Height({ names, row, text, language, now: { view } }: Pick<OpenProps, 'names' | 'row' | 'language' | 'now'> & { text: string }) {
   const { height, status, kind, words } = names;
-  const isExact = words.status[status[row]!] === 'located' && words.kind[kind[row]!] !== 'water';
+  const isExact = words.status[status[row]!] === 'located';
+  const isShown = words.kind[kind[row]!] !== 'water' && (view === 'cut' || (view === 'explanation' && isExact));
   // `names.json` has 0 for a place outside the terrain.
-  return isExact && height[row] ? (
+  return isShown && height[row] ? (
     <p class="card-height">{text.replace('{height}', written(language, height[row]))}</p>
   ) : null;
 }
 
 /** Says why the name has no point, or else why the ground cannot be opened there. */
 function Reason({ names, row, texts, hasGround }: Pick<OpenProps, 'names' | 'row' | 'texts' | 'hasGround'>) {
-  const { x, y, status, words } = names;
+  const { status, words } = names;
   const noPoint: Record<string, string> = texts.noPoint;
-  const isOutside = () => hasGround?.(x[row]!, y[row]!) === false;
-  const reason = noPoint[words.status[status[row]!]!] ?? (isOutside() && texts.names.cut.outside);
+  const reason = noPoint[words.status[status[row]!]!] ?? (hasGround === false && texts.names.cut.outside);
   return reason ? <p class="card-note">{reason}</p> : null;
 }
 

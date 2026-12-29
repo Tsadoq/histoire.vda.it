@@ -248,6 +248,17 @@ test('a step during a flight ends with the shift to which the flight was going',
   expect(view()).toMatchObject({ right: 0, down: 0 });
 });
 
+test('a flight that asks for less goes on to where the one before was going', () => {
+  const { fly, view } = open(onPlain);
+  motion = 'no-preference';
+  fly({ x: 560, y: 180, distance: 200, azimuth: 1, pitch: 1.3, right: -180, down: -230 });
+  now = 100;
+  view();
+  fly({ azimuth: 1.2 }, 400);
+  now = 1000;
+  expect(view()).toMatchObject({ x: 560, y: 180, distance: 200, azimuth: 1.2, pitch: 1.3, right: -180, down: -230 });
+});
+
 test('a flight goes straight there, the short way round, and asks for frames until it lands', () => {
   const { changed, fly, view } = open({ ...onPlain, azimuth: 2.5 });
   motion = 'no-preference';

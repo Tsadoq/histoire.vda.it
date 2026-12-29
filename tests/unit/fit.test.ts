@@ -46,8 +46,9 @@ function open({ size, part }: { size: { width: number; height: number }; part: P
     part,
     lens,
     farthest: 2 * start.view.distance,
-    fit: (places: readonly Place[]) =>
-      fitPlaces(places.map(([x, y]) => ({ x, y, height: surface.height(x, y) })), part, { camera, lens, size }),
+    fit: (places: readonly Place[], side?: { azimuth: number; pitch: number }) =>
+      fitPlaces(places.map(([x, y]) => ({ x, y, height: surface.height(x, y) })), part, { camera, lens, size }, side),
+    spotsOf: (places: readonly Place[]) => places.map((place) => spotOf(camera.viewAt(0), place)),
     /** Which of the places a flight there leaves out of the part, or too close to its edge for their points. */
     hiddenAfter(goal: Goal, places: readonly Place[]) {
       camera.fly(goal, 0, farthestForAll);
@@ -82,13 +83,25 @@ for (const [screen, setting] of Object.entries(screens)) {
     });
   }
 
-  test(`${screen}: the camera looks at a place in the middle of the part, with the north above`, () => {
-    const { camera, fit, lens, part } = open(setting, { azimuth: 2, right: 90, down: -60 });
-    camera.fly(fit(groups['from the west to the east']!));
-    const view = camera.viewAt(0);
-    expect(view.azimuth).toBe(0);
-    expect(lens.x + view.right).toBeCloseTo((part.left + part.right) / 2);
-    expect(lens.y + view.down).toBeCloseTo((part.top + part.bottom) / 2);
+  test(`${screen}: the places stand in the middle of the part, with the north above`, () => {
+    const { camera, fit, part, spotsOf } = open(setting, { azimuth: 2, right: 90, down: -60 });
+    for (const places of [groups['from the west to the east']!, groups['from the north to the south']!]) {
+      camera.fly(fit(places));
+      expect(camera.viewAt(0).azimuth).toBe(0);
+      const spots = spotsOf(places);
+      const middle = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
+      expect(middle(spots.map(({ x }) => x))).toBeCloseTo((part.left + part.right) / 2);
+      expect(middle(spots.map(({ y }) => y))).toBeCloseTo((part.top + part.bottom) / 2);
+    }
+  });
+
+  test(`${screen}: from another side the places show too, from as close as they can`, () => {
+    const { camera, fit, hiddenAfter } = open(setting);
+    const [side, places] = [{ azimuth: 2, pitch: 1.1 }, groups['from the south-west to the north-east']!];
+    const goal = fit(places, side);
+    expect(hiddenAfter(goal, places)).toEqual([]);
+    expect(camera.viewAt(0)).toMatchObject(side);
+    expect(hiddenAfter({ ...goal, distance: goal.distance! * 0.85 }, places)).not.toEqual([]);
   });
 
   test(`${screen}: places too far apart give the farthest view`, () => {

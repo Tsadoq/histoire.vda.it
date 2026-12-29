@@ -53,7 +53,7 @@ export async function show(language: Language, given: Partial<State>, places: Ma
   const place = document.createElement('div');
   place.style.display = 'contents';
   document.querySelector('.map-credit')!.before(place);
-  render(h(Card, { state, names, texts: texts[language], language }), place);
+  render(h(Card, { state, names, texts: texts[language], language, cut: 'Cut' }), place);
 }
 
 export const { get, set } = state;

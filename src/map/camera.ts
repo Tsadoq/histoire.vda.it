@@ -4,7 +4,7 @@ import { nearShare, type Lens, type View } from './view';
 /** On the canvas, in CSS pixels. */
 export type Point = readonly [x: number, y: number];
 
-/** Where to fly; the height follows from the place. */
+/** Where to fly; the height follows from the place. What is left out stays, or goes on to where a flight is going. */
 export type Goal = Partial<Omit<View, 'height'>>;
 
 export interface Step {
@@ -145,7 +145,7 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
   const fly = (goal: Goal, duration = 1100, most = farthest) => {
     isMoved = true;
     follow();
-    const to = settle({ ...view, ...goal }, most);
+    const to = settle({ ...(flight?.to ?? view), ...goal }, most);
     flight = undefined;
     if (isSame(to, view) || matchMedia('(prefers-reduced-motion: reduce)').matches) return show(to);
     // The short way round.
@@ -212,7 +212,6 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
       const [east, south] = groundAt(clear(from), move);
       fly(
         {
-          ...from,
           x: from.x + east,
           y: from.y + south,
           distance: from.distance / closer,

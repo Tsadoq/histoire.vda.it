@@ -1,6 +1,6 @@
 import { farthestForAll, type Camera, type Goal } from './camera';
 import { project, type Spot } from './points';
-import { matrixOf, type Lens } from './view';
+import { matrixOf, type Lens, type View } from './view';
 
 /** A part of the canvas, in CSS pixels from its upper left corner. */
 export interface Part {
@@ -20,31 +20,43 @@ interface Setting {
 const room = 24;
 /** So much of the valley shows at least, in map units, also around places that are close together. */
 const narrowest = 90;
-const pitch = 0.82;
 
+const middleOf = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
 const isInside = (at: number, from: number, to: number) => at >= from + room && at <= to - room;
 
-/** Finds the closest view from the south that has all the places in a part of the canvas, or else the farthest one. */
-export function fitPlaces(places: readonly Spot[], part: Part, { camera, lens, size }: Setting): Goal {
-  const middleOf = (values: number[]) => (Math.min(...values) + Math.max(...values)) / 2;
-  const goal = {
-    x: middleOf(places.map(({ x }) => x)),
-    y: middleOf(places.map(({ y }) => y)),
-    azimuth: 0,
-    pitch,
-    right: middleOf([part.left, part.right]) - lens.x,
-    down: middleOf([part.top, part.bottom]) - lens.y,
+/**
+ * Finds the closest view from a side, the south unless told, that has all the places in a part of the canvas, or else
+ * the farthest one.
+ */
+export function fitPlaces(
+  places: readonly Spot[],
+  part: Part,
+  { camera, lens, size }: Setting,
+  side: Pick<View, 'azimuth' | 'pitch'> = { azimuth: 0, pitch: 0.82 },
+): Goal {
+  const middle = { x: middleOf(places.map(({ x }) => x)), y: middleOf(places.map(({ y }) => y)), ...side };
+
+  /** Where the places are on the screen, also outside the canvas, and nothing for one behind the camera. */
+  const look = (goal: Goal) => {
+    // The camera has limits, and mountains lift it.
+    const view = camera.viewOf(goal, farthestForAll);
+    const picture = { matrix: matrixOf(view, lens, size.width, size.height), ...size, radius: Infinity };
+    return { distance: view.distance, spots: places.map((place) => project(place, picture) ?? ([NaN, NaN] as const)) };
   };
 
   const first = (narrowest * lens.focal) / Math.max(1, part.right - part.left);
   for (let distance = Math.max(1, first); ; distance *= 1.03) {
-    // The camera has limits, and mountains lift it.
-    const view = camera.viewOf({ ...goal, distance }, farthestForAll);
-    const picture = { matrix: matrixOf(view, lens, size.width, size.height), ...size, radius: 0 };
-    const isInPart = (place: Spot) => {
-      const at = project(place, picture);
-      return at && isInside(at[0], part.left, part.right) && isInside(at[1], part.top, part.bottom);
+    const { spots } = look({ ...middle, distance, right: 0, down: 0 });
+    // High ground stands far above the place looked at, so what shows comes to the middle and not that place.
+    const goal = {
+      ...middle,
+      distance,
+      right: middleOf([part.left, part.right]) - middleOf(spots.map(([across]) => across)) || 0,
+      down: middleOf([part.top, part.bottom]) - middleOf(spots.map(([, down]) => down)) || 0,
     };
-    if (places.every(isInPart) || view.distance < distance) return { ...goal, distance };
+    const seen = look(goal);
+    const isInPart = ([across, down]: readonly [number, number]) =>
+      isInside(across, part.left, part.right) && isInside(down, part.top, part.bottom);
+    if (seen.spots.every(isInPart) || seen.distance < distance) return goal;
   }
 }

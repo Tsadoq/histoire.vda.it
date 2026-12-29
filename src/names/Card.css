@@ -62,6 +62,20 @@ main:has(.sentence-list, .over-card) .card {
   box-shadow: var(--chosen-edge);
 }
 
+/* Kept in one row, because a second one would take room from what the view shows. */
+@container (max-width: 23.5rem) {
+  .card-views {
+    width: 100%;
+    max-width: calc(100% - 28px);
+  }
+
+  .card-views button {
+    flex: auto;
+    padding: 0 3px;
+    font-size: 0.875rem;
+  }
+}
+
 .card h2 {
   /* Leaves room for the button that closes the card. */
   padding-right: 34px;

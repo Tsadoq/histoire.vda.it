@@ -11,6 +11,7 @@ import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
 import Card from './Card';
 import { openColours } from './colours';
+import CutView from './CutView';
 import FilterButtons from './FilterButtons';
 import FilterForm from './FilterForm';
 import FilterSentence from './FilterSentence';
@@ -129,6 +130,12 @@ export default function App({ language, texts, values }: Props) {
   const { related } = found;
   // A related name opens in the same view, from the map and from the card.
   choose.current = (name) => opened?.state.set({ name, ...(related?.names.includes(name) && { view: 'related' }) });
+
+  /** Missing without a position. */
+  const openName = onMap?.find(({ id }) => id === now?.name);
+  const hasGround = openName && camera.current?.hasGround(openName.x, openName.y);
+  const canCut = !!hasGround && map !== 'notAvailable';
+
   useEffect(() => {
     if (map !== 'drawn' || !now) return;
     const { names } = opened!;
@@ -138,10 +145,11 @@ export default function App({ language, texts, values }: Props) {
       .filter(({ id }) => shown.has(id))
       .map((point) => ({ ...point, colour: colours.of(valuesOf(names, point.row)[now.colourBy]) }));
     const isFiltered = groups.some((group) => now[group].length > 0);
+    const viewUsesMap = (!!now.name && now.view === 'related') || (canCut && now.view === 'cut');
     camera.current?.show(markRelated(points, now.name, related, isFiltered), now.name);
-    camera.current?.mute(isFiltered || (!!now.name && now.view !== 'explanation'));
-  }, [map, onMap, now, related]);
-  useRelatedOnMap(map === 'drawn' ? camera.current : undefined, onMap, now, related);
+    camera.current?.mute(isFiltered || viewUsesMap);
+  }, [map, onMap, now, related, canCut]);
+  useRelatedOnMap(map === 'drawn' ? camera.current : undefined, onMap, now?.name, related);
 
   useEffect(() => {
     // A panel that the visitor has opened in the meantime stays.
@@ -217,7 +225,8 @@ export default function App({ language, texts, values }: Props) {
           {...opened}
           language={language}
           texts={{ ...values, names: texts }}
-          hasGround={camera.current?.hasGround}
+          hasGround={hasGround}
+          cut={canCut && <CutView map={camera.current!} name={openName!} texts={texts.cut} />}
         >
           <RelatedNames
             {...found}

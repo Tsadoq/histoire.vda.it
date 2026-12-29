@@ -11,7 +11,7 @@ import { buildGround, type Ground } from './ground';
 import { readHeights } from './heights';
 import { listen } from './input';
 import { createLabels } from './labels';
-import { createPoints, nameAt, placeNames, sightOf, type Places, type ShownName, type Sight } from './points';
+import { createPoints, nameAt, placeNames, sightOf, type Places, type ShownName, type Sight, type Spot } from './points';
 import { createSurface, groundOf, type Place, type Surface } from './surface';
 import { createTerrain, type Pictures } from './terrain';
 import { smallScreen, startLens, starts } from './view';
@@ -78,6 +78,8 @@ export interface NamesMap extends Camera {
    * takes the best one, on the side that is closer to the present view.
    */
   openCut(place: Place, direction?: number): number;
+  /** Flies to where the whole wall of the cut shows in a part of the canvas, seen from its front. */
+  faceCut(part: Part): void;
   closeCut(): void;
 }
 
@@ -221,6 +223,8 @@ export async function startMap(
     standing = places.filter(({ ground, height }) => openedSurface.height(...ground) >= height);
     changed();
   };
+  const flyToFit = (spots: readonly Spot[], part: Part, side?: Parameters<typeof fitPlaces>[3]) =>
+    camera.fly(fitPlaces(spots, part, { camera, lens: lens(), size: size() }, side), undefined, farthestForAll);
   return {
     ...camera,
     hasGround: (x, y) => surface.height(x, y) > 0,
@@ -238,7 +242,7 @@ export async function startMap(
     flyToAll(places, part) {
       if (!places.length) return;
       const spots = places.map((place) => ({ ...place, height: groundOf(surface, place).height }));
-      camera.fly(fitPlaces(spots, part, { camera, lens: lens(), size: size() }), undefined, farthestForAll);
+      flyToFit(spots, part);
     },
 
     mute(next) {
@@ -250,6 +254,10 @@ export async function startMap(
       cut = buildCut(surface, place, direction);
       showStanding();
       return direction;
+    },
+
+    faceCut(part) {
+      if (cut) flyToFit(cut.edges, part, { azimuth: cut.direction, pitch: 0.34 });
     },
 
     closeCut() {

@@ -10,6 +10,7 @@ import {
   lose,
   openMapAlone,
   restore,
+  sentOf,
   settle,
   spotOf,
   spotsOf,
@@ -30,8 +31,6 @@ const combal = { x: 59.9, y: 251.7 };
 /** Looks at a place from this direction; by default so low that the ground in front hides it. */
 const lookAt = (page: Page, { x, y }: Place, azimuth: number, distance = 120, pitch = 0.5) =>
   fly(page, { x, y, azimuth, distance, pitch });
-
-const sentOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.sent);
 
 /** Opens the ground at a place, in the best direction unless one is given, and returns the direction. */
 async function openCut(page: Page, { x, y }: Place, direction?: number) {

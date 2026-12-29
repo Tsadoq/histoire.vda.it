@@ -58,6 +58,7 @@ export const followFrames = (page: Page) =>
 
 export const matrixOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.matrix);
 export const framesOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.frames);
+export const sentOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.sent);
 
 /** Waits until the map draws no further frames. */
 export const settle = (page: Page) =>
@@ -70,11 +71,14 @@ export const settle = (page: Page) =>
     }
   });
 
-/** Gives the ground one grey and leaves out the river, so that whatever has a colour was drawn on top. */
-export async function paintGround(page: Page, grey: '#fff' | '#000') {
+/**
+ * Gives the ground one grey and leaves out the river, so that whatever has a colour was drawn on top; or makes all of it
+ * river.
+ */
+export async function paintGround(page: Page, grey: '#fff' | '#000', river: '#fff' | '#000' = '#000') {
   const plain = (background: string) =>
     sharp({ create: { width: 64, height: 64, channels: 3, background } }).png().toBuffer();
-  const pictures = { relief: await plain(grey), river: await plain('#000') };
+  const pictures = { relief: await plain(grey), river: await plain(river) };
   await page.route(/\/(relief|river)\.[^/]*(avif|webp)(\?|$)/, (route) => {
     if (route.request().resourceType() === 'script') return route.fallback();
     const body = route.request().url().includes('/relief.') ? pictures.relief : pictures.river;

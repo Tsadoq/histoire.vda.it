@@ -264,6 +264,23 @@ test('the walls stand around the opened ground, from the floor up to the ground'
   }
 });
 
+test('the edges of the profile go from the floor to the ground, as far as the region goes', () => {
+  // On the border: in this direction half of the wall lies outside.
+  const { edges, floor } = buildCut(surface, { x: 168.4, y: 139.5 }, (130 * Math.PI) / 180);
+  const share = edges.length / buildCut(surface, { x: 500, y: 300 }, 0).edges.length;
+  expect(share).toBeGreaterThan(0.4);
+  expect(share).toBeLessThan(0.7);
+  const upper = edges.filter(({ x, y, height }) => {
+    const ground = surface.height(x, y);
+    expect(ground).toBeGreaterThan(0);
+    return Math.abs(height - Math.max(floor, ground)) < 0.005;
+  });
+  const lower = edges.filter(({ height }) => Math.abs(height - floor) < 0.005);
+  expect(upper.length).toBeGreaterThanOrEqual(edges.length / 2);
+  expect(lower.length).toBeGreaterThanOrEqual(edges.length / 2);
+  expect(new Set([...upper, ...lower]).size).toBe(edges.length);
+});
+
 test('the cut covers the ground from the wall towards the visitor, and none behind or beside it', () => {
   const name = { x: 500, y: 300 };
   for (const direction of [0, 0.7, -2.5]) {

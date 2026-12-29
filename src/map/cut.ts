@@ -1,4 +1,4 @@
-import type { Sight } from './points';
+import type { Sight, Spot } from './points';
 import type { Place, Surface } from './surface';
 import { buildProgram } from './terrain';
 import { metre } from './view';
@@ -21,6 +21,8 @@ export interface Cut extends Place {
   corners: Float32Array;
   /** How many corners belong to the profile; they come first. */
   profileCorners: number;
+  /** Along the upper and the lower edge of the profile, as far as the region goes. */
+  edges: Spot[];
   /** Whether the ground is opened at this place. */
   covers(x: number, y: number): boolean;
 }
@@ -86,6 +88,9 @@ export function buildCut(surface: Surface, { x, y }: Place, direction: number): 
     floor,
     corners: new Float32Array(corners),
     profileCorners,
+    edges: profile
+      .filter(({ height }) => height)
+      .flatMap(({ east, south, height }) => [floor, Math.max(floor, height)].map((height) => ({ x: east, y: south, height }))),
     covers(east, south) {
       const [right, before] = [(east - x) * cos - (south - y) * sin, (east - x) * sin + (south - y) * cos];
       return Math.abs(right) < reach && before > 0 && before < depth;
