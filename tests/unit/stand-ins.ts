@@ -33,6 +33,8 @@ export const mergedPullRequest = {
   laterRelease: '',
   // What GitHub's list of the run's machines says, where it differs from what the workflow is told.
   listed: {},
+  // Whether GitHub's list of the run's machines is empty.
+  listsNone: false,
   online: former,
   versions: [
     version(former, '08:10', '70/attempts/1', otherTree),
@@ -185,6 +187,7 @@ export const pullRequest = read('pull-request.yml');
 export const live = read('live.yml');
 
 interface Job {
+  name?: string;
   needs?: string | string[];
   if?: string;
   strategy?: { 'fail-fast'?: boolean; 'max-parallel'?: number; matrix: Record<string, unknown[]> };
@@ -276,7 +279,7 @@ function handOver(action: string, options: Record<string, string>) {
  * does not run: it has that result.
  */
 export function runWorkflow(workflow: any, changes: Partial<World> = {}, ended: Record<string, Outcome> = {}) {
-  const { token, releaseInBuild, listed } = prepare(changes);
+  const { token, releaseInBuild, listed, listsNone } = prepare(changes);
   const github = { token: 'token', repository: 'Tsadoq/histoire.vda.it', ref: 'refs/heads/main' };
   const secrets = { CLOUDFLARE_ACCOUNT_ID: 'account', CLOUDFLARE_API_TOKEN: token, GITHUB_TOKEN: 'token' };
   const jobs: Record<string, JobResult> = {};
@@ -286,10 +289,12 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}, ended: 
   const outcomes: Record<string, Outcome> = {};
   // The job of each call.
   const callers: string[] = [];
-  const machinesSoFar: { name: string; conclusion: Outcome }[] = [];
-  function list(name: string, conclusion: Outcome) {
-    machinesSoFar.push({ name, conclusion: listed[name] ?? conclusion });
-    writeFileSync(join(folder, 'machines.json'), JSON.stringify(machinesSoFar));
+  const machinesSoFar: { job: string; name: string; conclusion: Outcome | null }[] = [];
+  /** Puts a machine on GitHub's list, where it has no conclusion while it runs. */
+  function list(job: string, name: string, conclusion: Outcome | null) {
+    const ended = machinesSoFar.filter((machine) => machine.conclusion);
+    machinesSoFar.splice(0, Infinity, ...ended, { job, name, conclusion: conclusion && (listed[name] ?? conclusion) });
+    writeFileSync(join(folder, 'machines.json'), JSON.stringify(listsNone ? [] : machinesSoFar));
   }
 
   const waiting = new Map(jobsOf(workflow));
@@ -309,20 +314,25 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}, ended: 
     const resultsBefore = () => Object.values(needs).map(({ result }) => result);
     if (ended[name] || !reader({ github, needs }, resultsBefore).holds(job.if)) {
       jobs[name] = { result: ended[name] ?? 'skipped', outputs: outputs() };
-      list(name, jobs[name].result);
+      list(name, job.name ?? name, jobs[name].result);
       return;
     }
     const machines = machinesOf(job);
     const done: JobResult[] = [];
     for (const [index, matrix] of machines.entries()) {
-      const listedName = job.strategy ? `${name} (${Object.values(matrix).join(', ')})` : name;
+      const strategy = { 'job-index': index, 'job-total': machines.length };
+      const values = Object.values(matrix).join(', ');
+      // GitHub lists the name that a job shows, and adds the values of `matrix` to one that does not use them.
+      const listedName = job.name?.includes('${{')
+        ? reader({ github, needs, matrix, strategy }, resultsBefore).fill(job.name)
+        : `${job.name ?? name}${values && ` (${values})`}`;
       if (job.strategy?.['fail-fast'] !== false && done.some(({ result }) => result === 'failure')) {
-        list(listedName, 'cancelled');
+        list(name, listedName, 'cancelled');
         continue;
       }
-      const strategy = { 'job-index': index, 'job-total': machines.length };
+      list(name, listedName, null);
       done.push(runSteps(`${name}-${index}`, job, needs, { matrix, strategy }));
-      list(listedName, done.at(-1)!.result);
+      list(name, listedName, done.at(-1)!.result);
       while (callers.length < contentOf('calls').split('\n').filter(Boolean).length) callers.push(name);
     }
     const worst = (['failure', 'cancelled'] as const).find((result) => done.some((machine) => machine.result === result));
@@ -400,6 +410,7 @@ export function runWorkflow(workflow: any, changes: Partial<World> = {}, ended: 
     // Of each job, in the order of the workflow.
     results,
     jobs,
+    machines: machinesSoFar,
     outcomes,
     // The release that each start of the browser tests had in its data.
     testedReleases: contentOf('tested-releases').split('\n').filter(Boolean),
