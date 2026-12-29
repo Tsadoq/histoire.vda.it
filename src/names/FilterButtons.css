@@ -3,7 +3,7 @@
   top: 68px;
   right: 0;
   left: 0;
-  z-index: 1;
+  z-index: 0;
   /* The map can be moved between the buttons. */
   pointer-events: none;
 }
@@ -123,20 +123,6 @@
   text-underline-offset: 3px;
 }
 
-/* Between the row and the buttons of the map. */
-.filter-panel {
-  position: absolute;
-  top: 124px;
-  left: 24px;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  width: 400px;
-  max-height: calc(100% - 222px);
-  border-radius: 26px;
-  overflow: hidden;
-}
-
 .filter-panel:focus {
   outline: none;
 }
@@ -146,14 +132,6 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px 4px 24px;
-}
-
-.filter-panel h2 {
-  margin: 0;
-  font-weight: 600;
-  font-size: 1.625rem;
-  line-height: 1.2;
-  letter-spacing: -0.04em;
 }
 
 .filter-groups {
@@ -230,17 +208,6 @@
     margin-left: 14px;
   }
 
-  .filter-panel {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    /* The buttons of the map end 262 px from the top. Only large letters need more, and get it up to the line. */
-    max-height: max(min(62%, 100% - 270px), min(9rem, 100% - 158px));
-    border-radius: 26px 26px 0 0;
-  }
-
   .filter-panel header {
     padding: 8px 10px 0 20px;
   }
@@ -260,7 +227,7 @@
 
 /* The panel lies over the line, which would shine through. A screen reader still says it. */
 @media (min-width: 860.02px) and (min-height: 700.02px) {
-  .filter-bar:has(+ .filter-panel) .filter-line {
+  main:has(.side-panel) .filter-line {
     opacity: 0;
   }
 }
@@ -287,62 +254,20 @@
   }
 }
 
-/* A low window, such as a phone on its side: the panel stands at the left, and the row goes on beside it. */
+/* In a low window the row goes on beside the panel. */
 @media (max-height: 500px), (min-width: 860.02px) and (max-height: 700px) {
-  .filter-panel {
-    top: 74px;
-    right: auto;
-    bottom: 30px;
-    left: 180px;
-    width: min(400px, 46vw);
-    max-height: none;
-    border-radius: 20px;
-  }
-
-  .filter-bar:has(+ .filter-panel) {
-    left: calc(180px + min(400px, 46vw));
+  main:has(.side-panel) .filter-bar {
+    left: calc(var(--panel-left) + var(--panel-width));
   }
 }
 
-@media (max-width: 860px) and (max-height: 500px) {
-  .filter-panel {
-    top: 62px;
-    left: 14px;
-  }
-
-  .filter-bar:has(+ .filter-panel) {
-    left: calc(14px + 46vw);
-  }
-}
-
-/* Here the buttons of the map stand at the bottom left. */
-@media (max-width: 860px) and (max-height: 359.98px) {
-  .filter-panel {
-    bottom: 8px;
-    left: 170px;
-  }
-
-  .filter-bar:has(+ .filter-panel) {
-    left: calc(170px + 46vw);
-  }
-}
-
-/* A page at 400 % has no room for anything beside the panel but the link in the header. */
 @media (max-width: 500px) and (max-height: 500px) {
-  .filter-panel {
-    top: 8px;
-    right: 8px;
-    bottom: 8px;
-    left: 66px;
-    width: auto;
-  }
-
   /* `.glass` alone is as specific, and may come later. */
   .filter-panel.glass {
     background: #fff;
   }
 
-  .filter-bar:has(+ .filter-panel) {
+  main:has(.side-panel) .filter-bar {
     left: 0;
   }
 }

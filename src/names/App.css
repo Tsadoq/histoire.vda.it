@@ -92,12 +92,13 @@
   outline-offset: -3px;
 }
 
-/* Beside the search, where it covers no part of the valley. */
+/* Beside the list, which is open when there is no map, and under it where large letters leave no room for both. */
 .map-message {
   position: absolute;
-  top: 10px;
+  top: 136px;
   right: 24px;
-  left: 540px;
+  left: calc(var(--panel-left) + var(--panel-width) + 16px);
+  z-index: -1;
   width: fit-content;
   max-width: 34rem;
   margin: 0 auto;
@@ -106,27 +107,23 @@
   font: var(--text-small) var(--font-geologica);
 }
 
-@media (max-width: 860px) {
+/* Here the line with the number of names shows beside or above the list, and the message below that line. */
+@media (max-height: 500px), (min-width: 860.02px) and (max-height: 700px) {
   .map-message {
-    top: 62px;
-    right: 14px;
-    left: 14px;
-  }
-
-  /* Below the filter, or in a low window above the credit. */
-  .filter-bar ~ .map-message {
-    top: 158px;
+    top: 172px;
   }
 }
 
-@media (max-width: 860px) and (max-height: 359.98px) {
-  .filter-bar ~ .map-message {
-    top: auto;
-    bottom: 30px;
+@media (max-width: 860px) {
+  .map-message {
+    top: 158px;
+    right: 14px;
   }
+}
 
-  .filter-bar ~ .map-message:not(:has(+ .card)) {
-    z-index: 2;
+@media (max-width: 860px) and (min-height: 500.02px) {
+  .map-message {
+    left: 14px;
   }
 }
 
@@ -138,6 +135,10 @@
     bottom: auto;
     left: auto;
     flex-direction: column;
+  }
+
+  .map-buttons + .map-message {
+    right: 74px;
   }
 }
 
@@ -159,7 +160,7 @@
     bottom: 30px;
   }
 
-  .filter-bar:not(:has(+ .filter-panel)) .filter-line {
+  main:not(:has(.side-panel)) .filter-line {
     max-width: calc(100% - 184px);
     margin-left: 170px;
   }

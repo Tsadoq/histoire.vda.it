@@ -13,6 +13,7 @@ import Card from './Card';
 import FilterButtons from './FilterButtons';
 import { filterNames, type FilterNames } from './filter';
 import Icon from './Icon';
+import NameList from './NameList';
 // With its ending, or a disk that ignores case gives `search.ts`.
 import Search from './Search.tsx';
 import { openState, type State } from './state';
@@ -78,6 +79,7 @@ type Names = Parameters<typeof openState>[0] &
   FilterNames &
   MapNames &
   Parameters<typeof Search>[0]['names'] &
+  Parameters<typeof NameList>[0]['names'] &
   Parameters<typeof Card>[0]['names'];
 
 /** The program of the names page. */
@@ -120,6 +122,11 @@ export default function App({ language, texts, values }: Props) {
     camera.current?.show(onMap!.filter(({ id }) => shown.has(id) || id === now.name), now.name);
   }, [map, onMap, now]);
 
+  useEffect(() => {
+    // A panel that the visitor has opened in the meantime stays.
+    if (map === 'failed' || map === 'notAvailable') opened?.state.set({ panel: opened.state.get().panel ?? 'list' });
+  }, [map, opened]);
+
   // `notAvailable` sends the visitor to the names, so it says nothing without them.
   const problem =
     map === 'failed' ? texts.map.failed : opened === null ? texts.failed : map === 'notAvailable' && texts.map.notAvailable;
@@ -139,7 +146,17 @@ export default function App({ language, texts, values }: Props) {
         />
       </picture>
       <Search {...opened} language={language} texts={texts} />
-      {opened && <FilterButtons {...opened} language={language} texts={{ ...values, names: texts }} />}
+      {opened && (
+        <>
+          <NameList
+            {...opened}
+            shown={filterNames(opened.names, opened.state.get())}
+            language={language}
+            texts={{ ...values, names: texts }}
+          />
+          <FilterButtons {...opened} language={language} texts={{ ...values, names: texts }} />
+        </>
+      )}
       <canvas
         ref={canvas}
         class={map === 'drawn' ? 'map drawn' : 'map'}

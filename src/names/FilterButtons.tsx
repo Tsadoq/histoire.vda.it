@@ -17,6 +17,7 @@ import {
 import FilterCount from './FilterCount';
 import Icon from './Icon';
 import type { openState } from './state';
+import './Panel.css';
 import './FilterButtons.css';
 
 interface Props {
@@ -130,7 +131,7 @@ export default function FilterButtons({ state, names, language, texts }: Props) 
         </div>
       </div>
       {open && (
-        <section ref={panel} class="filter-panel glass" role="dialog" aria-labelledby="filter-title" tabIndex={-1}>
+        <section ref={panel} class="side-panel filter-panel glass" role="dialog" aria-labelledby="filter-title" tabIndex={-1}>
           <header>
             <h2 id="filter-title">{filter.title}</h2>
             <CloseButton label={closeText} onClick={close} />

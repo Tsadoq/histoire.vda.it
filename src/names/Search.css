@@ -124,7 +124,8 @@
 @media (max-width: 860px) {
   .search-field {
     top: 10px;
-    right: 14px;
+    /* The button of the list stands beside it. */
+    right: 66px;
     left: 66px;
     width: auto;
     max-width: 480px;

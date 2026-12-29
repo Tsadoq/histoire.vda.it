@@ -4,6 +4,7 @@ import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
 import { address, canvasOf, expect, expectMap, holdMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
+import { panelOf, withoutWebGL2 } from './name-list';
 
 test.describe.configure({ timeout: 3 * patience });
 
@@ -12,6 +13,10 @@ const texts = { it, fr, en };
 const stillOf = (page: Page) => page.locator('main picture img');
 const messageOf = (page: Page, language: keyof typeof texts) =>
   page.getByText(texts[language].names.map.notAvailable, { exact: true });
+
+/** Without a map the list of names is open, over a part of the still picture. */
+const closeList = (page: Page, language: keyof typeof texts = 'it') =>
+  panelOf(page, language).getByRole('button', { name: texts[language].names.close, exact: true }).click();
 
 interface Drawing {
   /** How often the page cleared the canvas or drew on it. */
@@ -73,11 +78,6 @@ async function openMap(page: Page, { withoutTerrain = false, fading = false } = 
 }
 
 const drawingOf = (page: Page) => page.evaluate(() => (window as unknown as { drawing: Drawing }).drawing);
-
-const withoutWebGL2 = (page: Page) =>
-  page.addInitScript(() => {
-    HTMLCanvasElement.prototype.getContext = () => null;
-  });
 
 /** A photo of the still picture, once the browser has painted it, which WebKit does some time after loading it. */
 async function photographStill(page: Page) {
@@ -347,6 +347,7 @@ test('the still picture stays and the page says so when the heights do not load'
   expect(requests).toBe(5);
   // A trial does all the checks of a click, such as what lies on top, without the click.
   await message.click({ trial: true, timeout: patience });
+  await closeList(page);
   await expectStillToStay(page);
   await expect(messageOf(page, 'it')).not.toBeVisible();
 });
@@ -397,10 +398,21 @@ for (const { fault, reason, cause } of faults) {
     await expect(messageOf(page, 'it')).toBeInViewport({ ratio: 1 });
     // Dark enough to read on the glass, whatever lies below it.
     await expect(messageOf(page, 'it')).toHaveCSS('color', 'rgb(29, 29, 31)');
+    await closeList(page);
     await expectStillToStay(page);
     await expect.poll(() => errors).toContainEqual(expect.stringMatching(reason));
   });
 }
+
+test('the message about the names leaves the buttons of the map free', async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 860, 'only there the buttons stand at the top');
+  await page.route('**/data/names.json', (route) => route.abort());
+  await page.goto('/fr/noms-et-origines/');
+  await expectMap(page);
+  const { x, width } = (await page.getByText(fr.names.failed, { exact: true }).boundingBox({ timeout: patience }))!;
+  const buttons = (await page.getByRole('button', { name: fr.names.map.closer, exact: true }).boundingBox())!;
+  expect(x + width).toBeLessThanOrEqual(buttons.x);
+});
 
 for (const withMap of [true, false]) {
   test(`other content of the page lies above the ${withMap ? 'map' : 'still picture'}`, async ({ page }) => {
@@ -419,6 +431,7 @@ for (const withMap of [true, false]) {
       await withoutWebGL2(page);
       await page.goto(address);
       await expect(messageOf(page, 'it')).toBeVisible();
+      await closeList(page);
       await photographStill(page);
     }
 
@@ -438,6 +451,7 @@ for (const language of languages) {
     await page.goto(address.replace('it', language));
 
     await expect(messageOf(page, language)).toBeInViewport({ ratio: 1 });
+    await closeList(page, language);
     await expectStillToStay(page);
     // What only the map needs is not downloaded.
     expect(asked).not.toContain('/data/heights.bin');
