@@ -50,7 +50,11 @@ GitHub gives no secrets to a pull request from a fork or from Dependabot, so its
 
 After a merge, the workflow "Live site" puts the version that passed its tests in the pull request online. If there is none for exactly these files and the newest dataset release, it builds and tests `main` again first. Then it runs the smoke tests on histoire.vda.it.
 
-When that run is red or cancelled, open it. If the step "Put the version online" did not run, or "Go back to the version before" is green, the site shows the same version as before the run: start the run again if the cause is gone by itself, such as a lost connection, or else merge a correction. If only a step "Post …" at the end is red, the new version is online and passed its tests. In every other case the new version can be online without having passed them: `npx wrangler deployments list --json` shows which versions were online, the newest at the bottom, and `npx wrangler rollback <id>` goes back to one, normally the second `version_id` from the bottom.
+The same workflow starts when the [dataset](https://github.com/Tsadoq/aosta-valley-toponyms) publishes a stable release, and by hand on `main`: with "Run workflow" on its page under "Actions", or with `gh workflow run live.yml --ref main`.
+
+The dataset's repository starts it with its secret `SITE_ACTIONS_TOKEN`: a fine-grained personal access token for this repository only, with the permission "Actions: Read and write" and no other. Among other things it can start, cancel and delete runs, approve waiting runs of pull requests from forks, and switch workflows off; it cannot push code or read secrets. Everyone who can push a branch to the dataset's repository can use it. When it has expired, the workflow "Update the site" there turns red and the site stays as it is: store a new token under the same name and start that workflow again.
+
+When a run of "Live site" is red or cancelled, open it. If the step "Put the version online" did not run, or "Go back to the version before" is green, the site shows the same version as before the run: start the run again if the cause is gone by itself, such as a lost connection, or else merge a correction. If only a step "Post …" at the end is red, the new version is online and passed its tests. In every other case the new version can be online without having passed them: `npx wrangler deployments list --json` shows which versions were online, the newest at the bottom, and `npx wrangler rollback <id>` goes back to one, normally the second `version_id` from the bottom.
 
 ## Licence
 

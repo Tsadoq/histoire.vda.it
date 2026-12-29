@@ -18,8 +18,11 @@ const deploy = (id: string) => expect.stringMatching(`^npx wrangler versions dep
 const smokeTests = `npm run test:smoke @ ${site}`;
 const slow = { timeout: 60_000 };
 
-test('the version tested in the pull request goes online, and nothing is built', slow, () => {
-  const { result, online, commands, actions } = runJob(live);
+test.each([
+  ['goes online', former],
+  ['stays online when nothing is new', tested],
+])('the version tested in the pull request %s, and nothing is built', slow, (_, onlineBefore) => {
+  const { result, online, commands, actions } = runJob(live, { online: onlineBefore });
 
   expect({ result, online }).toEqual({ result: 'success', online: tested });
   // At the end of a job this action fails when uv was never used, and the run would be red after a good switch.
@@ -107,13 +110,19 @@ test('the workflow runs on main, one switch at a time, and may only read', () =>
 
   expect(settings).toEqual({
     name: expect.any(String),
-    on: { push: { branches: ['main'] } },
+    on: { push: { branches: ['main'] }, workflow_dispatch: null },
     permissions: { contents: 'read', actions: 'read' },
     // A group with a commit or a run in its name would let two switches run at once.
     concurrency: { group: expect.stringMatching(/^[\w-]+$/), 'cancel-in-progress': false },
   });
-  // A run that hangs would hold up every later switch for six hours.
-  expect(Object.values(jobs)).toEqual([expect.objectContaining({ 'timeout-minutes': expect.any(Number) })]);
+  expect(Object.values(jobs)).toEqual([
+    expect.objectContaining({
+      // A start by hand can name any branch or tag, and then takes the workflow from there.
+      if: "github.ref == 'refs/heads/main'",
+      // A run that hangs would hold up every later switch for six hours.
+      'timeout-minutes': expect.any(Number),
+    }),
+  ]);
 });
 
 test('the actions are those of the pull request, and an old run that is started again takes the newest main', () => {

@@ -138,13 +138,13 @@ export const stepsOf = (workflow: any) => (Object.values(workflow.jobs) as { ste
 
 export type Outcome = 'success' | 'failure' | 'cancelled' | 'skipped';
 
-/** Runs the job of a workflow as GitHub does, in the prepared folder. */
+/** Runs the job of a workflow as GitHub does on `main`, in the prepared folder. */
 export function runJob(workflow: any, changes: Partial<World> = {}) {
   const { token } = prepare(changes);
   const [job, ...otherJobs] = Object.values(workflow.jobs) as Record<string, unknown>[];
   // Whatever this function does not know could change what GitHub does.
   expect(otherJobs).toEqual([]);
-  expect(['runs-on', 'timeout-minutes', 'steps']).toEqual(expect.arrayContaining(Object.keys(job!)));
+  expect(['if', 'runs-on', 'timeout-minutes', 'steps']).toEqual(expect.arrayContaining(Object.keys(job!)));
 
   let result: Outcome = 'success';
   let printed = '';
