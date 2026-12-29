@@ -11,7 +11,7 @@ npm run data
 npm run build
 ```
 
-`npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build and `npm run test:component` stop without it. Run it again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
+`npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build, `npm run test:component` and `npm run test:e2e` stop without it. Run it again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
 
 `npm run test:e2e` fails when a page downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
 

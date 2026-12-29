@@ -16,8 +16,16 @@ const names: { id: string[] } = JSON.parse(await readFile('public/data/names.jso
 ---
 
 <Page lang={lang}>
-  <h1>histoire.vda.it</h1>
-  {(Object.keys(pages) as SceneName[]).map((scene) => <Scene lang={lang} scene={scene} count={names.id.length} />)}
+  <div class="journey">
+    <div class="stage">
+      <h1>histoire.vda.it</h1>
+      <div class="scenes">
+        {(Object.keys(pages) as SceneName[]).map((scene, place) => (
+          <Scene lang={lang} scene={scene} place={place} count={names.id.length} />
+        ))}
+      </div>
+    </div>
+  </div>
   <section class="upcoming">
     <h2>{upcoming.title}</h2>
     <ul>

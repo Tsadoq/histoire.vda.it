@@ -30,7 +30,8 @@ const summit = (text: string, key: keyof typeof summits) => ({ text, ...summits[
 const small = ['Aosta', 'Courmayeur', 'Cogne', 'Châtillon'];
 const [lowerRoad, upperRoad] = road as [(typeof road)[number], (typeof road)[number]];
 
-const asked = valleys['Val di Cogne'];
+/** One after the other while the visitor scrolls, and only the second where nothing moves. */
+const asked = [valleys.Valtournenche, valleys['Val di Cogne'], valleys.Valgrisenche];
 const sunPath = 'M992 452C940 700 60 700 8 452';
 
 const labels: Partial<Record<SceneName, Label[]>> = {
@@ -74,54 +75,62 @@ const marked: Partial<Record<SceneName, number[][]>> = {
 };
 ---
 
-<svg class="drawing" viewBox="0 0 1000 604.7" text-anchor="middle" aria-hidden="true">
-  {scene === 'names' && (
-    <>
-      <path class="dots" d={lines.names} />
-      <path class="river" d={lines.river} />
-    </>
-  )}
-  {scene === 'time' && <path class="sun-path" d={sunPath} />}
-  {scene === 'blankMap' && (
-    <>
-      {Object.values(valleys).map(({ visible }) => <path class="border" d={visible} />)}
-      <path class="asked" d={asked.area} />
-      <text class="question" x={asked.center[0]} y={asked.center[1]} style="--dx: 0; --dy: 9">?</text>
-    </>
-  )}
-  {scene === 'legends' && Object.values(legends).map(([x, y]) => (
-    <g>
-      <circle class="glow" cx={x} cy={y} />
-      <circle class="point" cx={x} cy={y} />
-    </g>
-  ))}
-  {scene === 'road' && (
-    <>
-      {/* So wide that the road stays whole where a ridge hides only a little of it. */}
-      <mask id="road-in-view" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="604.7">
-        {road.map(({ visible }) => <path d={visible} stroke="#fff" stroke-width="16" />)}
-      </mask>
-      <g mask="url(#road-in-view)">
-        {road.map(({ line }) => <path class="road" d={line} />)}
+<div class="drawn">
+  <svg class="drawing" viewBox="0 0 1000 604.7" text-anchor="middle" aria-hidden="true">
+    {scene === 'names' && (
+      <>
+        <path class="dots" d={lines.names} />
+        <path class="river" d={lines.river} />
+      </>
+    )}
+    {scene === 'time' && <path class="sun-path" d={sunPath} />}
+    {scene === 'blankMap' && (
+      <>
+        {Object.values(valleys).map(({ visible }) => <path class="border" d={visible} />)}
+        {asked.map(({ area, center: [x, y] }, index) => (
+          <g class:list={['asked', { extra: index !== 1 }]} style={`--order: ${index}`}>
+            <path d={area} />
+            <text class="question" x={x} y={y} style="--dx: 0; --dy: 9">?</text>
+          </g>
+        ))}
+      </>
+    )}
+    {scene === 'legends' && Object.values(legends).map(([x, y], index) => (
+      <g class="legend" style={`--order: ${index}`}>
+        <circle class="glow" cx={x} cy={y} />
+        <circle class="point" cx={x} cy={y} />
       </g>
-    </>
-  )}
-  {scene === 'castles' && (
-    <>
-      <path class="river" d={lines.river} />
-      {lines.sightlines.map(([x1, y1, x2, y2]) => <line class="sight" x1={x1} y1={y1} x2={x2} y2={y2} />)}
-      {Object.values(castles).map(([x, y]) => (
-        <g transform={`translate(${x} ${y})`}>
-          <path class="castle" d="M-6 8V-8H-3V-5H-1.5V-8H1.5V-5H3V-8H6V8Z" />
+    ))}
+    {scene === 'road' && (
+      <>
+        {/* So wide that the road stays whole where a ridge hides only a little of it. */}
+        <mask id="road-in-view" maskUnits="userSpaceOnUse" x="0" y="0" width="1000" height="604.7">
+          {road.map(({ visible }) => <path d={visible} stroke="#fff" stroke-width="16" />)}
+        </mask>
+        <g mask="url(#road-in-view)">
+          {road.map(({ line }) => <path class="road" d={line} pathLength="1" />)}
         </g>
-      ))}
-    </>
-  )}
-  {marked[scene]?.map(([x, y]) => <circle class="point red" cx={x} cy={y} />)}
-  {labels[scene]?.map(({ text, height, at: [x, y], move: [dx, dy], anchor, onlyLarge }) => (
-    <text class:list={{ 'only-large': onlyLarge }} x={x} y={y} text-anchor={anchor} style={`--dx: ${dx}; --dy: ${dy}`}>
-      {text}{height && <tspan> {written(lang, height)} m</tspan>}
-    </text>
-  ))}
-  {scene === 'time' && <circle class="sun" style={`offset-path: path("${sunPath}")`} />}
-</svg>
+      </>
+    )}
+    {scene === 'castles' && (
+      <>
+        <path class="river" d={lines.river} />
+        {lines.sightlines.map(([x1, y1, x2, y2], index) => (
+          <line class="sight" x1={x1} y1={y1} x2={x2} y2={y2} pathLength="1" style={`--order: ${index}`} />
+        ))}
+        {Object.values(castles).map(([x, y]) => (
+          <g transform={`translate(${x} ${y})`}>
+            <path class="castle" d="M-6 8V-8H-3V-5H-1.5V-8H1.5V-5H3V-8H6V8Z" />
+          </g>
+        ))}
+      </>
+    )}
+    {marked[scene]?.map(([x, y]) => <circle class="point red" cx={x} cy={y} />)}
+    {labels[scene]?.map(({ text, height, at: [x, y], move: [dx, dy], anchor, onlyLarge }) => (
+      <text class:list={{ 'only-large': onlyLarge }} x={x} y={y} text-anchor={anchor} style={`--dx: ${dx}; --dy: ${dy}`}>
+        {text}{height && <tspan> {written(lang, height)} m</tspan>}
+      </text>
+    ))}
+    {scene === 'time' && <circle class="sun" style={`offset-path: path("${sunPath}")`} />}
+  </svg>
+</div>

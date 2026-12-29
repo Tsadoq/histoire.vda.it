@@ -57,7 +57,7 @@ h1 {
 .words h2 {
   margin: 0;
   font-weight: 600;
-  font-size: clamp(2.5rem, 11.4vw, 4rem);
+  font-size: min(max(2.5rem, 11.4vw), 12.5vw, 4rem);
   line-height: 1;
   letter-spacing: -0.05em;
   text-wrap: balance;
@@ -125,10 +125,15 @@ h1 {
   padding-bottom: 20px;
 }
 
+.pictures,
+.drawn {
+  grid-area: valley;
+  display: grid;
+  justify-items: center;
+}
+
 .scene picture,
 .drawing {
-  grid-area: valley;
-  justify-self: center;
   width: var(--valley-width);
   aspect-ratio: 1700 / 1028;
 }
@@ -137,6 +142,11 @@ h1 {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* These show only while the visitor scrolls. */
+.extra {
+  display: none;
 }
 
 .drawing {
@@ -230,7 +240,7 @@ h1 {
   stroke-dasharray: calc(var(--px) * 0.1px) calc(var(--px) * 4.5px);
 }
 
-.drawing .asked {
+.drawing .asked path {
   fill: var(--accent);
   fill-opacity: 0.42;
   stroke: var(--accent);
@@ -244,7 +254,7 @@ h1 {
   font-size: calc(var(--px) * 30px);
 }
 
-.road {
+path.road {
   stroke: var(--accent);
   stroke-width: calc(var(--px) * 4px);
 }
@@ -302,13 +312,14 @@ h1 {
   }
 }
 
-@media (max-width: 899px), (max-height: 500px) {
+/* The limits of the forms grow with the font size that the visitor sets, as the words do. */
+@media (width < 56.25em), (height <= 31.25em) {
   .only-large {
     display: none;
   }
 }
 
-@media (min-width: 900px) and (min-height: 501px) {
+@media (width >= 56.25em) and (height > 31.25em) {
   .drawing {
     --label: 14px;
     --dot: 2.6px;
@@ -316,7 +327,7 @@ h1 {
   }
 }
 
-@media (min-width: 900px), (min-width: 600px) and (max-height: 500px) {
+@media (width >= 56.25em), (width >= 37.5em) and (height <= 37.5em) {
   .scene {
     --valley-width: clamp(45vw, (100svh - 110px) * 1.654, 58.5vw);
     grid-template: 'words . valley' / 31vw 1fr auto;
@@ -330,7 +341,7 @@ h1 {
   }
 
   .scene h2 {
-    font-size: clamp(2.125rem, min(5.1vw, 13svh), 5.75rem);
+    font-size: min(5.1vw, 13svh, 5.75rem);
     line-height: 0.98;
   }
 
@@ -349,7 +360,7 @@ h1 {
 }
 
 /* Only on a low window has the first scene its words beside the valley. */
-@media (max-width: 599px), (min-height: 501px) {
+@media (width < 37.5em), (height > 37.5em) {
   .scene.names {
     /* As large as the window allows below the words. */
     --valley-width: min(95vw, max(600px, (100svh - 340px) * 1.654));
@@ -370,5 +381,400 @@ h1 {
   .names .words p {
     max-width: none;
     margin: 12px auto 0;
+  }
+}
+
+/*
+ * While the visitor scrolls, the scenes change in one place.
+ * The scroll position drives the animations, whatever their time. Without a time, the build writes 0s for some, which stops them.
+ */
+@supports (animation-timeline: view()) and (animation-range: contain) {
+  /* A smaller window has no room for the words and a valley of some size. */
+  @media screen and (width >= 37.5em), screen and (height > 31.25em) {
+    .journey {
+      /* How far to scroll from one scene to the next. */
+      --distance: 78svh;
+      /* The last scene stays for a moment. */
+      --distances: 7.35;
+      --step: calc(100% / var(--distances));
+      --smooth: cubic-bezier(0.3333, 0, 0.6667, 1);
+      height: calc(var(--distance) * var(--distances) + 100lvh);
+      view-timeline: --journey block;
+    }
+
+    .stage {
+      position: sticky;
+      top: 0;
+      /* The largest window of a phone, so that nothing shows below when its bars go away. */
+      height: 100lvh;
+      overflow: clip;
+      background: var(--background);
+      animation: to-clouds 1s var(--smooth) forwards, to-night 1s var(--smooth) forwards, to-day 1s var(--smooth) forwards;
+      animation-range:
+        contain calc(3.34 * var(--step)) contain calc(3.66 * var(--step)),
+        contain calc(4.34 * var(--step)) contain calc(4.66 * var(--step)),
+        contain calc(5.34 * var(--step)) contain calc(5.66 * var(--step));
+    }
+
+    h1 {
+      position: relative;
+      z-index: 1;
+      animation: at-night 1s linear;
+      animation-range: contain calc(4.5 * var(--step)) contain calc(5.5 * var(--step));
+    }
+
+    .scenes {
+      position: absolute;
+      inset: 0 0 auto;
+      display: grid;
+      grid-template: 64px auto minmax(0, 1fr) 76px / 100%;
+      height: 100svh;
+      isolation: isolate;
+    }
+
+    .scene {
+      --leaves: var(--place);
+      display: contents;
+    }
+
+    /* The last scene leaves with the page. */
+    .castles {
+      --leaves: 10;
+    }
+
+    .scene .words {
+      /* How far the words move up while they show. */
+      --drift: 50px;
+      grid-area: 2 / 1;
+      z-index: 2;
+      pointer-events: none;
+      /* The words that do not show stay there for screen readers. */
+      animation:
+        words-appear 1s var(--smooth) both,
+        words-vanish 1s var(--smooth) forwards,
+        drift 1s linear both,
+        take-clicks 1s linear;
+      animation-range:
+        contain calc((var(--place) - 0.49) * var(--step)) contain calc((var(--place) - 0.26) * var(--step)),
+        contain calc((var(--leaves) + 0.26) * var(--step)) contain calc((var(--leaves) + 0.49) * var(--step)),
+        contain calc((var(--place) - 0.49) * var(--step)) contain calc((var(--place) + 0.49) * var(--step)),
+        contain calc((var(--place) - 0.37) * var(--step)) contain calc((var(--leaves) + 0.37) * var(--step));
+    }
+
+    .scene.names .words {
+      /* The name of the site is close above. */
+      --drift: 36px;
+    }
+
+    .pictures,
+    .drawn {
+      grid-area: 3 / 1;
+      place-items: center;
+      container-type: size;
+    }
+
+    .pictures {
+      /* Two pictures that change into each other add up to a whole one. */
+      mix-blend-mode: plus-lighter;
+      animation: appear 1s var(--smooth) both, vanish 1s var(--smooth) forwards, wait-outside 1s linear backwards;
+      animation-range:
+        contain calc((var(--place) - 0.66) * var(--step)) contain calc((var(--place) - 0.34) * var(--step)),
+        contain calc((var(--leaves) + 0.34) * var(--step)) contain calc((var(--leaves) + 0.66) * var(--step)),
+        contain 0% contain calc(max(0.05, var(--place) - 1.3) * var(--step));
+    }
+
+    .names .pictures {
+      animation-name: appear, vanish, none;
+    }
+
+    .drawn {
+      z-index: 1;
+      /* The drawing of a scene is gone before the next one comes. */
+      animation: appear 1s var(--smooth) both, vanish 1s var(--smooth) forwards;
+      animation-range:
+        contain calc((var(--place) - 0.5) * var(--step)) contain calc((var(--place) - 0.36) * var(--step)),
+        contain calc((var(--leaves) + 0.36) * var(--step)) contain calc((var(--leaves) + 0.5) * var(--step));
+    }
+
+    .scene picture,
+    .drawing {
+      --valley-width: min(95cqw, 100cqh * 1700 / 1028);
+      grid-area: 1 / 1;
+    }
+
+    .scene picture {
+      display: block;
+      mix-blend-mode: plus-lighter;
+    }
+
+    .morning img {
+      animation: vanish 1s linear forwards;
+      animation-range: contain calc((var(--place) - 0.24) * var(--step)) contain calc((var(--place) - 0.02) * var(--step));
+    }
+
+    .noon img {
+      animation: appear 1s linear both, vanish 1s linear forwards;
+      animation-range:
+        contain calc((var(--place) - 0.24) * var(--step)) contain calc((var(--place) - 0.02) * var(--step)),
+        contain calc((var(--place) - 0.02) * var(--step)) contain calc((var(--place) + 0.2) * var(--step));
+    }
+
+    .evening img {
+      animation: appear 1s linear both;
+      animation-range: contain calc((var(--place) - 0.02) * var(--step)) contain calc((var(--place) + 0.2) * var(--step));
+    }
+
+    .clouds-low img {
+      animation: vanish 1s var(--smooth) forwards;
+      animation-range: contain calc(var(--place) * var(--step)) contain calc((var(--place) + 0.22) * var(--step));
+    }
+
+    .clouds-high img {
+      animation: appear 1s var(--smooth) both;
+      animation-range: contain calc(var(--place) * var(--step)) contain calc((var(--place) + 0.22) * var(--step));
+    }
+
+    .sun {
+      animation: cross-the-sky 1s linear both;
+      animation-range: contain calc((var(--place) - 0.24) * var(--step)) contain calc((var(--place) + 0.2) * var(--step));
+    }
+
+    .legend {
+      animation: appear 1s linear both;
+      animation-range:
+        contain calc((var(--place) - 0.3 + 0.0105 * var(--order)) * var(--step))
+        contain calc((var(--place) - 0.22 + 0.0105 * var(--order)) * var(--step));
+    }
+
+    path.road,
+    .sight {
+      /* A little longer than the line, or its round end would show before it grows. */
+      stroke-dasharray: 1.01;
+      animation: grow 1s linear both;
+    }
+
+    path.road {
+      animation-range: contain calc((var(--place) - 0.26) * var(--step)) contain calc((var(--place) - 0.08) * var(--step));
+    }
+
+    path.road + path.road {
+      animation-range: contain calc((var(--place) - 0.08) * var(--step)) contain calc((var(--place) - 0.02) * var(--step));
+    }
+
+    .sight {
+      animation-range:
+        contain calc((var(--place) - 0.3 + 0.0078 * var(--order)) * var(--step))
+        contain calc((var(--place) - 0.2 + 0.0078 * var(--order)) * var(--step));
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .asked {
+        --middle: calc(var(--place) + 0.2067 * (var(--order) - 1));
+        display: block;
+        animation: appear 1s linear both, vanish 1s linear forwards;
+        animation-range:
+          contain calc((var(--middle) - 0.165) * var(--step)) contain calc((var(--middle) - 0.062) * var(--step)),
+          contain calc((var(--middle) + 0.062) * var(--step)) contain calc((var(--middle) + 0.165) * var(--step));
+      }
+
+      .asked:first-of-type {
+        animation-name: none, vanish;
+      }
+
+      .asked:last-of-type {
+        animation-name: appear, none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .scene .words {
+        animation-name: words-appear, words-vanish, none, take-clicks;
+      }
+    }
+
+    @media (width < 37.5em), (width < 56.25em) and (height > 37.5em) {
+      /* The highest words set the room that is left for the valley on all scenes. */
+      .scene:not(.names) h2 {
+        font-size: clamp(2.125rem, min(11.4vw, 7.5svh), 4rem);
+      }
+
+      .names .words h2 {
+        font-size: clamp(2.5rem, min(13.4vw, 10svh), 7.75rem);
+      }
+    }
+
+    @media (width >= 56.25em), (width >= 37.5em) and (height <= 37.5em) {
+      .journey {
+        --distance: 92svh;
+        /* The valley on all scenes but the first. */
+        --beside: min(58.5vw, (100svh - 110px) * 1700 / 1028);
+        --beside-at: calc(96.5vw - var(--beside)), calc(50svh - var(--beside) * 1028 / 1700 / 2 - 6px);
+        --first: var(--beside);
+        --largest: max(var(--beside), var(--first));
+      }
+
+      .scenes {
+        grid-template: 100% / 100%;
+      }
+
+      .scene .words {
+        --drift: 130px;
+        grid-area: 1 / 1;
+        align-self: center;
+        width: 31vw;
+        margin: 0 0 6svh 6vw;
+      }
+
+      .pictures,
+      .drawn {
+        grid-area: 1 / 1;
+        place-items: start;
+      }
+
+      .scene picture,
+      .drawing {
+        --valley-width: var(--beside);
+        width: var(--largest);
+        transform-origin: 0 0;
+        transform: translate(var(--beside-at)) scale(tan(atan2(var(--beside), var(--largest))));
+      }
+
+      .names .drawing {
+        --valley-width: var(--first);
+      }
+    }
+
+    @media (width >= 56.25em) and (height > 37.5em) {
+      .journey {
+        --title: clamp(2.5rem, min(13.4vw, 15svh), 7.75rem);
+        --words-end: calc(68px + var(--title) + 12px + 1.35 * clamp(1.125rem, 1.55vw, 1.5rem) + 66px);
+        --first: min(95vw, (100svh - var(--words-end) - 40px) * 1700 / 1028);
+        --first-at: calc(50vw - var(--first) / 2), calc(100svh - 42px - var(--first) * 1028 / 1700);
+      }
+
+      .names .words {
+        align-self: start;
+        width: auto;
+        margin: 68px 0 0;
+      }
+
+      .scene picture,
+      .drawing {
+        animation: glide 1s var(--smooth) backwards;
+        animation-range: contain calc(0.3 * var(--step)) contain calc(0.7 * var(--step));
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .scene picture,
+        .drawing {
+          animation-timing-function: steps(2, jump-none);
+        }
+      }
+    }
+
+    .stage,
+    h1,
+    .journey .scene * {
+      animation-timeline: --journey;
+    }
+  }
+
+  @keyframes to-clouds {
+    to {
+      background-color: #e6ecf1;
+    }
+  }
+
+  @keyframes to-night {
+    to {
+      background-color: #161b25;
+    }
+  }
+
+  @keyframes to-day {
+    to {
+      background-color: var(--background);
+    }
+  }
+
+  @keyframes at-night {
+    from,
+    to {
+      color: #fff;
+    }
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  @keyframes vanish {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+
+  @keyframes words-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes words-vanish {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes drift {
+    from {
+      translate: 0 calc(var(--drift) / 2);
+    }
+
+    to {
+      translate: 0 calc(var(--drift) / -2);
+    }
+  }
+
+  @keyframes take-clicks {
+    from,
+    to {
+      pointer-events: auto;
+    }
+  }
+
+  /* Browsers ask for a lazy picture only once a part of it is inside the box that cuts it off. */
+  @keyframes wait-outside {
+    from,
+    to {
+      translate: 0 200lvh;
+    }
+  }
+
+  /* At the very ends of its path, the edge of a phone would cut the sun. */
+  @keyframes cross-the-sky {
+    from {
+      offset-distance: 4%;
+    }
+
+    to {
+      offset-distance: 96%;
+    }
+  }
+
+  @keyframes grow {
+    from {
+      stroke-dashoffset: 1.01;
+    }
+  }
+
+  @keyframes glide {
+    from {
+      transform: translate(var(--first-at)) scale(tan(atan2(var(--first), var(--largest))));
+    }
   }
 }
