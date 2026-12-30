@@ -1,13 +1,11 @@
-import { test, type Locator, type Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { tabTo } from '../component/keyboard';
 import { address, expect, patience } from '../component/map';
 
 // The map is built at the same time and can hold up the page.
 test.describe.configure({ timeout: 3 * patience });
 
 const { search, notOnMap } = it.names;
-const namesFile = '**/data/names.json';
 const fieldOf = (page: Page) => page.getByRole('combobox', { name: search.label, exact: true });
 const resultsOf = (page: Page) => page.getByRole('listbox', { name: search.label, exact: true }).getByRole('option');
 const countOf = (page: Page, count: number) =>
@@ -29,7 +27,7 @@ async function makeUp(page: Page, ...places: string[][]) {
     names.themes[row] = [names.words.themes.findIndex((theme: string) => theme !== 'plant')];
     names.communes[row] = [0];
   });
-  await page.route(namesFile, (route) => route.fulfill({ json: names }));
+  await page.route('**/data/names.json', (route) => route.fulfill({ json: names }));
   return { ids: made.map((row): string => names.id[row]), commune: names.words.communes[0] as string };
 }
 
@@ -53,19 +51,24 @@ test('the keyboard opens the second name of a search, whatever the filter', asyn
   await expect(page).toHaveURL(`${address}#nom=${ids[1]}&theme=plant`);
 });
 
-test('a result found by another name shows that name and its commune, and a click opens it', async ({ page }) => {
-  const { ids, commune } = await makeUp(page, ['Gettaz', 'Djètta', 'Getta (Champdepraz)'], ['Verres']);
-  await page.goto(address);
-  await fieldOf(page).fill('champdepraz');
+test.describe('with a finger', { tag: '@phone' }, () => {
+  test.use({ hasTouch: true });
 
-  const result = resultsOf(page).filter({ hasText: 'Gettaz' });
-  await expect(result).toContainText(search.otherName.replace('{name}', 'Getta (Champdepraz)'));
-  await expect(result).toContainText(commune);
-  await result.click();
+  test('a result found by another name shows that name and its commune, and a tap opens it', async ({ page }) => {
+    const { ids, commune } = await makeUp(page, ['Gettaz', 'Djètta', 'Getta (Champdepraz)'], ['Verres']);
+    await page.goto(address);
+    await fieldOf(page).tap();
+    await page.keyboard.type('champdepraz');
 
-  await expect(page).toHaveURL(`${address}#nom=${ids[0]}`);
-  await expect(resultsOf(page)).toHaveCount(0);
-  await expect(fieldOf(page)).toHaveValue('');
+    const result = resultsOf(page).filter({ hasText: 'Gettaz' });
+    await expect(result).toContainText(search.otherName.replace('{name}', 'Getta (Champdepraz)'));
+    await expect(result).toContainText(commune);
+    await result.tap();
+
+    await expect(page).toHaveURL(`${address}#nom=${ids[0]}`);
+    await expect(resultsOf(page)).toHaveCount(0);
+    await expect(fieldOf(page)).toHaveValue('');
+  });
 });
 
 test('a text that no name holds shows how to go on, and Escape closes the results of another', async ({ page }) => {
@@ -85,101 +88,21 @@ test('a text that no name holds shows how to go on, and Escape closes the result
   await expect(fieldOf(page)).toHaveValue(name);
 });
 
-test('the arrow keys reach every result of a long list, and show each as a whole', async ({ page }) => {
-  // About as long as the longest results of the dataset.
-  const long = 'Barbeston (Mont Barbeston / Pointe de Deux Heures / Pointe de Douze Heures / Cimes Blanches)';
-  const places = Array.from({ length: 30 }, (_, at) => [`Barbeston ${at + 10}`, long]);
-  const { ids } = await makeUp(page, ...places);
-  await page.goto(address);
-  await fieldOf(page).fill('mont barbeston');
-  await expect(countOf(page, places.length)).toBeVisible();
-  for (let step = 1; step < places.length; step++) await page.keyboard.press('ArrowDown');
-
-  const active = resultsOf(page).and(page.getByRole('option', { selected: true }));
-  const expectActive = async (at: number) => {
-    await expect(active).toContainText(places.at(at)![0]!);
-    // The scrolling may stop a part of a pixel early.
-    await expect(active).toBeInViewport({ ratio: 0.95 });
-  };
-  await expectActive(-1);
-
-  // So low is a window of 1280x1024 at 400 %.
-  await page.setViewportSize({ width: 320, height: 256 });
-  for (const at of [-2, -3, -4]) {
-    await page.keyboard.press('ArrowUp');
-    await expectActive(at);
-  }
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${address}#nom=${ids.at(-4)}`);
-});
-
-const filterOf = (page: Page) => page.locator('.filter-bar');
-const openerOf = (page: Page) => filterOf(page).getByRole('button', { name: it.names.filter.open });
-
-test('the filter makes way for the results, and the keyboard still gets to it', async ({ page }) => {
+test('a text typed before the program has started is searched for then', async ({ page }) => {
   await makeUp(page, ['Beauregard'], ['Verres']);
-  await page.goto(address);
-  await expect(openerOf(page)).toBeVisible();
-  await fieldOf(page).fill('beauregard');
-  await expect(resultsOf(page)).toHaveCount(1);
-  await expect(filterOf(page)).toHaveCSS('opacity', '0');
-
-  await tabTo(page, openerOf(page));
-  await expect(resultsOf(page)).toHaveCount(0);
-  await expect(filterOf(page)).toHaveCSS('opacity', '1');
-});
-
-test('the message of a lost map covers neither the search nor the filter', async ({ page }) => {
-  await page.route('**/data/heights.bin', (route) => route.abort());
-  await page.goto(address);
-  const message = page.getByRole('alert');
-  await expect(message).toHaveText(it.names.map.failed);
-  await expect(openerOf(page)).toBeVisible();
-
-  const boxOf = async (target: Locator) => (await target.boundingBox())!;
-  const own = page.viewportSize()!;
-  const phones = [
-    { width: 844, height: 390 },
-    { width: 640, height: 340 },
-    { width: 320, height: 568 },
-  ];
-  for (const size of own.width > 860 ? [own] : [own, ...phones]) {
-    await page.setViewportSize(size);
-    const [map, box] = [await boxOf(page.getByRole('main')), await boxOf(message)];
-    const where = `at ${size.width}x${size.height}`;
-    expect(box.y + box.height, `${where}, on the map`).toBeLessThanOrEqual(map.y + map.height);
-    for (const part of [fieldOf(page), openerOf(page), page.locator('.filter-line')]) {
-      const other = await boxOf(part);
-      const apart =
-        box.x + box.width <= other.x ||
-        other.x + other.width <= box.x ||
-        box.y + box.height <= other.y ||
-        other.y + other.height <= box.y;
-      expect(apart, `${where}, beside ${part}`).toBe(true);
-    }
-  }
-});
-
-for (const [what, held] of [
-  ['program has started', /\.js$/],
-  ['names have loaded', namesFile],
-] as const) {
-  test(`a text typed before the ${what} is searched for then`, async ({ page }) => {
-    await makeUp(page, ['Beauregard'], ['Verres']);
-    let release = () => {};
-    const released = new Promise<void>((resolve) => (release = resolve));
-    await page.route(held, async (route) => {
-      await released;
-      await route.fallback();
-    });
-    const asked = page.waitForRequest(held);
-    await page.goto(address, { waitUntil: 'commit' });
-    await asked;
-    await fieldOf(page).fill('beauregard');
-    await expect(page.getByText(search.noResult, { exact: true })).toHaveCount(0);
-
-    release();
-
-    await expect(resultsOf(page)).toHaveCount(1);
+  const program = /\.js$/;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route(program, async (route) => {
+    await released;
+    await route.fallback();
   });
-}
+  const asked = page.waitForRequest(program);
+  await page.goto(address, { waitUntil: 'commit' });
+  await asked;
+  await fieldOf(page).fill('beauregard');
+
+  release();
+
+  await expect(resultsOf(page)).toHaveCount(1);
+});

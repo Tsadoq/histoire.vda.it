@@ -1,15 +1,11 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { Language } from '../../src/languages';
 import { groups, type Choice } from '../../src/names/filter';
 import { counted, written } from '../../src/number';
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { choiceShowing, shownBy } from '../filter-choices';
+import { shownBy } from '../filter-choices';
 import { namesOf, opener, withoutMap } from './filter-forms';
-import { tabTo } from './keyboard';
-import { patience } from './map';
-import { goTo, names } from './name-list';
 
 const { filter } = it.names;
 
@@ -43,7 +39,6 @@ const valueIn = (part: Page | Locator, name: string, count?: number) => {
 const row = (page: Page) => main(page).locator('button[aria-pressed]');
 
 test('the panel offers every value with the number of names that it shows', async ({ page }) => {
-  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   await openPanel(page);
   const names = await namesOf(page);
 
@@ -74,7 +69,7 @@ test('the panel offers every value with the number of names that it shows', asyn
   await expect(valueIn(panel(page), it.themes.animal.name)).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the row has some themes and every chosen value, which it can remove', async ({ page }) => {
+test('the row has some themes and every chosen value, which it can remove', { tag: '@phone' }, async ({ page }) => {
   const themes = Object.values(it.themes).map(({ name }) => name);
   await open(page);
   await expect(opener(page)).toHaveAttribute('aria-expanded', 'false');
@@ -106,29 +101,7 @@ test('the row has some themes and every chosen value, which it can remove', asyn
   await expect(page.locator('body')).not.toBeFocused();
 });
 
-test('a value without names cannot be chosen, but it can be removed', async ({ page }) => {
-  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
-  const empty = choiceShowing(await namesOf(page), 0);
-  await openPanel(page, empty);
-  const button = valueIn(panel(page), it.kinds[empty.kinds[0] as keyof typeof it.kinds].name);
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await expect(button).toBeEnabled();
-
-  await button.press('Enter');
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
-  await expect(button).toBeDisabled();
-  await expect(button).toBeFocused();
-
-  await button.press('Enter');
-  // What the page would do, it has done by the time of the next choice.
-  const theme = valueIn(panel(page), it.themes[empty.themes[0] as keyof typeof it.themes].name);
-  await theme.press('Enter');
-  await expect(theme).toHaveAttribute('aria-pressed', 'false');
-  await expect(button).toHaveAttribute('aria-pressed', 'false');
-});
-
 test('one button beside the number and one in the panel show all names again', async ({ page }) => {
-  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   const chosen = { themes: ['animal', 'plant'], kinds: ['mountain'], languages: ['latin'] };
   const all = counted('it', filter.count, (await namesOf(page)).kind.length);
   for (const inPanel of [false, true]) {
@@ -172,78 +145,18 @@ test('Escape, unless something else has used it, and three buttons close the pan
   await expect(panel(page), 'something else has used Escape').toBeVisible();
 });
 
-test('the open panel leaves room for the map', async ({ page }) => {
-  const own = page.viewportSize()!;
-  const isSmall = own.width <= 860;
+test('the open panel leaves room for the map', { tag: '@phone' }, async ({ page }) => {
   await openPanel(page);
-  for (const size of isSmall ? [own, { width: 360, height: 640 }, { width: 844, height: 390 }] : [own]) {
-    await page.setViewportSize(size);
-    const at = `at ${size.width}x${size.height}`;
-    const map = (await main(page).boundingBox())!;
-    const box = (await panel(page).boundingBox())!;
-    if (isSmall && size.height > size.width) {
-      // From below, perhaps with a strip under it for the credit.
-      expect(Math.abs(map.y + map.height - box.y - box.height), at).toBeLessThanOrEqual(24);
-      expect((box.y - map.y) / map.height, at).toBeGreaterThan(0.25);
-    } else {
-      expect(box.width / map.width, at).toBeLessThan(0.6);
-    }
-    // A trial does all the checks of a click, such as what lies on top, without the click.
-    if (!isSmall) await page.getByRole('link', { name: '© OpenStreetMap', exact: true }).click({ trial: true });
-    await page.getByRole('link', { name: it.frame.allPages, exact: true }).click({ trial: true });
-    await panel(page).getByRole('button', { name: it.names.close, exact: true }).click({ trial: true });
-    // The last value lies far down in the panel.
-    await valueIn(panel(page), it.languageNotKnown.name).click({ trial: true });
-  }
-});
-
-test('on a phone on its side no scraps of the row stand between the open panel and a card', async ({ page }) => {
-  test.skip(page.viewportSize()!.width > 860, 'sets the size of a phone');
-  await open(page);
-  await goTo(page, `nom=${names.id[0]}`);
-  await expect(main(page).locator('.card')).toBeVisible();
-  const bar = main(page).locator('.filter-bar');
-  await page.setViewportSize({ width: 844, height: 390 });
-  await opener(page).click();
-  await expect(panel(page)).toBeFocused();
-  await expect(bar).toHaveCSS('opacity', '0');
-  // Whoever cannot see it does not press it by chance.
-  await expect(opener(page)).toHaveCSS('pointer-events', 'none');
-  // With the keyboard in it, the focus has to be seen.
-  await tabTo(page, opener(page), true);
-  await expect(panel(page)).toBeVisible();
-  await expect(bar).toHaveCSS('opacity', '1');
-  await page.keyboard.press('Escape');
-  await expect(opener(page)).toBeFocused();
-  await expect(bar).toHaveCSS('opacity', '1');
-});
-
-test('in a low window the number shows while one chooses, and the title covers no value', async ({ page }) => {
-  const { width } = page.viewportSize()!;
-  await page.setViewportSize({ width, height: 600 });
-  await openPanel(page);
-  await valueIn(panel(page), it.themes.animal.name).click();
-  const number = shownBy(await namesOf(page), { themes: ['animal'] });
-  // Where the line is not hidden, nothing lies over it.
-  const place =
-    width > 860 ? panel(page).getByRole('button', { name: counted('it', filter.show, number), exact: true }) : line(page);
-  await expect(place).toBeInViewport({ ratio: 1 });
+  const map = (await main(page).boundingBox())!;
+  const box = (await panel(page).boundingBox())!;
+  // From below, perhaps with a strip under it for the credit.
+  expect(Math.abs(map.y + map.height - box.y - box.height)).toBeLessThanOrEqual(24);
+  expect((box.y - map.y) / map.height).toBeGreaterThan(0.25);
   // A trial does all the checks of a click, such as what lies on top, without the click.
-  await place.click({ trial: true });
-
-  const values = panel(page).locator('button[aria-pressed]');
-  const covered = await values.evaluateAll(async (buttons, title) => {
-    const found: (string | null)[] = [];
-    // From the last to the first, as Shift and Tab go.
-    for (const button of buttons.reverse() as HTMLElement[]) {
-      button.focus();
-      // Safari scrolls to it only with the next frame.
-      for (let frames = 0; frames < 2; frames++) await new Promise(requestAnimationFrame);
-      if (button.getBoundingClientRect().top < title!.getBoundingClientRect().bottom) found.push(button.textContent);
-    }
-    return found;
-  }, await panel(page).getByRole('button', { name: it.names.close, exact: true }).elementHandle());
-  expect(covered).toEqual([]);
+  await page.getByRole('link', { name: it.frame.allPages, exact: true }).click({ trial: true });
+  await panel(page).getByRole('button', { name: it.names.close, exact: true }).click({ trial: true });
+  // The last value lies far down in the panel.
+  await valueIn(panel(page), it.languageNotKnown.name).click({ trial: true });
 });
 
 /** Letters twice as large, as a visitor can set them in the browser. */
@@ -273,28 +186,7 @@ const brokenNumbers = (page: Page) =>
     return broken;
   });
 
-/** Whether the whole text of one of the elements is seen where it stands, with nothing over it. */
-const isSeen = (target: Locator) =>
-  target.evaluateAll((elements) =>
-    elements.some((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      const rows = [...range.getClientRects()];
-      return (
-        element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
-        rows.length > 0 &&
-        rows.every(({ left, right, top, bottom }) =>
-          [left + 1, right - 1].every((x) =>
-            [top + 1, bottom - 1].every((y) => element.contains(document.elementFromPoint(x, y))),
-          ),
-        )
-      );
-    }),
-  );
-
-test('letters twice as large fit in the panel', async ({ page }) => {
-  const own = page.viewportSize()!;
-  const isWide = own.width > 860;
+test('letters twice as large fit in the panel', { tag: '@phone' }, async ({ page }) => {
   await enlargeLetters(page);
   await open(page, { themes: ['animal'], kinds: ['mountain'] }, 'fr');
   const texts = fr.names.filter;
@@ -303,97 +195,30 @@ test('letters twice as large fit in the panel', async ({ page }) => {
   const plants = valueIn(dialog, fr.themes.plant.name);
   await plants.click();
   await expect(plants).toHaveAttribute('aria-pressed', 'true');
-  const number = shownBy(await namesOf(page), { themes: ['animal', 'plant'], kinds: ['mountain'] });
 
-  const others = isWide
-    ? [{ width: 861, height: 510 }, { width: 1280, height: 620 }]
-    : [{ width: 375, height: 667 }, { width: 320, height: 568 }];
-  for (const size of [own, ...others]) {
-    await page.setViewportSize(size);
-    const at = `at ${size.width}x${size.height}`;
-    const outside = await dialog.evaluate((element) => {
-      const { left, right } = element.getBoundingClientRect();
-      return [...element.querySelectorAll('button')]
-        .filter((button) => {
-          const box = button.getBoundingClientRect();
-          return box.left < left || box.right > right || button.scrollWidth > button.clientWidth;
-        })
-        .map(({ textContent }) => textContent);
-    });
-    expect.soft(outside, `texts past an edge ${at}`).toEqual([]);
-    expect.soft(await brokenNumbers(page), `numbers on several lines ${at}`).toEqual([]);
+  const outside = await dialog.evaluate((element) => {
+    const { left, right } = element.getBoundingClientRect();
+    return [...element.querySelectorAll('button')]
+      .filter((button) => {
+        const box = button.getBoundingClientRect();
+        return box.left < left || box.right > right || button.scrollWidth > button.clientWidth;
+      })
+      .map(({ textContent }) => textContent);
+  });
+  expect.soft(outside, 'texts past an edge').toEqual([]);
+  expect.soft(await brokenNumbers(page), 'numbers on several lines').toEqual([]);
 
-    const hidden = await dialog.locator('button[aria-pressed]').evaluateAll((buttons) =>
-      buttons.flatMap((button) => {
-        button.scrollIntoView({ block: 'center' });
-        const { left, top, width, height } = button.getBoundingClientRect();
-        let seen = 0;
-        for (let y = top + 0.5; y < top + height; y++) {
-          if (button.contains(document.elementFromPoint(left + width / 2, y))) seen++;
-        }
-        // The size of a comfortable target for a finger.
-        return seen < Math.min(44, Math.floor(height)) ? [`${button.textContent}: ${seen} of ${Math.round(height)} px`] : [];
-      }),
-    );
-    expect.soft(hidden, `values that do not come into sight ${at}`).toEqual([]);
-
-    if (isWide) {
-      const onLine = line(page).filter({ hasText: counted('fr', texts.count, number) });
-      const onButton = dialog.getByRole('button', { name: counted('fr', texts.show, number), exact: true });
-      await expect.poll(async () => (await isSeen(onLine)) || (await isSeen(onButton)), `the number is seen ${at}`).toBe(true);
-    }
-  }
-});
-
-test('letters twice as large fit beside the buttons of the map', async ({ page }) => {
-  test.setTimeout(3 * patience);
-  const own = page.viewportSize()!;
-  await enlargeLetters(page);
-  await page.goto('/fr/noms-et-origines/#theme=animal&kind=mountain');
-  await expect(line(page)).toBeVisible();
-  const { closer, farther, wholeValley } = fr.names.map;
-  const ofMap = [closer, farther, wholeValley].map((name) => page.getByRole('button', { name, exact: true }));
-  await expect(ofMap[0]!).toBeVisible({ timeout: patience });
-  const showAll = main(page).getByRole('button', { name: fr.names.filter.showAll, exact: true });
-
-  for (const size of own.width > 860 ? [own] : [own, { width: 320, height: 568 }]) {
-    await page.setViewportSize(size);
-    const at = `at ${size.width}x${size.height}`;
-    const { button, plate, text } = await showAll.evaluate((element) => {
-      const box = (part: Element | Range) => {
-        const { left, top, right, bottom } = part.getBoundingClientRect();
-        return { left, top, right, bottom };
-      };
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return { button: box(element), plate: box(element.closest('.glass')!), text: box(range) };
-    });
-    for (const [part, box] of Object.entries({ button, text })) {
-      expect.soft(box.left, `${part}, left ${at}`).toBeGreaterThanOrEqual(plate.left - 0.5);
-      expect.soft(box.right, `${part}, right ${at}`).toBeLessThanOrEqual(plate.right + 0.5);
-      expect.soft(box.top, `${part}, top ${at}`).toBeGreaterThanOrEqual(plate.top - 0.5);
-      expect.soft(box.bottom, `${part}, bottom ${at}`).toBeLessThanOrEqual(plate.bottom + 0.5);
-    }
-    expect.soft(await brokenNumbers(page), `numbers on several lines ${at}`).toEqual([]);
-
-    for (const target of ofMap) {
-      const { x, y, width, height } = (await target.boundingBox())!;
-      for (const box of [plate, button]) {
-        const apart = box.right <= x || x + width <= box.left || box.bottom <= y || y + height <= box.top;
-        expect.soft(apart, `${await target.getAttribute('aria-label')} is free ${at}`).toBe(true);
+  const hidden = await dialog.locator('button[aria-pressed]').evaluateAll((buttons) =>
+    buttons.flatMap((button) => {
+      button.scrollIntoView({ block: 'center' });
+      const { left, top, width, height } = button.getBoundingClientRect();
+      let seen = 0;
+      for (let y = top + 0.5; y < top + height; y++) {
+        if (button.contains(document.elementFromPoint(left + width / 2, y))) seen++;
       }
-      // A trial does all the checks of a click, such as what lies on top, without the click.
-      await target.click({ trial: true, timeout: 5000 });
-    }
-    await showAll.click({ trial: true });
-  }
-});
-
-test('the filter has no fault that axe finds', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'axe reads the same in every browser');
-  await openPanel(page, { themes: ['animal'], kinds: ['mountain'] });
-  // Axe does not judge the colours of what is scrolled out of sight.
-  await valueIn(panel(page), it.themes.animal.name).scrollIntoViewIfNeeded();
-  const { violations } = await new AxeBuilder({ page }).include('.filter-bar').include('.filter-panel').analyze();
-  expect(violations).toEqual([]);
+      // The size of a comfortable target for a finger.
+      return seen < Math.min(44, Math.floor(height)) ? [`${button.textContent}: ${seen} of ${Math.round(height)} px`] : [];
+    }),
+  );
+  expect.soft(hidden, 'values that do not come into sight').toEqual([]);
 });

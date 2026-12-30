@@ -42,8 +42,6 @@ export const mergedPullRequest = {
   branch: 'main',
   // What the pull request, or the last merge, changes.
   change: (({ touch }) => touch('src/components/home/Scene.astro')) as (editor: Editor) => void,
-  // Whether each job starts all its machines, and not only the first and the last: that takes much longer.
-  allMachines: false,
   // What GitHub's list of the run's machines says, where it differs from what the workflow is told.
   listed: {},
   // Whether GitHub's list of the run's machines is empty.
@@ -216,7 +214,6 @@ interface Job {
   needs?: string | string[];
   if?: string;
   permissions?: Rights;
-  strategy?: { 'fail-fast'?: boolean; 'max-parallel'?: number; matrix: string | Record<string, unknown> };
   outputs?: Record<string, string>;
   steps: Step[];
   /** Another workflow of the repository, in place of `steps`. */
@@ -292,21 +289,6 @@ function reader(values: object, results: () => Outcome[] = () => [], cancelled =
       return Boolean(evaluate(asksForResult ? condition : `success() && (${condition})`));
     },
   };
-}
-
-/** The values of `matrix` on each machine that a job starts. */
-function machinesOf({ strategy }: Job, { valueOf }: ReturnType<typeof reader>): Record<string, unknown>[] {
-  if (!strategy) return [{}];
-  expect(['fail-fast', 'max-parallel', 'matrix']).toEqual(expect.arrayContaining(Object.keys(strategy)));
-  let machines: Record<string, unknown>[] = [{}];
-  for (const [name, given] of Object.entries(valueOf(strategy.matrix) as object)) {
-    const values = valueOf(given) as unknown[];
-    // These two change the list in ways that are not played here.
-    expect(['include', 'exclude']).not.toContain(name);
-    expect(values).toEqual(expect.any(Array));
-    machines = machines.flatMap((machine) => values.map((value) => ({ ...machine, [name]: value })));
-  }
-  return machines;
 }
 
 /** Plays the two actions that hand files from job to job. Says whether the action passes. */
@@ -396,7 +378,7 @@ interface Call {
 }
 
 function play(workflow: any, world: World, ended: Record<string, Outcome>, before?: Attempt) {
-  const { releaseInBuild, listed, listsNone, startedFrom, allMachines } = world;
+  const { releaseInBuild, listed, listsNone, startedFrom } = world;
   const github = { token: 'token', repository: 'Tsadoq/histoire.vda.it', ref: `refs/heads/${world.branch}`, sha: startedFrom.slice(0, 40) };
   const attempt: Attempt = { jobs: { ...before?.jobs }, world };
   const { jobs } = attempt;
@@ -444,7 +426,7 @@ function play(workflow: any, world: World, ended: Record<string, Outcome>, befor
     // Whatever this function does not know could change what GitHub does.
     const known = job.uses
       ? ['name', 'needs', 'if', 'permissions', 'uses', 'with', 'secrets']
-      : ['name', 'needs', 'if', 'permissions', 'strategy', 'outputs', 'runs-on', 'timeout-minutes', 'steps'];
+      : ['name', 'needs', 'if', 'permissions', 'outputs', 'runs-on', 'timeout-minutes', 'steps'];
     expect(known).toEqual(expect.arrayContaining(Object.keys(job)));
     const shownName = `${name.slice(0, name.lastIndexOf('/') + 1)}${name.includes('/') ? ' ' : ''}${job.name ?? name.split(' / ').at(-1)}`;
     if (ended[name] || !values.holds(job.if)) {
@@ -454,25 +436,12 @@ function play(workflow: any, world: World, ended: Record<string, Outcome>, befor
     }
     if (job.uses) return runCalled(name, job, values, call);
 
-    const all = machinesOf(job, values);
-    const machines = [...all.entries()].filter(([index]) => allMachines || index === 0 || index === all.length - 1);
-    const done: JobResult[] = [];
-    for (const [index, matrix] of machines) {
-      const strategy = { 'job-index': index, 'job-total': all.length };
-      const shown = Object.values(matrix).join(', ');
-      // GitHub lists the name that a job shows, and adds the values of `matrix` to one that does not use them.
-      const listedName = job.name?.includes('${{')
-        ? reader({ github, needs, matrix, strategy, inputs: call.inputs }).fill(shownName)
-        : `${shownName}${shown && ` (${shown})`}`;
-      if (job.strategy?.['fail-fast'] !== false && done.some(({ result }) => result === 'failure')) {
-        list(listedName, 'cancelled');
-        continue;
-      }
-      list(listedName, null);
-      done.push(runSteps(`${name.replace(' / ', '-')}-${index}`, job, needs, { matrix, strategy, inputs: call.inputs, secrets: call.secrets }));
-      list(listedName, done.at(-1)!.result);
-    }
-    return { result: worstOf(done) ?? 'success', outputs: done.at(-1)!.outputs };
+    // GitHub lists the name that a job shows.
+    const listedName = values.fill(shownName);
+    list(listedName, null);
+    const done = runSteps(name.replace(' / ', '-'), job, needs, { inputs: call.inputs, secrets: call.secrets });
+    list(listedName, done.result);
+    return done;
   }
 
   function runCalled(name: string, job: Job, { valueOf }: ReturnType<typeof reader>, call: Call): JobResult {

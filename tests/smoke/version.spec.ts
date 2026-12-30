@@ -10,8 +10,7 @@ const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8
 // Only a local build may hold changes without a commit.
 const stamp = new RegExp(`^${tree}${siteUrl ? '' : '(-dirty)?'}$`);
 
-test.skip(({ browserName, viewport }) => browserName !== 'chromium' || viewport!.width < 500, 'these tests open no browser');
-
+// These tests open no browser: the job that runs them installs none.
 test('every page is built from the checked-out commit', async ({ request }) => {
   for (const address of languages.flatMap((language) => [...paths, '404.html'].map((path) => `/${language}/${path}`))) {
     const response = await request.get(address);

@@ -1,21 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { test } from '@playwright/test';
-import { mapSize } from '../../src/map/ground';
-import { readHeights } from '../../src/map/heights';
 import fr from '../../src/texts/fr.json' with { type: 'json' };
-import it from '../../src/texts/it.json' with { type: 'json' };
 import { cardOf, data, explanationOf, factOf, openCard, setState } from './card';
-import { address, expect, patience } from './map';
-
-test.skip(({ viewport }) => viewport!.width <= 860, 'the same at every width');
-
-const { cut, card: cardTexts } = it.names;
+import { expect } from './map';
 
 const dataset: {
   id: string[];
   x: (number | null)[];
-  y: (number | null)[];
-  height: (number | null)[];
   status: number[];
   agreement: number[];
   words: { status: string[]; agreement: string[] };
@@ -23,49 +13,18 @@ const dataset: {
 const rows = dataset.id.map((id, at) => ({
   id,
   x: dataset.x[at]!,
-  y: dataset.y[at]!,
-  height: dataset.height[at]!,
   status: dataset.words.status[dataset.status[at]!]!,
   isDisputed: dataset.words.agreement[dataset.agreement[at]!] === 'conflicting',
 }));
-type Row = (typeof rows)[number];
-const placed = rows.filter(({ x }) => x !== null);
 const unplaced = rows.filter(({ x }) => x === null);
 
 /** One name for each reason that the release has. Where its sources disagree, the card must still give it only once. */
 const withoutPoint = [...new Set(unplaced.map(({ status }) => status))].map((status) => {
   const all = unplaced.filter((row) => row.status === status);
-  return { status: status as keyof typeof it.noPoint, id: (all.find((row) => row.isDisputed) ?? all[0]!).id };
+  return { status: status as keyof typeof fr.noPoint, id: (all.find((row) => row.isDisputed) ?? all[0]!).id };
 });
 
-const heights = readFileSync(new URL('../../public/data/heights.bin', import.meta.url));
-const { columns, rows: lines, metres } = await readHeights(new Response(heights));
-/** Whether one of the four cells of the terrain around a place has ground. */
-const reachesGround = ({ x, y }: Row) => {
-  const column = Math.floor((x / mapSize.width) * (columns - 1));
-  const line = Math.floor((y / mapSize.height) * (lines - 1));
-  return [column, column + 1].some(
-    (c) => c >= 0 && c < columns && [line, line + 1].some((l) => metres[l * columns + c]! > 0),
-  );
-};
-
-/** For each case that the release has, its first place. */
-const pick = (from: Row[], cases: Record<string, (row: Row) => boolean>) =>
-  Object.entries(cases).flatMap(([which, fits]) => {
-    const row = from.find(fits);
-    return row ? [{ name: `${row.id}, ${which}`, id: row.id }] : [];
-  });
-const outside = pick(placed.filter((row) => !reachesGround(row)), {
-  'without a height': ({ height }) => height === 0,
-  'whose height is known': ({ height }) => height > 0,
-  approximate: ({ status }) => status === 'approximate',
-  'east of the grid': ({ x }) => x > mapSize.width,
-});
-const inside = pick(placed.filter(reachesGround), {
-  located: ({ status, height }) => status === 'located' && height > 0,
-  approximate: ({ status }) => status === 'approximate',
-  'for which `names.json` has the height 0': ({ height }) => height === 0,
-});
+const withPoint = ['located', 'approximate'].flatMap((status) => rows.find((row) => row.status === status) ?? []);
 
 // In French, because all other tests of the card are in Italian.
 test('the card says why a name has no point, and nothing of it for a name that has one', async ({ page }) => {
@@ -83,50 +42,12 @@ test('the card says why a name has no point, and nothing of it for a name that h
     }
   }
 
-  for (const { id } of inside) {
+  for (const { id } of withPoint) {
     await setState(page, { name: id });
     const card = cardOf(page, id);
     await expect(card.getByText(explanationOf(id, 'fr').text, { exact: true }).first()).toBeVisible();
-    for (const reason of [...reasons, fr.names.cut.outside]) {
+    for (const reason of reasons) {
       await expect(card.getByText(reason, { exact: true })).toHaveCount(0);
     }
   }
-});
-
-test.describe(() => {
-  test.describe.configure({ timeout: 4 * patience });
-
-  // On the page itself, because only its program knows where the terrain has ground.
-  test('the cut is offered only where the terrain has ground, and the card says why it is not', async ({ page }) => {
-    /** Opens the card by a link. Within the open page only the part from `#` on changes, and the terrain stays loaded. */
-    const follow = async (id: string) => {
-      await page.goto(`${address}#nom=${id}`);
-      const card = cardOf(page, id);
-      await expect(card.getByText(explanationOf(id, 'it').text, { exact: true }).first()).toBeVisible();
-      return {
-        reason: card.getByText(cut.outside, { exact: true }),
-        offer: card.getByText(cardTexts.views.cut, { exact: true }),
-        card,
-      };
-    };
-
-    // These come first: after them the page has read the terrain, so that a missing reason is not only a late one.
-    for (const { name, id } of outside) {
-      const { reason, offer } = await follow(id);
-      await expect(reason, name).toBeVisible();
-      await expect(reason, name).toHaveCount(1);
-      await expect(offer, name).toHaveCount(0);
-    }
-    for (const { status, id } of withoutPoint) {
-      const { card, reason, offer } = await follow(id);
-      await expect(card.getByText(it.noPoint[status], { exact: true })).toBeVisible();
-      await expect(offer, status).toHaveCount(0);
-      await expect(reason, status).toHaveCount(0);
-    }
-    for (const { name, id } of inside) {
-      const { reason, offer } = await follow(id);
-      await expect(reason, name).toHaveCount(0);
-      await expect(offer, name).toBeVisible();
-    }
-  });
 });

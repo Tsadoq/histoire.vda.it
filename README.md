@@ -13,17 +13,26 @@ npm run build
 
 `npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build, `npm test`, `npm run test:component` and `npm run test:e2e` stop without it. Run it again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
 
-`npm run test:component` tests the pages in Chromium and WebKit, each on a desktop and a phone screen. `npm run test:component:quick` takes only Chromium on the desktop and WebKit on the phone, as the checks before a merge do. More options for Playwright go after `--`, such as `npm run test:component:quick -- -g credits` for the tests with that word in their name.
+The site has four levels of tests:
 
-`npm run test:e2e` fails when a page downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
+| Command | What it tests | At most |
+| --- | --- | --- |
+| `npm test` | the code without a browser: calculations, scripts and workflows | |
+| `npm run test:component` | one part of a page at a time, in a browser on a local build | 100 tests |
+| `npm run test:e2e` | what a visitor comes for, from page to page | 30 tests |
+| `npm run test:smoke` | that the pages come from this commit, without a browser | |
+
+`npm test` fails when one of the two suites has more tests than that: a new test takes the place of one that matters less. Each of them runs once, on a desktop screen in Chromium or, with the tag `@phone`, on a phone screen in WebKit. `npm run test:component:swapped` changes the two browsers over, as every night, so a component test has to pass in both. More options for Playwright go after `--`, such as `npm run test:component -- -g credits` for the tests with that word in their name.
+
+`npm run test:e2e` also fails when the home page or the names page downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
 
 ## What runs when
 
 | When | What |
 | --- | --- |
-| Pull request | the code checks, the unit tests and the quick component tests; then the build is uploaded, and the smoke tests run on it at an address of its own. A change of only Markdown files gets no component tests. |
+| Pull request | the code checks, the unit tests and the component tests; then the build is uploaded, and the smoke tests run on it at an address of its own. A change of only Markdown files gets no component tests. |
 | After a merge, a new dataset release, or by hand: "Live site" | the version goes online, then the smoke tests, the end-to-end tests and [the look at the changed pages](#the-look-at-the-changed-pages) run on histoire.vda.it, one after the other. If one of them does not pass, the next does not start, the version before comes back and the run is red. |
-| Every night, or by hand: "Night" | all component tests on `main` with the newest dataset. GitHub sends a mail when they fail. |
+| Every night, or by hand: "Night" | the component tests on `main` with the newest dataset, each in the other of the two browsers. GitHub sends a mail when they fail. |
 
 GitHub switches the night run off after 60 days without activity in the repository; "Enable workflow" on its page under "Actions" switches it on again.
 

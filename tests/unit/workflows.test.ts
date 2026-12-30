@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest';
-import { scripts } from '../../package.json';
 import { jobsOf, live, night, pullRequest, runWorkflow } from './stand-ins';
 
 const workflows: [string, any][] = [
@@ -8,18 +7,14 @@ const workflows: [string, any][] = [
   ['at night', night],
 ];
 
-// Playwright shares the tests out, so each share has to be asked for once.
 test.each([
-  ['before a merge', 'npm run test:component:quick', pullRequest],
+  ['before a merge', 'npm run test:component', pullRequest],
   ['on the live site', 'npm run test:e2e', live],
-  ['at night', 'npm run test:component', night],
-])('%s, the machines together run all of "%s"', { timeout: 60_000 }, (_, command, workflow) => {
-  const { commands } = runWorkflow(workflow, { allMachines: true });
-  const parts = commands.filter((one) => /test:(component|e2e)/.test(one)).map((one) => one.replace(/ @ .*/, ''));
+  ['at night', 'npm run test:component:swapped', night],
+])('%s, "%s" runs once and whole', { timeout: 60_000 }, (_, command, workflow) => {
+  const { commands } = runWorkflow(workflow, {});
 
-  expect(scripts['test:component:quick']).toMatch(/^npm run test:component -- --project=chromium-1440x900 --project=webkit-390x844$/);
-  expect(parts.length).toBeGreaterThan(1);
-  expect(parts.sort()).toEqual(parts.map((_, index) => `${command} -- --shard=${index + 1}/${parts.length}`).sort());
+  expect(commands.filter((one) => /test:(component|e2e)/.test(one)).map((one) => one.replace(/ @ .*/, ''))).toEqual([command]);
 });
 
 test.each(workflows)('%s, each key and each right is only in the jobs that need it', (_, workflow) => {

@@ -28,9 +28,6 @@ export const names: Names = JSON.parse(
 );
 export const all = names.id.map((_, place) => place);
 
-const animal = names.words.themes.indexOf('animal');
-export const animals = all.filter((place) => names.themes[place]!.includes(animal));
-
 /** Only letters and digits, without accents or capitals, so that signs between the words do not matter. */
 export const plain = (text: string) =>
   text

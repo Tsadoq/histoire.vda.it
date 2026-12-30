@@ -1,16 +1,18 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import en from '../../src/texts/en.json' with { type: 'json' };
+import fr from '../../src/texts/fr.json' with { type: 'json' };
+import it from '../../src/texts/it.json' with { type: 'json' };
 import { paths } from '../pages';
 
-const languages = ['it', 'fr', 'en'];
+const texts = { it, fr, en };
+const languages = ['it', 'fr', 'en'] as const;
 
 /** The mail address, also with an `@` in the writing of HTML or of a URL, and the start of its link. */
 const plainMail = /mailto|mail(@|%40|&(#0*64|#x0*40|commat);)|(@|%40|&(#0*64|#x0*40|commat);)histoire\.vda\.it/gi;
 
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
-
-test.skip(({ browserName, viewport }) => browserName !== 'chromium' || viewport!.width < 500, 'the same for every browser');
 
 test('each page exists in each language', () => {
   test.skip(!!process.env.SITE_URL, 'reads the files of the local build');
@@ -31,11 +33,19 @@ test('each page exists in each language', () => {
 
 const all = languages.flatMap((language) => [...paths, '404.html'].map((path) => [language, path] as const));
 
-test('every page tells search engines its address in each language', async ({ request }) => {
+const titleOf = (language: (typeof languages)[number], path: string) => {
+  const { frame, home, notFound } = texts[language];
+  const own = { 'noms-et-origines/': home.pages.names.title, 'credits/': frame.credits, '404.html': notFound.title }[path];
+  return own ? `${own} | ${frame.siteTitle}` : frame.siteTitle;
+};
+
+test('every page has its title, and tells search engines its address in each language', async ({ request }) => {
   for (const [language, path] of all) {
     const response = await request.get(`/${language}/${path}`);
     expect(response.status()).toBe(200);
-    const links = (await response.text()).match(/<link rel="alternate"[^>]*>/g) ?? [];
+    const text = await response.text();
+    expect(/<title>(.*?)<\/title>/.exec(text)?.[1], `/${language}/${path}`).toBe(titleOf(language, path));
+    const links = text.match(/<link rel="alternate"[^>]*>/g) ?? [];
 
     // The full public address: search engines need it.
     expect(links.map((link) => /hreflang="(.*?)" href="(.*?)"/.exec(link)?.slice(1).join(' ')).sort(), `/${language}/${path}`).toEqual([

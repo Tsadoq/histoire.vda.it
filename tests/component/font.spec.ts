@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { paths } from '../pages';
 
 const weights = [400, 500, 600];
 
@@ -20,34 +21,44 @@ function addText(page: Page) {
   }, weights);
 }
 
-for (const path of ['', 'noms-et-origines/', 'credits/', '404.html']) {
-  test(`/it/${path} asks no other server and brings its own font in each weight, once`, async ({ page, baseURL }) => {
-    const asked: URL[] = [];
-    page.on('request', (request) => asked.push(new URL(request.url())));
+test('no page asks another server', async ({ page, baseURL }) => {
+  const { host } = new URL(baseURL!);
+  const asked: URL[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url())));
 
+  for (const path of [...paths, '404.html']) {
+    asked.length = 0;
     await page.goto(`/it/${path}`);
-    const [regular, medium, semibold] = await addText(page);
     await page.waitForLoadState('networkidle');
 
-    const { host } = new URL(baseURL!);
+    expect(asked, path).not.toHaveLength(0);
     // An address such as `data:` has no host and asks nobody.
-    expect(asked.filter((url) => url.host && url.host !== host).map(String)).toEqual([]);
+    expect(asked.filter((url) => url.host && url.host !== host).map(String), path).toEqual([]);
     // These open a connection without a request that the test could see.
     const connections = await page
       .locator('link[rel~="preconnect"], link[rel~="dns-prefetch"]')
       .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
-    expect(connections.filter((href) => new URL(href).host !== host)).toEqual([]);
+    expect(connections.filter((href) => new URL(href).host !== host), path).toEqual([]);
+  }
+});
 
-    // Astro names the system fonts that it fits to Geologica's size `Geologica-… fallback: …`.
-    const loaded = await page.evaluate(() =>
-      [...document.fonts]
-        .filter((face) => face.status === 'loaded' && !face.family.includes('fallback:'))
-        .map((face) => face.family),
-    );
-    expect(loaded).toEqual([expect.stringMatching(/geologica/i)]);
-    expect(medium).toBeGreaterThan(regular!);
-    expect(semibold).toBeGreaterThan(medium!);
-    // A preload that does not fit the style sheet makes the browser load the font twice.
-    expect(asked.filter(({ pathname }) => /\.(woff2?|ttf|otf)$/.test(pathname))).toHaveLength(1);
-  });
-}
+test('the page of the map brings its own font in each weight, once', async ({ page }) => {
+  const asked: URL[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url())));
+
+  await page.goto('/it/noms-et-origines/');
+  const [regular, medium, semibold] = await addText(page);
+  await page.waitForLoadState('networkidle');
+
+  // Astro names the system fonts that it fits to Geologica's size `Geologica-… fallback: …`.
+  const loaded = await page.evaluate(() =>
+    [...document.fonts]
+      .filter((face) => face.status === 'loaded' && !face.family.includes('fallback:'))
+      .map((face) => face.family),
+  );
+  expect(loaded).toEqual([expect.stringMatching(/geologica/i)]);
+  expect(medium).toBeGreaterThan(regular!);
+  expect(semibold).toBeGreaterThan(medium!);
+  // A preload that does not fit the style sheet makes the browser load the font twice.
+  expect(asked.filter(({ pathname }) => /\.(woff2?|ttf|otf)$/.test(pathname))).toHaveLength(1);
+});

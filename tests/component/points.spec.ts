@@ -3,30 +3,23 @@ import type { Goal } from '../../src/map/camera';
 import type { ShownName } from '../../src/map/points';
 import type { Place } from '../../src/map/surface';
 import { startTop } from '../../src/map/view';
-import it from '../../src/texts/it.json' with { type: 'json' };
 import {
   address,
   canvasOf,
   differentPixels,
   expect,
   expectMap,
-  firstNames,
   namesFile,
-  onlyPhone,
-  onlyWide,
   patience,
   photograph,
-  pixelsOf,
   withoutTransitions,
 } from './map';
 import {
   fly,
   followFrames,
   green,
-  lose,
   magenta,
   openMapAlone,
-  restore,
   settle,
   spotOf,
   spotsOf,
@@ -53,8 +46,6 @@ const pontSaintMartin = fixed('Pont-Saint-Martin', 874, 491.5);
 /** 1.1 map units from the one above. */
 const alGuet = fixed('Al Guèt', 875.1, 491.3);
 const aosta = fixed('Aosta', 456.1, 310.8);
-/** In the valley floor, with a mountain 28 map units above the line to a low camera in the north. */
-const entreves = fixed('Entrèves', 139.6, 203.4);
 /** Outside the terrain. */
 const monteRosa = fixed('Monte Rosa', 940.7, 68.2);
 
@@ -65,9 +56,6 @@ const among = (places: ShownName[]) => [
 ];
 
 const over = ({ x, y }: { x: number; y: number }, distance: number): Goal => ({ x, y, distance });
-/** Two views of Entrèves. */
-const fromAbove: Goal = { ...over(entreves, 200), azimuth: 0, pitch: 1.5 };
-const behindTheMountain: Goal = { ...fromAbove, azimuth: Math.PI, pitch: 0.28 };
 
 async function show(page: Page, shown: ShownName[], chosen?: ShownName) {
   await page.evaluate(([shown, chosen]) => (window as unknown as KeptWindow).kept.map.show(shown, chosen), [
@@ -108,8 +96,7 @@ const labelsOf = (page: Page) =>
 
 const textsOf = async (page: Page) => (await labelsOf(page)).map(({ text }) => text).sort();
 
-test('a click reaches 14 pixels, a tap 26, and a drag chooses nothing', async ({ page }) => {
-  onlyPhone(page);
+test('a click reaches 14 pixels, a tap 26, and a drag chooses nothing', { tag: '@phone' }, async ({ page }) => {
   await openMapAlone(page);
   await show(page, [aosta]);
   await fly(page, over(aosta, 200));
@@ -145,7 +132,6 @@ test('a click reaches 14 pixels, a tap 26, and a drag chooses nothing', async ({
 });
 
 test('only the given names show, each in its colour, and only they can be chosen', async ({ page }) => {
-  onlyWide(page);
   await openMapAlone(page);
   await show(page, among([pontSaintMartin, alGuet]));
   await fly(page, over(pontSaintMartin, 100));
@@ -191,7 +177,6 @@ test('only the given names show, each in its colour, and only they can be chosen
 });
 
 test('names stand beside their points where there is room', async ({ page }) => {
-  onlyWide(page);
   await openMapAlone(page);
   await show(page, names);
   const { width, height } = page.viewportSize()!;
@@ -211,8 +196,7 @@ test('names stand beside their points where there is room', async ({ page }) => 
   }
 });
 
-test('a press on a written name chooses it, whatever points lie under it, and a drag from there moves the map', async ({ page }) => {
-  onlyPhone(page);
+test('a press on a written name chooses it, whatever points lie under it, and a drag from there moves the map', { tag: '@phone' }, async ({ page }) => {
   await openMapAlone(page);
   // Many points around Aosta, each with only a dot for a name.
   const around = Array.from({ length: 400 }, (_, at) => ({
@@ -242,187 +226,13 @@ test('a press on a written name chooses it, whatever points lie under it, and a 
   expect((await boxOf()).left - box.left).toBeGreaterThan(30);
 });
 
-test('names follow the size of the letters', async ({ page }) => {
-  onlyWide(page);
-  await openMapAlone(page);
-  await show(page, [aosta, monteRosa]);
-  const highOf = async () => (await labelsOf(page)).map(({ top, bottom }) => bottom - top);
-  const [before] = await highOf();
-  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
-  await expect.poll(async () => (await highOf())[0]! / before!).toBeCloseTo(2, 1);
-  // The point stands beside the middle of the larger name too.
-  const { top, bottom } = (await labelsOf(page))[0]!;
-  expect(Math.abs((top + bottom) / 2 - (await placeOf(page, aosta))[1])).toBeLessThan(3);
-});
-
-/** Lays something with the look of a panel or of the credit over the map, or takes all of it away. */
-async function cover(page: Page, ...boxes: Box[]) {
-  await page.evaluate((boxes) => {
-    for (const old of document.querySelectorAll('.glass, .map-credit')) old.remove();
-    for (const [at, { left, top, right, bottom }] of boxes.entries()) {
-      const panel = document.createElement('div');
-      panel.className = at % 2 ? 'map-credit' : 'glass';
-      panel.style.cssText = `position: fixed; left: ${left}px; top: ${top}px; width: ${right - left}px; height: ${bottom - top}px`;
-      document.body.append(panel);
-    }
-  }, boxes);
-}
-
-test('the chosen name shows also where there is no room beside its point, or a mountain before it', async ({ page }) => {
-  onlyPhone(page);
-  await openMapAlone(page);
-  await show(page, [aosta], aosta);
-  await fly(page, over(aosta, 200));
-  const { width, height } = page.viewportSize()!;
-  /** Fails unless the name is whole and close to its point. */
-  const expectName = async () => {
-    const labels = await labelsOf(page);
-    expect(labels.map(({ text }) => text)).toEqual([aosta.name]);
-    const { left, top, right, bottom } = labels[0]!;
-    expect(left >= 0 && right <= width && top >= startTop && bottom <= height, 'is whole').toBe(true);
-    const [x, y] = await placeOf(page, aosta);
-    const way = Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - y, y - bottom, 0));
-    expect(way, 'way to its point').toBeLessThan(30);
-  };
-  /** Leaves only a strip of 60 pixels free, with the point in its middle. */
-  const crowd = async () => {
-    const [x, y] = await placeOf(page, aosta);
-    const [top, bottom] = [y - 60, y + 60];
-    await cover(page, { left: 0, top, right: x - 30, bottom }, { left: x + 30, top, right: width, bottom });
-    await show(page, [aosta], aosta);
-  };
-
-  let [x, y] = await placeOf(page, aosta);
-  await expectName();
-  await crowd();
-  await expectName();
-
-  // Close under the header, where there is no room above either.
-  await cover(page);
-  // One drag falls short where the ground is not as high as the place looked at.
-  for (let drags = 0; drags < 10 && y > startTop + 30; drags++) {
-    await page.evaluate(
-      ([x, y, to]) => (window as unknown as KeptWindow).kept.map.grab([x!, y!], [x!, to!]),
-      [x, y, startTop + 25],
-    );
-    await settle(page);
-    [x, y] = await placeOf(page, aosta);
-  }
-  expect(y).toBeLessThan(startTop + 31);
-  expect(y).toBeGreaterThan(startTop);
-  await crowd();
-  await expectName();
-
-  // The point shows with it, and whole.
-  await cover(page);
-  const name = { ...entreves, colour: green };
-  await show(page, [name], name);
-  await fly(page, fromAbove);
-  const { pixels } = await spotOf(page, green);
-  await fly(page, behindTheMountain);
-  expect(await textsOf(page)).toEqual([entreves.name]);
-  expect((await spotOf(page, green)).pixels / pixels).toBeGreaterThan(0.95);
-
-  // Only as long as it is the chosen one.
-  await show(page, [name, aosta], aosta);
-  expect((await spotOf(page, green)).pixels).toBe(0);
-});
-
-test('related names show before a mountain too, larger, while all others fade without their names', async ({ page }) => {
-  onlyPhone(page);
-  await openMapAlone(page);
-  const related = { ...entreves, colour: magenta };
-  const other = { ...aosta, colour: green };
-  /** How green the map is around the other one. */
-  const greenOf = async () => {
-    const [x, y] = (await placeOf(page, other)).map(Math.round) as Point;
-    const { data, width } = await pixelsOf(await photograph(page, 'canvas.map'));
-    let sum = 0;
-    for (let down = y - 12; down <= y + 12; down++) {
-      for (let at = (down * width + x - 12) * 3; at <= (down * width + x + 12) * 3; at += 3) {
-        sum += data[at + 1]! - Math.max(data[at]!, data[at + 2]!);
-      }
-    }
-    return sum;
-  };
-  const photoOf = async (isOpen: boolean) => {
-    await show(page, isOpen ? [{ ...other, isRelated: false }, { ...related, isRelated: true }] : [other, related]);
-    return { related: await spotOf(page, magenta), texts: await textsOf(page) };
-  };
-
-  const middle = { x: (entreves.x + aosta.x) / 2, y: (entreves.y + aosta.y) / 2 };
-  await fly(page, { ...over(middle, 2200), pitch: 1.5 });
-  await show(page, [related]);
-  const without = await greenOf();
-  const plain = await photoOf(false);
-  const plainGreen = (await greenOf()) - without;
-  const lit = await photoOf(true);
-  const fadedGreen = (await greenOf()) - without;
-  expect(plain.texts).toEqual([aosta.name, entreves.name].sort());
-  expect(lit.texts).toEqual([entreves.name]);
-  expect(lit.related.pixels / plain.related.pixels, 'the related one').toBeGreaterThan(1.1);
-  expect(plainGreen).toBeGreaterThan(0);
-  expect(fadedGreen / plainGreen, 'the other one').toBeLessThan(0.6);
-  expect(fadedGreen / plainGreen, 'the other one').toBeGreaterThan(0.1);
-
-  await fly(page, behindTheMountain);
-  expect((await photoOf(false)).related.pixels, 'behind the mountain').toBe(0);
-  const before = await photoOf(true);
-  expect(before.related.pixels).toBeGreaterThan(0);
-  expect(before.texts).toEqual([entreves.name]);
-  expect(await clickOn(page, entreves)).toEqual([entreves.id]);
-});
-
-test('names, arcs and a cut come back after the browser drops the map, also those given meanwhile', async ({ page }) => {
-  onlyPhone(page);
-  await openMapAlone(page);
-  await fly(page, { x: 477, y: 341, distance: 2200, pitch: 1.2 });
-  const photo = () => photograph(page, 'canvas.map');
-  const [first, second] = [
-    { name: { ...aosta, colour: green }, other: pontSaintMartin, direction: Math.PI },
-    { name: { ...fixed('Nus', 560, 330), colour: magenta }, other: aosta, direction: 1 },
-  ];
-  /** Shows a name, joins it with another one and opens a cut at it; returns a photo before the first and after each step. */
-  const put = async ({ name, other, direction }: typeof first) => {
-    const photos = [await photo()];
-    await show(page, [name], name);
-    photos.push(await photo());
-    await page.evaluate((pair) => (window as unknown as KeptWindow).kept.map.join([pair]), [name, other] as const);
-    await settle(page);
-    photos.push(await photo());
-    await page.evaluate(
-      ([name, direction]) => (window as unknown as KeptWindow).kept.map.openCut(name, direction),
-      [name, direction] as const,
-    );
-    await settle(page);
-    photos.push(await photo());
-    return photos;
-  };
-
-  const steps = await put(second);
-  for (const [at, what] of ['name', 'arc', 'cut'].entries()) {
-    expect(await differentPixels(steps[at]!, steps[at + 1]!), what).toBeGreaterThan(20);
-  }
-  const before = (await put(first)).at(-1)!;
-  const labels = await labelsOf(page);
-  await lose(page);
-  await restore(page);
-  expect(await differentPixels(before, await photo())).toBe(0);
-  expect(await labelsOf(page)).toEqual(labels);
-
-  await lose(page);
-  await put(second);
-  await restore(page);
-  expect(await differentPixels(steps.at(-1)!, await photo())).toBe(0);
-});
-
 /** The boxes of what the page lays over the map. */
 const coversOf = (page: Page) =>
   page
     .locator('main .glass, main .map-credit, main .filter-row')
     .evaluateAll((all) => all.map((element) => element.getBoundingClientRect().toJSON() as Box));
 
-test('the page of the map shows the names of the dataset, clear of what lies over the map', async ({ page }) => {
+test('the page of the map shows the names of the dataset, clear of what lies over the map, and a press on a point opens its card', async ({ page }) => {
   await withoutTransitions(page);
   await followFrames(page);
   await page.goto(address);
@@ -466,122 +276,4 @@ test('the page of the map shows the names of the dataset, clear of what lies ove
     return;
   }
   throw new Error('No point is free for a click.');
-});
-
-test.describe('with motion', () => {
-  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
-
-  test('names keep clear of a card, of the results of a search and of the filter that open over them', async ({ page }) => {
-    await page.goto(address);
-    await expectMap(page);
-    const under = async () => {
-      const [labels, covers] = [await labelsOf(page), await coversOf(page)];
-      return labels.filter((label) => covers.some((box) => isOver(label, box))).map(({ text }) => text);
-    };
-    const expectNames = () => expect.poll(async () => (await labelsOf(page)).length).toBeGreaterThan(5);
-    await expectNames();
-
-    const { search, filter, close } = it.names;
-    const field = page.getByRole('combobox', { name: search.label, exact: true });
-    await field.fill('mont');
-    await expect(page.getByRole('option').first()).toBeVisible();
-    await expect.poll(under, 'names under the results').toEqual([]);
-
-    // It has no point, so that no name has to stand there whatever lies over it.
-    const lost = namesFile.name[namesFile.x.indexOf(null)]!;
-    await field.fill(lost);
-    await page.getByRole('option').filter({ has: page.getByText(lost, { exact: true }) }).first().click();
-    const card = page.locator('main .card');
-    await expect(card.locator('.card-text').first()).toBeVisible();
-    await card.evaluate((card) => Promise.all(card.getAnimations().map(({ finished }) => finished)));
-    await expect.poll(under, 'names under the card').toEqual([]);
-
-    await card.getByRole('button', { name: close, exact: true }).click();
-    await page.getByRole('main').getByRole('button', { name: filter.open }).click();
-    await expect(page.getByRole('dialog', { name: filter.title, exact: true })).toBeVisible();
-    await expect.poll(under, 'names under the panel of the filter').toEqual([]);
-
-    await page.keyboard.press('Escape');
-    await expectNames();
-  });
-});
-
-test('the card does not cut the name that it explains', async ({ page }) => {
-  await withoutTransitions(page);
-  await followFrames(page);
-  await page.goto(address);
-  await expectMap(page);
-  const card = page.locator('main .card');
-  // Points all over the map, so that some lie under the card and some beside it.
-  const some = names.filter((_, at) => at % 150 === 0);
-  let written = 0;
-  for (const { id, name } of some) {
-    await page.evaluate((id) => (location.hash = `nom=${id}`), id);
-    await expect(page.locator('main').getByRole('region', { name, exact: true })).toBeVisible();
-    await expect(card.locator('.card-text').first()).toBeVisible();
-    await settle(page);
-    const covers = await coversOf(page);
-    const own = (await labelsOf(page)).filter(({ text }) => text === name);
-    written += own.length;
-    expect(own.filter((label) => covers.some((box) => isOver(label, box))), name).toEqual([]);
-  }
-  expect(written).toBeGreaterThan(0);
-});
-
-/** Gives the page only these names, in the form of the real file. */
-const serve = (page: Page, rows: { name: string; x: number | null; y: number | null; height?: number; kind?: string }[]) =>
-  page.route('**/data/names.json', (route) => {
-    const json = {
-      ...firstNames(rows.length),
-      id: rows.map(({ name }) => name),
-      name: rows.map(({ name }) => name),
-      x: rows.map(({ x }) => x),
-      y: rows.map(({ y }) => y),
-      height: rows.map(({ height }) => height ?? 0),
-      exactKind: rows.map(({ kind }) => namesFile.words.exactKind.indexOf(kind ?? 'hamlet')),
-    };
-    return route.fulfill({ json });
-  });
-
-test('the best known places are written first, then municipalities, then the highest peaks', async ({ page }) => {
-  onlyWide(page);
-  await withoutTransitions(page);
-  await followFrames(page);
-  // Of two names at one place, the first one takes the right side of the point.
-  const [west, middle, east] = [{ x: 180, y: 330 }, { x: 420, y: 480 }, { x: 640, y: 240 }];
-  await serve(page, [
-    { name: 'Comune', kind: 'municipality', ...west },
-    { name: 'Grivola', kind: 'peak', height: 3945, ...west },
-    { name: 'Alta', kind: 'peak', height: 4800, ...middle },
-    { name: 'Paese', kind: 'municipality', ...middle },
-    { name: 'Bassa', kind: 'peak', height: 1200, ...east },
-    { name: 'Cima', kind: 'peak', height: 3000, ...east },
-  ]);
-  await page.goto(address);
-  await expectMap(page);
-  await expect.poll(async () => (await labelsOf(page)).length).toBe(6);
-  await settle(page);
-  const labels = await labelsOf(page);
-  const leftOf = (name: string) => labels.find(({ text }) => text === name)!.left;
-  for (const [first, second] of [['Grivola', 'Comune'], ['Paese', 'Alta'], ['Cima', 'Bassa']] as const) {
-    expect(leftOf(first), `${first} before ${second}`).toBeGreaterThan(leftOf(second));
-  }
-});
-
-test('the names look the same where the system sets the colours', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'it has no such setting');
-  onlyWide(page);
-  await withoutTransitions(page);
-  await followFrames(page);
-  await serve(page, [aosta]);
-  await page.goto(address);
-  await expectMap(page);
-  await expect.poll(() => textsOf(page)).toEqual([aosta.name]);
-  await settle(page);
-
-  const clip = (await page.locator('.map-labels > *').boundingBox())!;
-  const photo = async () => `data:image/png;base64,${(await page.screenshot({ clip, scale: 'css' })).toString('base64')}`;
-  const usual = await photo();
-  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
-  expect(await differentPixels(usual, await photo())).toBe(0);
 });

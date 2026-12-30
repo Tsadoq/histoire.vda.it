@@ -51,11 +51,6 @@ jobs:
   component:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      # One run shows the faults of all parts.
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(inputs.browsers && '[1, 2, 3, 4]' || '[1]') }}
     steps:
       - *checkout
       - *node
@@ -64,12 +59,11 @@ jobs:
       - if: inputs.browsers
         run: npx playwright install --with-deps chromium webkit
       - if: inputs.browsers
-        run: npm run test:component:quick -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+        run: npm run test:component
       - if: ${{ !inputs.browsers }}
         run: npm run build
-      # For `upload`: the build of this part, after its browser tests where the run has any.
+      # For `upload`: the build that the browser tests ran on, where the run has any.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.part == 1
         with:
           name: dist
           path: dist/

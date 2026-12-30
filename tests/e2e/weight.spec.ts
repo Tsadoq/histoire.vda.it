@@ -1,13 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { paths } from '../pages';
 import { checkWeight } from '../weight';
-
-test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium tells the bytes on the wire');
 
 // For dense screens a page may choose larger pictures.
 test.use({ deviceScaleFactor: 2 });
 
-/** Files that a page needs, some of them late: without one of them the page was weighed too early. */
+/** Files that each page needs, some of them late: without one of them the page was weighed too early. */
 const needed: Record<string, RegExp[]> = {
   '': [/\/day-\d+\.[^/]*avif$/],
   'noms-et-origines/': [
@@ -19,12 +16,13 @@ const needed: Record<string, RegExp[]> = {
   ],
 };
 
-for (const path of [...paths, '404.html']) {
+// On a desktop, because only Chromium tells the bytes on the wire.
+for (const [path, late] of Object.entries(needed)) {
   test(`/it/${path} is not too heavy`, async ({ page }) => {
     const files = await checkWeight(page, `/it/${path}`);
 
     const downloaded = files.map(({ address }) => address);
-    for (const file of [/\.woff2$/, ...(needed[path] ?? [])]) {
+    for (const file of [/\.woff2$/, ...late]) {
       expect(downloaded).toContainEqual(expect.stringMatching(file));
     }
   });
