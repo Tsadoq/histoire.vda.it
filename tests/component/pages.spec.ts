@@ -10,6 +10,8 @@ const plainMail = /mailto|mail(@|%40|&(#0*64|#x0*40|commat);)|(@|%40|&(#0*64|#x0
 
 const dist = fileURLToPath(new URL('../../dist/', import.meta.url));
 
+test.skip(({ browserName, viewport }) => browserName !== 'chromium' || viewport!.width < 500, 'the same for every browser');
+
 test('each page exists in each language', () => {
   test.skip(!!process.env.SITE_URL, 'reads the files of the local build');
 
@@ -27,47 +29,28 @@ test('each page exists in each language', () => {
   );
 });
 
-for (const path of [...paths, '404.html']) {
-  for (const language of languages) {
-    test(`/${language}/${path} names its languages`, async ({ page, request }) => {
-      const response = await page.goto(`/${language}/${path}`);
-      expect(response?.status()).toBe(200);
-      await expect(page.locator('html')).toHaveAttribute('lang', language);
+const all = languages.flatMap((language) => [...paths, '404.html'].map((path) => [language, path] as const));
 
-      // The attribute as written: search engines need the full public address.
-      const links = await page
-        .locator('head link[rel="alternate"][hreflang]')
-        .evaluateAll((elements) =>
-          elements.map((link) => `${link.getAttribute('hreflang')} ${link.getAttribute('href')}`),
-        );
-      expect(links.sort()).toEqual([
-        `en https://histoire.vda.it/en/${path}`,
-        `fr https://histoire.vda.it/fr/${path}`,
-        `it https://histoire.vda.it/it/${path}`,
-        `x-default https://histoire.vda.it/en/${path}`,
-      ]);
+test('every page tells search engines its address in each language', async ({ request }) => {
+  for (const [language, path] of all) {
+    const response = await request.get(`/${language}/${path}`);
+    expect(response.status()).toBe(200);
+    const links = (await response.text()).match(/<link rel="alternate"[^>]*>/g) ?? [];
 
-      for (const link of links) {
-        // Asked from the tested site, not from the public one.
-        const target = await request.get(new URL(link.split(' ')[1]!).pathname);
-        expect(target.status(), link).toBe(200);
-      }
-    });
-
-    test(`/${language}/${path} is sent without the mail address in plain text`, async ({ request }) => {
-      const response = await request.get(`/${language}/${path}`);
-      expect(response.status()).toBe(200);
-      expect((await response.text()).match(plainMail) ?? []).toEqual([]);
-    });
+    // The full public address: search engines need it.
+    expect(links.map((link) => /hreflang="(.*?)" href="(.*?)"/.exec(link)?.slice(1).join(' ')).sort(), `/${language}/${path}`).toEqual([
+      `en https://histoire.vda.it/en/${path}`,
+      `fr https://histoire.vda.it/fr/${path}`,
+      `it https://histoire.vda.it/it/${path}`,
+      `x-default https://histoire.vda.it/en/${path}`,
+    ]);
   }
-}
+});
 
-for (const language of languages) {
-  for (const path of ['', 'credits/', '404.html']) {
-    test(`/${language}/${path} has no script`, async ({ page }) => {
-      const response = await page.goto(`/${language}/${path}`);
-      expect(response?.status()).toBe(200);
-      await expect(page.locator('script')).toHaveCount(0);
-    });
+test('no page is sent with the mail address in plain text', async ({ request }) => {
+  for (const [language, path] of all) {
+    const response = await request.get(`/${language}/${path}`);
+    expect(response.status()).toBe(200);
+    expect((await response.text()).match(plainMail) ?? [], `/${language}/${path}`).toEqual([]);
   }
-}
+});

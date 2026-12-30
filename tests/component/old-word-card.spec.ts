@@ -36,7 +36,7 @@ const runs = (page: Page) =>
     return (window as unknown as { counted: { runs: number } }).counted.runs;
   });
 
-test('the old word turns into the name once for each card that opens', async ({ page }) => {
+test('the old word turns into the name once for each card that opens and each further explanation', async ({ page }) => {
   await open(page, montClapier);
   await expect(headingOf(page, montClapier)).toBeVisible();
   await expect.poll(() => runs(page)).toBe(1);
@@ -50,16 +50,14 @@ test('the old word turns into the name once for each card that opens', async ({ 
   await setState(page, { name: presRionds });
   await expect(headingOf(page, presRionds)).toBeVisible();
   await expect.poll(() => runs(page)).toBe(2);
-});
 
-test('the old word turns into the name again for the next explanation, even from the same word', async ({ page }) => {
+  // Its first two explanations have the same word.
   const chatelArgent = 'vda-00380';
-  await open(page, chatelArgent);
+  await setState(page, { name: chatelArgent });
   await expect(headingOf(page, chatelArgent)).toBeVisible();
-  await expect.poll(() => runs(page)).toBe(1);
-
+  await expect.poll(() => runs(page)).toBe(3);
   await setState(page, { explanation: 1 });
-  await expect.poll(() => runs(page)).toBe(2);
+  await expect.poll(() => runs(page)).toBe(4);
   await expect(headingOf(page, chatelArgent)).toBeVisible();
 });
 

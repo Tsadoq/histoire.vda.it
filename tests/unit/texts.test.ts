@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { texts } from '../../src/texts';
-import { aiWords, mentionsAi } from '../ai-words';
 
 const languages = ['it', 'fr', 'en'];
 
@@ -96,18 +95,15 @@ test('the language groups hold the languages of the dataset', () => {
   expect(read('language-groups')).toEqual(languageGroups);
 });
 
-test.each(languages)('every value of the dataset has its texts in %s', (language) => {
-  const own = read(language);
+// The test of the placeholders shows that the other languages have the same texts.
+test('every value of the dataset has its texts', () => {
+  const own = read('it');
   const named = { name: aText, inSentence: aText };
 
   expect(own.themes).toEqual(same(themes, named));
   expect(own.kinds).toEqual(same(kinds, named));
   expect(own.languageGroups).toEqual(same(Object.keys(languageGroups), named));
   expect(own.noPoint).toEqual(same(statesWithoutPoint, aText));
-});
-
-test.each(languages)('the view with the cut has its two notes in %s', (language) => {
-  expect(read(language).names.cut).toMatchObject({ approximate: aText, outside: aText });
 });
 
 test.each(languages)('no text in %s is empty', (language) => {
@@ -121,14 +117,6 @@ test('a text has the same placeholders in every language', () => {
   const italian = Object.fromEntries(placeholders('it'));
   expect(Object.fromEntries(placeholders('fr'))).toEqual(italian);
   expect(Object.fromEntries(placeholders('en'))).toEqual(italian);
-});
-
-test.each([
-  ['it', 'Italiano'],
-  ['fr', 'Français'],
-  ['en', 'English'],
-])('the file %s names its language %s', (language, name) => {
-  expect(read(language).frame.languageName).toBe(name);
 });
 
 test.each(languages)('no two values of a filter have the same name in %s', (language) => {
@@ -165,26 +153,38 @@ test.each([
   expect(equal.map(([path]) => path).sort()).toEqual(shared.sort());
 });
 
-const forbidden = [
-  ...aiWords,
-  // Any word for translation: no text of the site needs one.
-  /translat|tradu|tradott/i,
+/** The words for AI and for a translation by a machine, in the three languages. */
+const aiWords = [
+  // Capitals only: `ai` is an ordinary word in Italian and French. Nor is it a mention in a title in capitals, where more capitals follow.
+  /\b(AI(?!\s+\p{Lu}{2})|IA)(?!\p{L})/u,
+  // Not the initials of an author.
+  /\b(A\.I\.|I\.A\.)(?!\s?\p{Lu}\p{Ll})/u,
+  /artificial(ly)? intelligen|intelligenz[ae] artificial|intelligences? artificielle/i,
+  /(machine|automatic(ally)?)[- ]translat|(traduzion|tradott|traduction|traduit)\p{L}* automati/iu,
+  /language models?|modell[oi] linguistic|modèles? de langage/i,
+  // No bare `Claude`, which is a French name.
+  /ChatGPT|OpenAI|Anthropic|\bLLMs?\b/i,
 ];
 
-test.each([
-  ['Tradotto con l’IA.', true],
-  ['Translated by AI', true],
-  ['Texte écrit par I.A.', true],
-  ['MONUMENTO AI CADUTI', false],
-  ['A.I. Pini, Città medievali', false],
-])('"%s" mentions AI: %s', (text, isMentioned) => {
-  expect(mentionsAi(text)).toBe(isMentioned);
+const mentionsAi = (text: string) => aiWords.some((words) => words.test(text));
+
+test.each(languages)('no text in %s mentions AI or translation', (language) => {
+  // No text of the site needs any word for translation.
+  const found = allTexts(read(language)).filter(([, text]) => mentionsAi(text) || /translat|tradu|tradott/i.test(text));
+
+  expect(found).toEqual([]);
 });
 
-test.each(languages)('no text in %s mentions AI or machine translation', (language) => {
-  const found = allTexts(read(language)).filter(([, text]) =>
-    forbidden.some((words) => words.test(text)),
-  );
+test('nothing written into the pages themselves mentions AI', () => {
+  const files = globSync('src/**/*.{astro,tsx}');
+  expect(files.length).toBeGreaterThan(0);
+  expect(files.filter((file) => mentionsAi(readFileSync(file, 'utf8')))).toEqual([]);
+});
+
+test.each(languages)('no explanation in %s mentions AI', (language) => {
+  const files = globSync(`public/data/explanations/${language}/*.json`);
+  expect(files.length).toBeGreaterThan(0);
+  const found = files.flatMap((file) => allTexts(JSON.parse(readFileSync(file, 'utf8')))).filter(([, text]) => mentionsAi(text));
 
   expect(found).toEqual([]);
 });

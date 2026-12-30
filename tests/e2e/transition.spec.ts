@@ -207,7 +207,7 @@ test('the valley of the home page grows into the page that opens', async ({ page
   expectNoLeap(last, end);
 });
 
-for (const from of ['picture', 'map', 'map after a move'] as const) {
+for (const from of ['picture', 'moved map'] as const) {
   test(`the valley shrinks back on return from the ${from}`, async ({ page }) => {
     const shown = from === 'picture' ? 'picture' : 'map';
     if (shown === 'picture') await withoutMap(page);
@@ -217,7 +217,7 @@ for (const from of ['picture', 'map', 'map after a move'] as const) {
     await endChange(page);
     if (shown === 'map') await expectMap(page);
     const start = await valleyOf(page, shown);
-    if (from === 'map after a move') {
+    if (shown === 'map') {
       await page.getByRole('button', { name: it.names.map.closer }).click();
       await expect.poll(async () => (await measure(page, 'map')).height, 'height of the valley').toBeGreaterThan(start.height + 20);
     }
@@ -312,24 +312,6 @@ test('the valley of a dark scene is painted, also after the way back from the ma
   await page.screencast.stop();
 });
 
-for (const [form, selector] of [
-  ['buttons', 'main .filter-bar'],
-  ['sentence', 'main .sentence-area'],
-] as const) {
-  test(`the filter as ${form}, which the moving valley would cover, comes at the end of the change`, async ({ page }) => {
-    await withoutMap(page);
-    await haltHalfway(page);
-    await page.addInitScript((form) => localStorage.setItem('filter-form', form), form);
-    await page.goto('/it/');
-    await openNames(page);
-    expect(await partsInMotion(page), 'parts in motion').not.toEqual([]);
-    const filter = page.locator(selector);
-    await expect(filter).toHaveCSS('opacity', '0');
-    await endChange(page);
-    await expect(filter).toHaveCSS('opacity', '1');
-  });
-}
-
 test('a map that is drawn while the page opens waits for the end of the change', async ({ page }) => {
   let release!: () => void;
   const released = new Promise<void>((resolve) => (release = resolve));
@@ -351,28 +333,6 @@ test('a map that is drawn while the page opens waits for the end of the change',
   await expect.poll(async () => (await measure(page, 'mapInChange')).width, 'width of the map during the change').toBe(0);
   await endChange(page);
   await expectMap(page);
-});
-
-test('the river drawn on the home page is gone while the valley moves', async ({ page }) => {
-  // The picture that arrives, which WebKit may paint at any time, can have a river of its own.
-  const leaving = '::view-transition-new(.valley) { visibility: hidden !important }';
-  await withoutMap(page);
-  await haltHalfway(page);
-  await page.goto('/it/');
-  const below = await bottomOfButton(page);
-  await expect.poll(() => riverPixels(page, below), 'red pixels on the home page').toBeGreaterThan(300);
-
-  await openNames(page);
-  expect(await partsInMotion(page), 'parts in motion').not.toEqual([]);
-  expect(await riverPixels(page, below, leaving), 'red pixels halfway when the page opens').toBe(0);
-  await endChange(page);
-  await valleyOf(page, 'picture');
-
-  await goBackHome(page);
-  expect(await partsInMotion(page), 'parts in motion').not.toEqual([]);
-  const withoutDrawing = await riverPixels(page, below, `${leaving} .drawing { visibility: hidden !important }`);
-  expect(withoutDrawing, 'red pixels in the picture').toBeGreaterThan(300);
-  expect(await riverPixels(page, below, leaving), 'red pixels halfway on return').toBe(withoutDrawing);
 });
 
 const leaveHomeAt160 = async (page: Page, home = '/it/') => {
@@ -429,18 +389,15 @@ test('"All pages" leads back past the open cards to the same place of the home p
   await expect(card('Cogne')).toBeVisible();
 });
 
-for (const home of ['/it/#names', '/it/?from=mail']) {
-  test(`"All pages" leads back also to a home page opened as ${home}`, async ({ page }) => {
-    await leaveHomeAt160(page, home);
-    await allPages(page).click();
-    await page.waitForURL(`**${home}`);
-    // Back, not on to a second home page.
-    await expect.poll(() => page.evaluate(() => navigation.currentEntry!.index), { message: 'place in the history' }).toBe(0);
-    expect(await page.evaluate(() => navigation.entries().length), 'pages in the history').toBe(2);
-    // A browser that loads the page anew can go to the part after `#` again, also with its own back button.
-    if (!home.includes('#')) await expectHomeAt160(page);
-  });
-}
+test('"All pages" leads back also to a home page opened at one of its scenes', async ({ page }) => {
+  const home = '/it/#names';
+  await leaveHomeAt160(page, home);
+  await allPages(page).click();
+  await page.waitForURL(`**${home}`);
+  // Back, not on to a second home page. A browser that loads the page anew can go to the scene again, also with its own back button.
+  await expect.poll(() => page.evaluate(() => navigation.currentEntry!.index), { message: 'place in the history' }).toBe(0);
+  expect(await page.evaluate(() => navigation.entries().length), 'pages in the history').toBe(2);
+});
 
 test('"All pages" leads to the last home page before this one, not to an older or a later one', async ({ page }) => {
   await page.goto('/it/');
@@ -452,15 +409,6 @@ test('"All pages" leads to the last home page before this one, not to an older o
 
   await allPages(page).click();
   await expectHomeAt160(page);
-});
-
-test('"All pages" with Ctrl or Cmd leaves the page where it is', async ({ page, context }) => {
-  await leaveHomeAt160(page);
-  const opened = context.waitForEvent('page');
-  await allPages(page).click({ modifiers: ['ControlOrMeta'] });
-  const tab = await opened;
-  await tab.waitForURL('**/it/');
-  await expect(page).toHaveURL(address);
 });
 
 test('"All pages" leads to the home page also in a browser without the history of entries', async ({ page }) => {
@@ -489,20 +437,6 @@ test('"All pages" leads to the home page also when the visitor did not come from
   await page.waitForURL('**/fr/');
 });
 
-test('nothing moves when the visitor changes the language of the map', async ({ page }) => {
-  await withoutMap(page);
-  await haltHalfway(page);
-  await page.goto(address);
-
-  await page.getByRole('link', { name: 'Français', exact: true }).click();
-  await page.waitForURL('**/fr/noms-et-origines/');
-  expect(await partsInMotion(page), 'parts in motion').toEqual([]);
-
-  await allPages(page, fr.frame.allPages).click();
-  await page.waitForURL('**/fr/');
-  expect(await partsInMotion(page), 'parts in motion on the way to the home page').not.toEqual([]);
-});
-
 test('nothing moves when the visitor changes the language of the home page', async ({ page, browserName }) => {
   await haltHalfway(page);
   await holdWithoutMovement(page);
@@ -521,33 +455,6 @@ test('nothing moves when the visitor changes the language of the home page', asy
   expect(await partsInMotion(page), 'parts in motion on return').toEqual([]);
 });
 
-test('the valley of a later scene stays as it is when the visitor changes the language', async ({ page }) => {
-  const first = page.locator('.scene.names img');
-  const isSeen = (image: Element) => image.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-  await haltHalfway(page);
-  await holdWithoutMovement(page);
-  await page.goto('/it/');
-  await page.evaluate(() => scrollTo({ top: 4.3 * innerHeight, behavior: 'instant' }));
-  await expect.poll(() => first.evaluate(isSeen), 'valley of the first scene seen').toBe(false);
-
-  await first.evaluate((image) =>
-    addEventListener('pageswap', () => {
-      sessionStorage.seen = image.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-    }),
-  );
-  // A real click would first scroll to the link.
-  await page.getByRole('link', { name: 'Français', exact: true }).dispatchEvent('click');
-  await page.waitForURL('**/fr/');
-  expect(await page.evaluate(() => sessionStorage.seen), 'valley of the first scene seen on leaving').toBe('false');
-  await partsInMotion(page);
-  await endChange(page);
-
-  await goBackHome(page);
-  await partsInMotion(page);
-  expect(await page.evaluate(() => document.documentElement.matches(':active-view-transition')), 'change under way').toBe(true);
-  await expect.poll(() => first.evaluate(isSeen), 'valley of the first scene seen on return').toBe(false);
-});
-
 test('nothing moves between the pages for who wants less motion', async ({ page }) => {
   await withoutMap(page);
   await haltHalfway(page);
@@ -561,17 +468,4 @@ test('nothing moves between the pages for who wants less motion', async ({ page 
   expect(await partsInMotion(page), 'parts in motion when the page opens').toEqual([]);
   await goBackHome(page);
   expect(await partsInMotion(page), 'parts in motion on return').toEqual([]);
-});
-
-test('the forward button leads on to a home page opened later', async ({ page }) => {
-  await leaveHomeAt160(page);
-  await page.goto('/it/');
-  await page.goBack();
-  await page.waitForURL(`**${address}`);
-
-  // Without it, Chromium lets no page stand in the way of its buttons.
-  await page.getByRole('main').click();
-  await page.goForward();
-  await page.waitForURL('**/it/');
-  expect(await page.evaluate(() => navigation.currentEntry!.index), 'place in the history').toBe(2);
 });

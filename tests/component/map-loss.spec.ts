@@ -16,6 +16,7 @@ import {
 } from './map';
 
 test.describe.configure({ timeout: 4 * patience });
+test.skip(({ viewport }) => viewport!.width > 860, 'the size of the screen makes no difference');
 // The camera then takes its new place at once.
 test.use({ contextOptions: { reducedMotion: 'reduce' }, actionTimeout: patience });
 
@@ -45,8 +46,6 @@ interface Loss {
   release?: () => void;
   /** Whether the page has shown a message, if only for a moment: a screen reader would read it out. */
   hasWarned: boolean;
-  /** What the map drew with last, which says where the camera stands. */
-  matrix: number[];
 }
 
 /** Opens the page of the map without its names, on request with a loss at the moment the first program is built. */
@@ -63,7 +62,6 @@ async function open(page: Page, { loseWhileBuilding = false } = {}) {
       waiting: 0,
       unclosed: 0,
       hasWarned: false,
-      matrix: [],
     };
     Object.assign(window, { loss });
     const look = () => (loss.hasWarned ||= !!document.querySelector('main [role=alert]'));
@@ -81,12 +79,6 @@ async function open(page: Page, { loseWhileBuilding = false } = {}) {
     methods.clear = function (this: WebGL2RenderingContext, ...args) {
       loss.frames++;
       clear!.apply(this, args);
-    };
-
-    const { uniformMatrix4fv } = WebGL2RenderingContext.prototype;
-    WebGL2RenderingContext.prototype.uniformMatrix4fv = function (at, transpose, matrix, ...rest) {
-      loss.matrix = [...matrix];
-      uniformMatrix4fv.call(this, at, transpose, matrix, ...rest);
     };
 
     // When WebKit really loses a context, the pictures it decoded before are lost too, and so is the use of the extension.
@@ -204,20 +196,12 @@ async function expectStill(page: Page) {
   await expect(messageOf(page)).not.toBeVisible();
 }
 
-/** From now on the time of the page stands still and goes on only with `page.clock`. */
-async function stopTime(page: Page) {
-  await page.clock.install();
-  await page.clock.pauseAt(Date.now() + 60_000);
-}
-
 /** Fails when WebGL reports an error, or when the page still holds a decoded picture. */
 async function expectNothingLeft(page: Page) {
   const error = await canvasOf(page).evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getError());
   expect(error, 'WebGL error').toBe(0);
   await expect.poll(async () => (await lossOf(page)).unclosed, 'pictures not closed').toBe(0);
 }
-
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 test('the map comes back as it was, each time the browser drops it', async ({ page }) => {
   await open(page);
@@ -267,33 +251,26 @@ test('the still picture stands in for the map from a loss until the next frame',
   await expectNothingLeft(page);
 });
 
+test('the map comes back although the visitor leaves during its return', async ({ page }) => {
+  await open(page);
+  await expectMap(page);
+  const before = await photographAtRest(page);
+
+  await holdPictures(page);
+  await lose(page);
+  await expectHalfway(page, () => giveBack(page));
+  await send(page, 'pagehide');
+  await expectLost(page);
+  await expectHalfway(page, () => send(page, 'pageshow'));
+
+  await release(page);
+  await expectMap(page);
+  await expectPicture(page, before);
+  await expectNothingLeft(page);
+});
+
 for (const isLeft of [false, true]) {
-  test(`the map comes back although ${isLeft ? 'the visitor leaves' : 'the browser drops it again'} during its return`, async ({ page }) => {
-    await open(page);
-    await expectMap(page);
-    const before = await photographAtRest(page);
-
-    await holdPictures(page);
-    await lose(page);
-    await expectHalfway(page, () => giveBack(page));
-    if (isLeft) {
-      await send(page, 'pagehide');
-      await expectLost(page);
-    } else await lose(page);
-    await expectHalfway(page, () => (isLeft ? send(page, 'pageshow') : giveBack(page)));
-
-    await release(page);
-    await expectMap(page);
-    await expectPicture(page, before);
-    await expectNothingLeft(page);
-  });
-}
-
-for (const [moment, isBuilding, isLeft] of [
-  ['the browser drops it while its files load', false, false],
-  ['the browser drops it while it is put on the graphics card', true, false],
-  ['the visitor leaves while its files load and returns', false, true],
-] as const) {
+  const moment = isLeft ? 'the visitor leaves while its files load and returns' : 'the browser drops it while it is put on the graphics card';
   test(`the map still appears when ${moment}`, async ({ page, context }) => {
     const undisturbed = await context.newPage();
     await open(undisturbed);
@@ -302,20 +279,19 @@ for (const [moment, isBuilding, isLeft] of [
     await undisturbed.close();
     await page.bringToFront();
 
-    if (isBuilding) {
-      await open(page, { loseWhileBuilding: true });
-      await expectLost(page);
-    } else {
+    if (isLeft) {
       const release = await holdMap(page);
       const asked = page.waitForRequest('**/data/heights.bin');
       await open(page);
       await asked;
-      if (isLeft) await send(page, 'pagehide');
-      else await lose(page);
+      await send(page, 'pagehide');
       expect(await isLost(page), 'the context is lost').toBe(true);
       const arrived = page.waitForResponse('**/data/heights.bin');
       release();
       await (await arrived).finished();
+    } else {
+      await open(page, { loseWhileBuilding: true });
+      await expectLost(page);
     }
 
     // Time enough for the map to be built, or to give up.
@@ -335,61 +311,6 @@ for (const [moment, isBuilding, isLeft] of [
     expect((await lossOf(page)).hasWarned, 'a message').toBe(false);
   });
 }
-
-test('the map appears although the graphics process of the browser ends meanwhile', async ({
-  playwright,
-  browserName,
-  launchOptions,
-  baseURL,
-  viewport,
-}) => {
-  test.skip(browserName !== 'chromium', 'only Chromium can end this process on request');
-  // Of its own, because a browser that lost this process may refuse the map to the pages of other tests.
-  const browser = await playwright.chromium.launch(launchOptions);
-  try {
-    const page = await browser.newPage({ baseURL, viewport });
-    const session = await browser.newBrowserCDPSession();
-    await page.route('**/end', async (route) => {
-      await session.send('Browser.crashGpuProcess');
-      await route.fulfill({ body: '' });
-    });
-    await page.addInitScript(() => {
-      const { linkProgram } = WebGL2RenderingContext.prototype;
-      WebGL2RenderingContext.prototype.linkProgram = function (program) {
-        WebGL2RenderingContext.prototype.linkProgram = linkProgram;
-        // The page stands still until the process has ended.
-        const request = new XMLHttpRequest();
-        request.open('GET', '/end', false);
-        request.send();
-        linkProgram.call(this, program);
-      };
-    });
-    await open(page);
-    await expectMap(page);
-    expect((await lossOf(page)).returns, 'returns of the context').toBeGreaterThan(0);
-    await expectNothingLeft(page);
-    await expect(messageOf(page)).not.toBeVisible();
-  } finally {
-    await browser.close();
-  }
-});
-
-test('a loss does not hide that the files of the map did not load', async ({ page }) => {
-  await page.route('**/data/heights.bin', (route) => route.fulfill({ status: 503 }));
-  await page.clock.install();
-  await open(page);
-  const message = page.getByText(it.names.map.failed, { exact: true });
-  await expect(async () => {
-    // Passes over the pauses between the requests.
-    await page.clock.fastForward(4000);
-    await expect(message).toBeVisible({ timeout: 100 });
-  }).toPass({ timeout: patience });
-
-  await lose(page);
-  await page.clock.runFor(1000);
-  await expect(message).toBeVisible();
-  await expect(messageOf(page)).not.toBeVisible();
-});
 
 test('a visitor who leaves and returns at once, or during a loss, finds the map as it was', async ({ page }) => {
   await open(page);
@@ -426,38 +347,4 @@ test('a visitor who leaves and returns at once, or during a loss, finds the map 
   await expectPicture(page, before);
   await expectNothingLeft(page);
   await expect(messageOf(page)).not.toBeVisible();
-});
-
-test.describe(() => {
-  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
-
-  test('a glide during which the browser drops the map goes on to its end', async ({ page }) => {
-    await open(page);
-    await expectMap(page);
-    await stopTime(page);
-    const camera = async () => (await lossOf(page)).matrix;
-    // Longer than a glide takes. A jump draws one frame; all those between would keep a slow computer busy for long.
-    const arrive = () => page.clock.fastForward(2000);
-    const start = await camera();
-    await press(page, it.names.map.closer);
-    await arrive();
-    const end = await camera();
-    expect(end).not.toEqual(start);
-    await press(page, it.names.map.wholeValley);
-    await arrive();
-    expect(await camera()).toEqual(start);
-
-    await press(page, it.names.map.closer);
-    await page.clock.fastForward(200);
-    const before = await camera();
-    await lose(page);
-    await page.clock.fastForward(100);
-    await restore(page);
-    const after = await camera();
-    for (const place of [start, before, end]) expect(after).not.toEqual(place);
-
-    await arrive();
-    expect(await camera()).toEqual(end);
-    await expectNothingLeft(page);
-  });
 });

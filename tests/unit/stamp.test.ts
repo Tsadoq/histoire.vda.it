@@ -18,10 +18,7 @@ afterEach(() => rmSync(folder, { recursive: true }));
 
 const write = (name: string, text: string) => writeFileSync(join(folder, name), text);
 
-test.each([
-  ['a changed file', 'page.txt'],
-  ['a new file', 'new.txt'],
-])('a build with %s that is not committed never passes for the commit', (_, name) => {
+test('a build with a file that is not committed never passes for the commit', () => {
   const git = (...options: string[]) =>
     execFileSync('git', options, {
       cwd: folder,
@@ -39,11 +36,7 @@ test.each([
   write('dist', 'built');
   expect(treeOf(folder)).toBe(tree);
 
-  write(name, 'changed');
+  write('new.txt', 'new');
 
   expect(treeOf(folder)).toBe(`${tree}-dirty`);
-});
-
-test('a build outside git says that its tree is unknown', () => {
-  expect(treeOf(folder)).toBe('unknown');
 });

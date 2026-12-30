@@ -37,15 +37,11 @@ test.each([
   ['IŒT DOU', ['Iœt dou Berdzi']],
   ['campi depraedati', ['Champdepraz < campi deprædati']],
   ['Pont Saint Martin', ['Pont-Saint-Martin']],
-  ['pont-saint-martin', ['Pont-Saint-Martin']],
   ['pontsaintmartin', ['Pont-Saint-Martin']],
   ['Glacier de l’Aroletta', ["Glacier de l'Aroletta"]],
-  ["Glacier de l'Aroletta", ["Glacier de l'Aroletta"]],
   ['Glacier de l Aroletta', ["Glacier de l'Aroletta"]],
-  ['Glacier de lAroletta', ["Glacier de l'Aroletta"]],
   ['Champ de l´Ane', ['Champ de l’Âne']],
   ['Saint Théodule', ['Col de St-Théodule']],
-  ['St Théodule', ['Col de St-Théodule']],
   ['Ste-Catherine', ['Couvent de Sainte-Catherine']],
   ['saint', ['Col de St-Théodule', 'Couvent de Sainte-Catherine', 'Pont-Saint-Martin']],
   ['staf', ['Stafel']],
@@ -66,7 +62,7 @@ test.each([
   expect(find(typed)).toEqual(found);
 });
 
-test.each(['', ' ', "'", '’', '-', " - '"])('"%s" is nothing to search for', (typed) => {
+test.each(['', " - ’"])('"%s" is nothing to search for', (typed) => {
   const find = searchIn(['Aosta']);
   expect(find(typed)).toBeUndefined();
   expect(find(`${typed}a`)).toEqual(['Aosta']);

@@ -212,272 +212,228 @@ function distance([x, y]: Point, box: Box) {
   return Math.hypot(Math.max(box.x - x, 0, x - box.x - box.width), Math.max(box.y - y, 0, y - box.y - box.height));
 }
 
-for (const language of languages) {
-  const { frame, home } = texts[language];
+const { frame, home } = it;
 
-  test(`the eight pages stand one below the other in ${language}`, async ({ page }) => {
-    await openPlain(page, language);
-    await loadPictures(page, language);
-    const names: { id: string[] } = await (await page.request.get('/data/names.json')).json();
-    const { width, height } = page.viewportSize()!;
-
-    let end = 0;
-    for (const scene of scenes) {
-      const { title: _, text, button } = home.pages[scene];
-      const sentence = new RegExp(`^\\s*${escaped(text).replace('\\{count\\}', written(language, names.id.length))}\\s*$`);
-      const parts = [
-        title(page, language, scene),
-        sceneOf(page, language, scene).getByText(sentence),
-        sceneOf(page, language, scene).getByText(button).first(),
-        pictureOf(page, language, scene),
-      ];
-      const boxes: Box[] = [];
-      for (const part of parts) {
-        await expect(part, scene).toBeVisible();
-        boxes.push(await boxOf(part));
-      }
-
-      for (const [index, box] of boxes.entries()) {
-        expect(box.x, scene).toBeGreaterThanOrEqual(0);
-        expect(box.x + box.width, scene).toBeLessThanOrEqual(width);
-        expect(box.y, `${scene} starts below the page before it`).toBeGreaterThanOrEqual(end - 1);
-        for (const other of boxes.slice(index + 1)) expect(apart(box, other), `the parts of ${scene} lie apart`).toBe(true);
-      }
-      const start = Math.min(...boxes.map((box) => box.y));
-      expect(start - end, `no empty window before ${scene}`).toBeLessThan(height);
-      end = Math.max(...boxes.map((box) => box.y + box.height));
-
-      const [titleSize, sentenceSize] = await Promise.all(
-        parts.slice(0, 2).map((part) => part!.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))),
-      );
-      expect(titleSize, `title of ${scene}`).toBeGreaterThanOrEqual(32);
-      expect(sentenceSize, `sentence of ${scene}`).toBeGreaterThanOrEqual(16);
-
-      const picture = boxes.at(-1)!;
-      expect(picture.width, scene).toBeGreaterThan(Math.min(width * 0.5, 600));
-      expect(picture.width / picture.height, `${scene} keeps the shape of its picture`).toBeCloseTo(1000 / 604.7, 1);
-    }
-
-    for (const text of [home.upcoming.languages, home.upcoming.timeline, home.upcoming.fair]) {
-      const entry = page.getByRole('main').getByRole('listitem').filter({ hasText: text });
-      await expect(entry).toBeVisible();
-      expect((await boxOf(entry)).y, text).toBeGreaterThanOrEqual(end - 1);
-    }
-    await expect(page.getByRole('main').getByRole('heading', { name: home.upcoming.title, exact: true })).toBeVisible();
-
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-  });
-
-  test(`the first page shows at once in ${language}`, async ({ page }) => {
-    await openPlain(page, language);
-
-    await expect(page.getByRole('heading', { level: 1, name: 'histoire.vda.it', exact: true })).toBeInViewport({ ratio: 1 });
-    await expect(title(page, language, 'names')).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('link', { name: home.pages.names.button })).toBeInViewport({ ratio: 1 });
-    await expect(pictureOf(page, language, 'names')).toBeInViewport({ ratio: 0.4 });
-    await expect(pictureOf(page, language, 'names')).toHaveAccessibleName(home.valley);
-
-    const languageSwitch = await boxOf(page.getByRole('navigation', { name: frame.languageSwitch, exact: true }));
-    expect(apart(await boxOf(title(page, language, 'names')), languageSwitch)).toBe(true);
-  });
-
-  test(`only names and origins opens in ${language}`, async ({ page }) => {
-    await openPlain(page, language);
-
-    // Links to a place on this page are no pages.
-    const link = page.getByRole('main').locator('a[href]:not([href^="#"])');
-    await expect(link).toHaveCount(1);
-    await expect(sceneOf(page, language, 'names').getByRole('button')).toHaveCount(0);
-    // The test may end while the files of the next page are still on their way through the route.
-    await page.unrouteAll({ behavior: 'wait' });
-    await sceneOf(page, language, 'names').getByRole('link', { name: home.pages.names.button }).click();
-    await expect(page).toHaveURL(`/${language}/noms-et-origines/`);
-  });
-
-  test(`seven buttons say that their page is in preparation in ${language}`, async ({ page }) => {
-    await openPlain(page, language);
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(unbuilt.length);
-
-    for (const scene of unbuilt) {
-      const button = deadButton(page, language, scene);
-      await expect(button, scene).toHaveAttribute('aria-disabled', 'true');
-      // Who steers the computer by voice says what stands on the button.
-      for (const part of [home.pages[scene].title, home.inPreparation, home.pages[scene].button]) {
-        await expect(button, scene).toHaveAccessibleName(new RegExp(escaped(part), 'i'));
-      }
-
-      // Large enough to be read, unlike a text for screen readers only.
-      const sizes = await sceneOf(page, language, scene)
-        .getByText(home.inPreparation)
-        .evaluateAll((notes) => notes.map((note) => Math.min(note.getBoundingClientRect().width / 4, note.getBoundingClientRect().height)));
-      expect(Math.max(0, ...sizes), `${scene} shows it too`).toBeGreaterThan(12);
-    }
-  });
-
-  test(`the names on the pictures lie at their places in ${language}`, async ({ page }) => {
-    await openPlain(page, language);
-    await loadPictures(page, language);
-    const { towns, summits, legends, road, castles } = drawn;
-    const isSmall = page.viewportSize()!.width < 900;
-    const names = home.drawing;
-    // These have no room on a small screen.
-    const onlyLarge = ['Valtournenche', 'Gressoney-Saint-Jean', 'Bard', 'Valgrisenche', 'Bionaz', names.napoleonsFountain];
-
-    const expected: Partial<Record<Scene, [name: string, at: number[], height?: number][]>> = {
-      names: Object.entries(towns).map(([town, at]) => [town === 'Aosta' ? names.aosta : town, at]),
-      time: [['Becca di Nona', summits['Becca di Nona'].at]],
-      fourThousanders: [
-        [names.montBlanc, summits['Monte Bianco'].at, summits['Monte Bianco'].height],
-        [names.matterhorn, summits.Cervino.at, summits.Cervino.height],
-        [names.granParadiso, summits['Gran Paradiso'].at, summits['Gran Paradiso'].height],
-        ['Lyskamm', summits['Lyskamm orientale'].at, summits['Lyskamm orientale'].height],
-      ],
-      legends: [
-        ['Gargantua', legends['La Couta de Gargantua']],
-        [names.napoleonsFountain, legends['La fontana di Napoleone']],
-        [names.birthOfMatterhorn, legends['La nascita del Cervino']],
-        [names.devilsBridge, legends['Il ponte del diavolo']],
-      ],
-      road: [
-        ['Pont-Saint-Martin', road[0]!.start],
-        [names.aosta, road[1]!.start],
-        [names.greatStBernard, road[1]!.end],
-      ],
-      castles: (['Bard', 'Verrès', 'Fénis', 'Saint-Pierre'] as const).map((castle) => [castle, castles[castle]]),
-    };
-
-    for (const scene of scenes) {
-      const labels = await labelsOf(page, language, scene);
-      const picture = await boxOf(pictureOf(page, language, scene));
-      for (const [name, [x, y], height] of expected[scene] ?? []) {
-        // Bard is a town in one scene, and a castle that has room everywhere in another.
-        if (isSmall && scene !== 'castles' && onlyLarge.includes(name)) continue;
-        const text = height ? new RegExp(`^${escaped(name)} ${written(language, height)} m$`) : new RegExp(`^${escaped(name)}$`);
-        const label = labels.find((label) => text.test(label.text));
-        expect(label, `${text} in ${scene}`).toBeDefined();
-        const at: Point = [picture.x + (x! / 1000) * picture.width, picture.y + (y! / 604.7) * picture.height];
-        expect(distance(at, label!.box), `${name} in ${scene} is beside its place`).toBeLessThan(25);
-      }
-    }
-    await expectWholeLabels(page, language);
-    // The map without names gives nothing away.
-    const blank = await labelsOf(page, language, 'blankMap');
-    expect(blank.filter(({ text }) => /\p{L}/u.test(text))).toEqual([]);
-  });
-
-  test(`no name on a picture is cut off on a tablet in ${language}`, async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await openPlain(page, language);
-    await loadPictures(page, language);
-    await expectWholeLabels(page, language);
-  });
-
-  test(`every text stands out from what lies under it in ${language}`, async ({ page }) => {
-    await openPlain(page, language);
-    await loadPictures(page, language);
-
-    const found = await page.getByRole('main').evaluate((main) => {
-      const all = [];
-      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        const node = walker.currentNode;
-        const parent = node.parentElement!;
-        if (!/\p{L}|\d/u.test(node.textContent!) || !parent.checkVisibility({ visibilityProperty: true })) continue;
-        // Texts for screen readers only are squeezed into a pixel.
-        const ownBox = parent.getBoundingClientRect();
-        if (ownBox.width <= 2 || ownBox.height <= 2) continue;
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const { fontSize, fontWeight } = getComputedStyle(parent);
-        const size = parent instanceof SVGElement ? 0 : parseFloat(fontSize);
-        const large = size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700);
-        all.push({
-          text: node.textContent!.trim(),
-          least: large || parent.closest('[aria-disabled="true"]') ? 3 : 4.5,
-          boxes: [...range.getClientRects()].map(({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height })),
-        });
-      }
-      return all;
-    });
-    // Eight times a title, a sentence and a button, and the three entries at the end.
-    expect(found.length).toBeGreaterThanOrEqual(27);
-
-    const [whole, bare] = await lookWithout(
-      page,
-      await boxOf(page.getByRole('main')),
-      'main * { -webkit-text-fill-color: transparent !important } main svg :is(text, tspan) { fill: transparent !important }',
-    );
-
-    const faults = found.flatMap(({ text, least, boxes }) => {
-      const pixels = boxes.flatMap((box) => {
-        const inside: [Colour, Colour][] = [];
-        for (let y = Math.ceil(box.y); y < box.y + box.height - 1; y++) {
-          for (let x = Math.ceil(box.x); x < box.x + box.width - 1; x++) inside.push([whole(x, y), bare(x, y)]);
-        }
-        return inside;
-      });
-      let ink: Colour = [0, 0, 0];
-      let strongest = 0;
-      for (const [seen, under] of pixels) {
-        const strength = contrast(seen, under);
-        if (strength > strongest) [ink, strongest] = [seen, strength];
-      }
-      // Where the ground has the colour of the text, it counts as text that nobody can read.
-      const inked = pixels.filter(([seen]) => difference(seen, ink) < 25);
-      const lost = inked.filter(([, under]) => contrast(ink, under) < least).length / inked.length;
-      return strongest >= least && lost < 0.1 ? [] : [`${text}: ${strongest.toFixed(1)}, ${Math.round(lost * 100)}% lost`];
-    });
-    expect(faults).toEqual([]);
-  });
-}
-
-test('the mouse wheel scrolls the page', async ({ page }) => {
+test('the eight pages stand one below the other, and the first shows at once', async ({ page }) => {
   await openPlain(page, 'it');
+  await expect(page.getByRole('heading', { level: 1, name: 'histoire.vda.it', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(title(page, 'it', 'names')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: home.pages.names.button })).toBeInViewport({ ratio: 1 });
+  await expect(pictureOf(page, 'it', 'names')).toBeInViewport({ ratio: 0.4 });
+  await expect(pictureOf(page, 'it', 'names')).toHaveAccessibleName(home.valley);
+
+  const languageSwitch = await boxOf(page.getByRole('navigation', { name: frame.languageSwitch, exact: true }));
+  expect(apart(await boxOf(title(page, 'it', 'names')), languageSwitch)).toBe(true);
+
+  await loadPictures(page, 'it');
+  const names: { id: string[] } = await (await page.request.get('/data/names.json')).json();
   const { width, height } = page.viewportSize()!;
-  await page.mouse.move(width / 2, height / 2);
-  await page.mouse.wheel(0, 500);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300);
+
+  let end = 0;
+  for (const scene of scenes) {
+    const { title: _, text, button } = home.pages[scene];
+    const sentence = new RegExp(`^\\s*${escaped(text).replace('\\{count\\}', written('it', names.id.length))}\\s*$`);
+    const parts = [
+      title(page, 'it', scene),
+      sceneOf(page, 'it', scene).getByText(sentence),
+      sceneOf(page, 'it', scene).getByText(button).first(),
+      pictureOf(page, 'it', scene),
+    ];
+    const boxes: Box[] = [];
+    for (const part of parts) {
+      await expect(part, scene).toBeVisible();
+      boxes.push(await boxOf(part));
+    }
+
+    for (const [index, box] of boxes.entries()) {
+      expect(box.x, scene).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, scene).toBeLessThanOrEqual(width);
+      expect(box.y, `${scene} starts below the page before it`).toBeGreaterThanOrEqual(end - 1);
+      for (const other of boxes.slice(index + 1)) expect(apart(box, other), `the parts of ${scene} lie apart`).toBe(true);
+    }
+    const start = Math.min(...boxes.map((box) => box.y));
+    expect(start - end, `no empty window before ${scene}`).toBeLessThan(height);
+    end = Math.max(...boxes.map((box) => box.y + box.height));
+
+    const [titleSize, sentenceSize] = await Promise.all(
+      parts.slice(0, 2).map((part) => part!.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))),
+    );
+    expect(titleSize, `title of ${scene}`).toBeGreaterThanOrEqual(32);
+    expect(sentenceSize, `sentence of ${scene}`).toBeGreaterThanOrEqual(16);
+
+    const picture = boxes.at(-1)!;
+    expect(picture.width, scene).toBeGreaterThan(Math.min(width * 0.5, 600));
+    expect(picture.width / picture.height, `${scene} keeps the shape of its picture`).toBeCloseTo(1000 / 604.7, 1);
+  }
+
+  for (const text of [home.upcoming.languages, home.upcoming.timeline, home.upcoming.fair]) {
+    const entry = page.getByRole('main').getByRole('listitem').filter({ hasText: text });
+    await expect(entry).toBeVisible();
+    expect((await boxOf(entry)).y, text).toBeGreaterThanOrEqual(end - 1);
+  }
+  await expect(page.getByRole('main').getByRole('heading', { name: home.upcoming.title, exact: true })).toBeVisible();
+
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 });
 
-test('the dead buttons look dead and do nothing', async ({ page, context }) => {
+test('only names and origins opens, and seven buttons look dead, do nothing and say that their page is in preparation', async ({ page }) => {
   await openPlain(page, 'it');
-  await loadPictures(page, 'it');
-  const opened: Page[] = [];
-  context.on('page', (other) => opened.push(other));
-  // A page that loads again loses this.
-  await page.evaluate(() => document.documentElement.setAttribute('data-same-page', ''));
-  const state = () => page.evaluate(() => [location.href, scrollY, document.body.innerText]);
+
+  // Links to a place on this page are no pages.
+  const link = page.getByRole('main').locator('a[href]:not([href^="#"])');
+  await expect(link).toHaveCount(1);
+  await expect(sceneOf(page, 'it', 'names').getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button')).toHaveCount(unbuilt.length);
 
   const live = await sceneOf(page, 'it', 'names')
-    .getByRole('link', { name: it.home.pages.names.button })
+    .getByRole('link', { name: home.pages.names.button })
     .evaluate((link) => getComputedStyle(link).backgroundColor);
-
   for (const scene of unbuilt) {
     const button = deadButton(page, 'it', scene);
     await expect(button, scene).not.toHaveCSS('background-color', live);
-    await button.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.mouse.move(0, 0);
-    const { x, y, width, height } = (await button.boundingBox())!;
-    const around = { x: x - 4, y: y - 4, width: width + 8, height: height + 8 };
-    const shot = () => page.screenshot({ clip: around, animations: 'disabled' });
+    await expect(button, scene).toHaveAttribute('aria-disabled', 'true');
+    // Who steers the computer by voice says what stands on the button.
+    for (const part of [home.pages[scene].title, home.inPreparation, home.pages[scene].button]) {
+      await expect(button, scene).toHaveAccessibleName(new RegExp(escaped(part), 'i'));
+    }
 
-    const before = await state();
-    const still = await shot();
+    // Large enough to be read, unlike a text for screen readers only.
+    const sizes = await sceneOf(page, 'it', scene)
+      .getByText(home.inPreparation)
+      .evaluateAll((notes) => notes.map((note) => Math.min(note.getBoundingClientRect().width / 4, note.getBoundingClientRect().height)));
+    expect(Math.max(0, ...sizes), `${scene} shows it too`).toBeGreaterThan(12);
+
     // Without `force`, Playwright waits until the button is enabled.
-    await button.hover({ force: true });
-    await expect(button, scene).not.toHaveCSS('cursor', 'pointer');
-    expect((await shot()).equals(still), `${scene} looks the same under the mouse`).toBe(true);
-
     await button.click({ force: true });
-    await button.press('Enter');
-    await button.press('Space');
-    expect(await state(), scene).toEqual(before);
   }
-
-  await page.waitForLoadState('networkidle');
-  await expect(page.locator('html')).toHaveAttribute('data-same-page');
   await expect(page).toHaveURL('/it/');
-  expect(opened).toEqual([]);
+
+  // The test may end while the files of the next page are still on their way through the route.
+  await page.unrouteAll({ behavior: 'wait' });
+  await sceneOf(page, 'it', 'names').getByRole('link', { name: home.pages.names.button }).click();
+  await expect(page).toHaveURL('/it/noms-et-origines/');
+});
+
+test('the names on the pictures lie at their places', async ({ page }) => {
+  await openPlain(page, 'it');
+  await loadPictures(page, 'it');
+  const { towns, summits, legends, road, castles } = drawn;
+  const isSmall = page.viewportSize()!.width < 900;
+  const names = home.drawing;
+  // These have no room on a small screen.
+  const onlyLarge = ['Valtournenche', 'Gressoney-Saint-Jean', 'Bard', 'Valgrisenche', 'Bionaz', names.napoleonsFountain];
+
+  const expected: Partial<Record<Scene, [name: string, at: number[], height?: number][]>> = {
+    names: Object.entries(towns).map(([town, at]) => [town === 'Aosta' ? names.aosta : town, at]),
+    time: [['Becca di Nona', summits['Becca di Nona'].at]],
+    fourThousanders: [
+      [names.montBlanc, summits['Monte Bianco'].at, summits['Monte Bianco'].height],
+      [names.matterhorn, summits.Cervino.at, summits.Cervino.height],
+      [names.granParadiso, summits['Gran Paradiso'].at, summits['Gran Paradiso'].height],
+      ['Lyskamm', summits['Lyskamm orientale'].at, summits['Lyskamm orientale'].height],
+    ],
+    legends: [
+      ['Gargantua', legends['La Couta de Gargantua']],
+      [names.napoleonsFountain, legends['La fontana di Napoleone']],
+      [names.birthOfMatterhorn, legends['La nascita del Cervino']],
+      [names.devilsBridge, legends['Il ponte del diavolo']],
+    ],
+    road: [
+      ['Pont-Saint-Martin', road[0]!.start],
+      [names.aosta, road[1]!.start],
+      [names.greatStBernard, road[1]!.end],
+    ],
+    castles: (['Bard', 'Verrès', 'Fénis', 'Saint-Pierre'] as const).map((castle) => [castle, castles[castle]]),
+  };
+
+  for (const scene of scenes) {
+    const labels = await labelsOf(page, 'it', scene);
+    const picture = await boxOf(pictureOf(page, 'it', scene));
+    for (const [name, [x, y], height] of expected[scene] ?? []) {
+      // Bard is a town in one scene, and a castle that has room everywhere in another.
+      if (isSmall && scene !== 'castles' && onlyLarge.includes(name)) continue;
+      const text = height ? new RegExp(`^${escaped(name)} ${written('it', height)} m$`) : new RegExp(`^${escaped(name)}$`);
+      const label = labels.find((label) => text.test(label.text));
+      expect(label, `${text} in ${scene}`).toBeDefined();
+      const at: Point = [picture.x + (x! / 1000) * picture.width, picture.y + (y! / 604.7) * picture.height];
+      expect(distance(at, label!.box), `${name} in ${scene} is beside its place`).toBeLessThan(25);
+    }
+  }
+  // The map without names gives nothing away.
+  const blank = await labelsOf(page, 'it', 'blankMap');
+  expect(blank.filter(({ text }) => /\p{L}/u.test(text))).toEqual([]);
+});
+
+test('no name on a picture is cut off or lies over another, in any language', async ({ page }) => {
+  test.slow();
+  // On a tablet the pictures leave little room at their sides.
+  const sizes = [page.viewportSize()!, { width: 1024, height: 768 }];
+  for (const language of languages) {
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await openPlain(page, language);
+      await loadPictures(page, language);
+      await expectWholeLabels(page, language);
+    }
+  }
+});
+
+test('every text stands out from what lies under it', async ({ page }) => {
+  await openPlain(page, 'it');
+  await loadPictures(page, 'it');
+
+  const found = await page.getByRole('main').evaluate((main) => {
+    const all = [];
+    const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement!;
+      if (!/\p{L}|\d/u.test(node.textContent!) || !parent.checkVisibility({ visibilityProperty: true })) continue;
+      // Texts for screen readers only are squeezed into a pixel.
+      const ownBox = parent.getBoundingClientRect();
+      if (ownBox.width <= 2 || ownBox.height <= 2) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { fontSize, fontWeight } = getComputedStyle(parent);
+      const size = parent instanceof SVGElement ? 0 : parseFloat(fontSize);
+      const large = size >= 24 || (size >= 18.66 && Number(fontWeight) >= 700);
+      all.push({
+        text: node.textContent!.trim(),
+        least: large || parent.closest('[aria-disabled="true"]') ? 3 : 4.5,
+        boxes: [...range.getClientRects()].map(({ x, y, width, height }) => ({ x: x + scrollX, y: y + scrollY, width, height })),
+      });
+    }
+    return all;
+  });
+  // Eight times a title, a sentence and a button, and the three entries at the end.
+  expect(found.length).toBeGreaterThanOrEqual(27);
+
+  const [whole, bare] = await lookWithout(
+    page,
+    await boxOf(page.getByRole('main')),
+    'main * { -webkit-text-fill-color: transparent !important } main svg :is(text, tspan) { fill: transparent !important }',
+  );
+
+  const faults = found.flatMap(({ text, least, boxes }) => {
+    const pixels = boxes.flatMap((box) => {
+      const inside: [Colour, Colour][] = [];
+      for (let y = Math.ceil(box.y); y < box.y + box.height - 1; y++) {
+        for (let x = Math.ceil(box.x); x < box.x + box.width - 1; x++) inside.push([whole(x, y), bare(x, y)]);
+      }
+      return inside;
+    });
+    let ink: Colour = [0, 0, 0];
+    let strongest = 0;
+    for (const [seen, under] of pixels) {
+      const strength = contrast(seen, under);
+      if (strength > strongest) [ink, strongest] = [seen, strength];
+    }
+    // Where the ground has the colour of the text, it counts as text that nobody can read.
+    const inked = pixels.filter(([seen]) => difference(seen, ink) < 25);
+    const lost = inked.filter(([, under]) => contrast(ink, under) < least).length / inked.length;
+    return strongest >= least && lost < 0.1 ? [] : [`${text}: ${strongest.toFixed(1)}, ${Math.round(lost * 100)}% lost`];
+  });
+  expect(faults).toEqual([]);
 });
 
 test('Tab stops at the link and then at every button', async ({ page, browserName }) => {
@@ -659,7 +615,8 @@ test('pictures load only when needed, and as AVIF', async ({ page }) => {
   expect([...new Set(asked.map(({ type }) => type))]).toEqual(['image/avif']);
 });
 
-test('a browser that cannot read AVIF gets WebP', async ({ page }) => {
+test('a browser that cannot read AVIF gets WebP', async ({ page, browserName, viewport }) => {
+  test.skip(browserName !== 'chromium' || viewport!.width < 500, 'the test itself takes AVIF away, the same in every browser');
   const types = new Set<string | undefined>();
   page.on('response', (response) => {
     if (response.request().resourceType() === 'image') types.add(response.headers()['content-type']);

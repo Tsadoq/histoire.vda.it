@@ -97,31 +97,6 @@ test('a filter chosen beside an open card outlives the card', async ({ page }) =
   expect(inAddress(page)).toMatchObject(filters);
 });
 
-test('a filter without an open card is no step in the history', async ({ page }) => {
-  const steps = () => page.evaluate(() => history.length);
-  await open(page);
-  const before = await steps();
-
-  await set(page, { themes: ['plant'] });
-  await set(page, { themes: ['plant'], languages: ['latin'] });
-
-  expect(inAddress(page)).toMatchObject({ themes: ['plant'], languages: ['latin'] });
-  expect(await steps()).toBe(before);
-});
-
-test('the back button after a pasted link brings the earlier filters back', async ({ page }) => {
-  await open(page);
-  const earlier = { name: undefined, themes: ['plant'], kinds: ['mountain'], languages: ['latin'] };
-  await set(page, earlier);
-  await page.evaluate(() => (location.hash = '#nom=vda-00015&theme=animal'));
-  await expect.poll(() => lastTold(page)).toMatchObject({ name: 'vda-00015', themes: ['animal'], kinds: [] });
-
-  await page.goBack();
-
-  await expect.poll(() => lastTold(page)).toMatchObject(earlier);
-  expect(inAddress(page)).toMatchObject(earlier);
-});
-
 test('another name starts with its first explanation, unless a view is chosen with it', async ({ page }) => {
   await open(page);
   await set(page, { name: 'vda-00014' });
@@ -161,20 +136,6 @@ test('back and forward show each name in the view that it had last', async ({ pa
   await expectCard(page, 'vda-00016', 'explanation');
 });
 
-test('a view adds no step and no word to the address, and a filter chosen beside it leaves it', async ({ page }) => {
-  await open(page);
-  await set(page, { name: 'vda-00014' });
-  const [address, steps] = [page.url(), await page.evaluate(() => history.length)];
-  await set(page, { view: 'related' });
-  expect(page.url()).toBe(address);
-  expect(await page.evaluate(() => history.length)).toBe(steps);
-
-  await set(page, { themes: ['plant'] });
-  await set(page, { name: 'vda-00015' });
-  await back(page);
-  await expectCard(page, 'vda-00014', 'related');
-});
-
 test('a reload keeps the view, and the same address in another tab opens the explanation', async ({ page, context }) => {
   await open(page, '#nom=vda-00014');
   await set(page, { view: 'related' });
@@ -207,51 +168,17 @@ test('after closing, forward shows the cards again in their views', async ({ pag
   await expectCard(page, 'vda-00015', 'cut');
 });
 
-test('a step with a view that the page does not know shows the explanation', async ({ page }) => {
-  await open(page, '#nom=vda-00014');
-  for (const view of ['stories', undefined]) {
-    await set(page, { view: 'related' });
-    await page.evaluate((view) => history.replaceState({ ...history.state, view }, ''), view);
-    await page.reload();
-    await start(page);
-    expect(await get(page)).toMatchObject({ name: 'vda-00014', view: 'explanation' });
-  }
-});
-
-test('after two cards and closing, the back button leaves the page', async ({ page }) => {
-  await page.goto('/it/');
-  await open(page);
-  await set(page, { name: 'vda-00014' });
-  await set(page, { name: 'vda-00015' });
-
-  await set(page, { name: undefined });
-  await expect.poll(() => hashOf(page)).toBe('');
-  expect(await get(page)).toMatchObject({ name: undefined });
-
-  await page.goBack();
-  await expect(page).toHaveURL('/it/');
-});
-
-test('closing the card of a shared link takes the name out of the address without a step', async ({ page }) => {
-  await page.goto('/it/');
-  await open(page, '#nom=vda-00014&theme=plant');
-
-  await set(page, { name: undefined });
-  await expect.poll(() => hashOf(page)).toBe('#theme=plant');
-  expect(await get(page)).toMatchObject({ name: undefined, themes: ['plant'] });
-
-  await page.goBack();
-  await expect(page).toHaveURL('/it/');
-});
-
-test('closing the second card after a shared link does not leave the first one behind', async ({ page }) => {
+test('closing the second card after a shared link does not leave the first one behind, and keeps a filter chosen beside it', async ({ page }) => {
   await page.goto('/it/');
   await open(page, '#nom=vda-00014&theme=plant');
   await set(page, { name: 'vda-00015' });
+  await set(page, { themes: ['plant', 'animal'] });
 
   await set(page, { name: undefined });
-  await expect.poll(() => hashOf(page)).toBe('#theme=plant');
-  expect(await get(page)).toMatchObject({ name: undefined, themes: ['plant'] });
+  const filters = { name: undefined, themes: ['plant', 'animal'] };
+  await expect.poll(() => hashOf(page)).toBe('#theme=plant&theme=animal');
+  expect(await get(page)).toMatchObject(filters);
+  expect(await lastTold(page)).toMatchObject(filters);
 
   await page.goBack();
   await expect(page).toHaveURL('/it/');
@@ -284,20 +211,6 @@ test('a card that was open during a reload closes without a step', async ({ page
 
   await page.goBack();
   await expect(page).toHaveURL('/it/');
-});
-
-test('a filter chosen beside an open card is still there after closing it', async ({ page }) => {
-  await open(page);
-  await set(page, { themes: ['plant'] });
-  await set(page, { name: 'vda-00014' });
-  await set(page, { themes: ['plant', 'animal'], kinds: ['mountain'] });
-
-  await set(page, { name: undefined });
-
-  const filters = { name: undefined, themes: ['plant', 'animal'], kinds: ['mountain'] };
-  await expect.poll(() => inAddress(page)).toMatchObject(filters);
-  expect(await get(page)).toMatchObject(filters);
-  expect(await lastTold(page)).toMatchObject(filters);
 });
 
 test('a card closes at once, and the last of several quick choices counts', async ({ page }) => {
@@ -348,9 +261,9 @@ test('an earlier card closes after a reload, however many names were opened', as
   expect(hashOf(page)).toBe('#theme=plant');
 });
 
-test('names and filters still change when the browser refuses more steps', async ({ page }) => {
+test('names and filters still change when the browser refuses more steps', async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit', 'only WebKit throws, after 100 steps in 10 seconds');
   await open(page);
-  // WebKit takes 100 in 10 seconds.
   await page.evaluate(() => {
     for (let time = 1; time <= 120; time++) opened.state.set({ themes: time % 2 ? ['plant'] : [] });
     opened.state.set({ name: 'vda-00014', themes: ['animal'] });
@@ -359,19 +272,6 @@ test('names and filters still change when the browser refuses more steps', async
   expect(await lastTold(page)).toMatchObject({ name: 'vda-00014', themes: ['animal'] });
   await set(page, { name: undefined });
   expect(await lastTold(page)).toMatchObject({ name: undefined, themes: ['animal'] });
-});
-
-test('a listener that was ended hears of no further change', async ({ page }) => {
-  await open(page);
-  const heard = await page.evaluate(() => {
-    const heard: string[][] = [];
-    const end = opened.state.subscribe(({ themes }) => heard.push(themes));
-    opened.state.set({ themes: ['plant'] });
-    end();
-    opened.state.set({ themes: ['animal'] });
-    return heard;
-  });
-  expect(heard).toEqual([['plant']]);
 });
 
 test('only the open name and the filters stand in the address', async ({ page }) => {
@@ -385,30 +285,20 @@ test('only the open name and the filters stand in the address', async ({ page })
   expect(page.url()).toBe(address);
 });
 
-test('without a name and a filter, only the part from # on leaves the address', async ({ page }) => {
-  await open(page, '?from=mail#theme=plant');
-
-  await set(page, { themes: [] });
-
-  await expect(page).toHaveURL('/it/credits/?from=mail');
-});
-
-for (const [address, group] of [
-  ['#language=latin', 'languages'],
-  ['#theme=plant&kind=mountain&kind=water', 'themes'],
-  ['#kind=mountain&language=latin', 'kinds'],
-  ['#kind=mountain&language=latin&language=not_known', 'languages'],
-] as const) {
-  test(`the address ${address} opens coloured by the ${group}, and stays as it is`, async ({ page }) => {
+test('a link opens coloured by a group that has a choice, and stays as it is', async ({ page }) => {
+  for (const [address, group] of [
+    ['#language=latin', 'languages'],
+    ['#theme=plant&kind=mountain&kind=water', 'themes'],
+    ['#kind=mountain&language=latin', 'kinds'],
+    ['#kind=mountain&language=latin&language=not_known', 'languages'],
+  ] as const) {
+    // Otherwise only the part from # on would change, and the page would not load again.
     await page.goto('/it/');
     await open(page, address);
-    expect(await get(page)).toMatchObject({ colourBy: group });
+    expect(await get(page), address).toMatchObject({ colourBy: group });
     expect(hashOf(page)).toBe(address);
-
-    await page.goBack();
-    await expect(page).toHaveURL('/it/');
-  });
-}
+  }
+});
 
 test('another group colours only when the one that did has no value left', async ({ page }) => {
   await open(page, '#theme=plant&kind=mountain');

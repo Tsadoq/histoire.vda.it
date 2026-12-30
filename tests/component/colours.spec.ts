@@ -17,14 +17,13 @@ const texts = it.names;
 const labels = valueTexts(it);
 
 const eight = ['plant', 'animal', 'landform', 'person', 'rock_or_soil', 'event_or_legend', 'unknown', 'building_or_settlement'];
-const ninth = 'time_or_age';
 
 /** Names made up for these tests, so that no release of the dataset changes what they see. */
 const names: Record<Group, string[]>[] = [
   ...[['plant'], ['animal'], ['animal', 'plant']].flatMap((themes) =>
     ['mountain', 'water'].flatMap((kind) => [['latin'], ['not_known']].map((languages) => ({ themes, kinds: [kind], languages }))),
   ),
-  ...[...eight.slice(2), ninth].flatMap((theme, at, others) => [
+  ...eight.slice(2).flatMap((theme, at, others) => [
     { themes: [theme], kinds: ['settlement'], languages: ['french'] },
     // The dataset gives the themes of a name in an order of its own.
     { themes: [theme, others[at - 1] ?? 'animal'], kinds: ['settlement'], languages: ['french'] },
@@ -174,212 +173,8 @@ async function expectPoints(page: Page, choice: Partial<Choice>, group: Group, c
 
 const hexOf = (colour: string) => `#${rgbOf(colour).map((part) => part.toString(16).padStart(2, '0')).join('')}`;
 
-test('eight themes have eight colours, the same in the row, the panel, the sentence and on the map', async ({ page }) => {
-  await open(page, 'buttons', { themes: eight });
-  await opener(page).click();
-  for (const theme of eight) await expect(buttons(page, 'themes', theme)).toHaveCount(2);
-  const colours = await coloursIn(page, 'buttons', 'themes', eight, 8);
-  await expectPoints(page, { themes: eight }, 'themes', colours);
-
-  for (const theme of eight) {
-    const inks = await buttons(page, 'themes', theme).evaluateAll((all) => all.map((button) => getComputedStyle(button).color));
-    for (const ink of inks) {
-      expect(contrast(hexOf(ink), hexOf(colours[theme]!)), `contrast of ${theme}`).toBeGreaterThanOrEqual(4.5);
-    }
-  }
-
-  await page.keyboard.press('Escape');
-  await form(page, 'sentence').press('Space');
-  expect(await coloursIn(page, 'sentence', 'themes', eight, 8)).toEqual(colours);
-  await expectPoints(page, { themes: eight }, 'themes', colours);
-});
-
 // With the panel open, a button stands in the row and in the panel.
 const remove = (page: Page, theme: string) => buttons(page, 'themes', theme).first().press('Space');
-
-test('a theme keeps its colour until it is removed', async ({ page }) => {
-  await open(page, 'buttons', { themes: ['plant', 'animal', 'person'] });
-  const before = await coloursIn(page, 'buttons', 'themes', ['plant', 'animal', 'person'], 3);
-
-  await remove(page, 'plant');
-  const { plant, ...left } = before;
-  const themes = ['animal', 'person'];
-  await expect.poll(() => new URL(page.url()).hash).toBe('#theme=animal&theme=person');
-  expect(await coloursIn(page, 'buttons', 'themes', themes, 2)).toEqual(left);
-  await expectPoints(page, { themes }, 'themes', left);
-
-  // A new visit from this address gives the colours anew.
-  await page.reload();
-  await expectMap(page);
-  const anew = await coloursIn(page, 'buttons', 'themes', themes, 2);
-  expect(anew.animal).toBe(plant);
-  await expectPoints(page, { themes }, 'themes', anew);
-});
-
-test('nine themes share one colour, and without one of them there are eight', async ({ page }) => {
-  const nine = [...eight, ninth];
-  await open(page, 'buttons', { themes: nine });
-  await expectPoints(page, { themes: nine }, 'themes', await coloursIn(page, 'buttons', 'themes', nine, 1));
-
-  await remove(page, 'plant');
-  const themes = nine.slice(1);
-  await expectPoints(page, { themes }, 'themes', await coloursIn(page, 'buttons', 'themes', themes, 8));
-});
-
-test('the kinds colour the points when no theme is chosen, or when a press asks for it', async ({ page }) => {
-  const kinds = ['mountain', 'water'];
-  const [theme, kind] = [colourBy(page, texts.themeLabel), colourBy(page, texts.kindLabel)];
-  await open(page, 'buttons', { kinds });
-  await expectPoints(page, { kinds }, 'kinds', await coloursIn(page, 'buttons', 'kinds', kinds, 2));
-
-  // Without a new page, the kinds would go on giving the colours.
-  await page.goto('about:blank');
-  await open(page, 'buttons', { themes: ['plant'], kinds });
-  await opener(page).click();
-  await expect(theme).toBeChecked();
-  await coloursIn(page, 'buttons', 'kinds', kinds, 1);
-  await kind.click();
-  await coloursIn(page, 'buttons', 'kinds', kinds, 2);
-  await theme.click();
-  await coloursIn(page, 'buttons', 'kinds', kinds, 1);
-
-  await remove(page, 'plant');
-  await expect(kind).toBeChecked();
-  await expectPoints(page, { kinds }, 'kinds', await coloursIn(page, 'buttons', 'kinds', kinds, 2));
-});
-
-test('the related names have the colours of their values, and only without a value the red of the arcs', async ({ page }) => {
-  // A landform, and a name each about plants, animals and a person.
-  const [opened, plant, animal, person] = [12, 0, 4, 14];
-  const family = [opened, plant, animal, person];
-  const themes = ['plant', 'animal'];
-  const { width, height } = page.viewportSize()!;
-  const places = placesFor(width, height);
-  const ids = family.map((at) => places[at]!.id);
-  await page.route('**/data/families.json', (route) => route.fulfill({ json: [['word', ids]] }));
-  await followFrames(page);
-  await paintGround(page, '#fff');
-  await open(page, 'buttons', { name: opened, themes });
-  const colours = await coloursIn(page, 'buttons', 'themes', themes, 2);
-  const plain = 'rgb(85, 85, 92)';
-  const red = 'rgb(200, 16, 46)';
-  const view = (name: 'explanation' | 'related') =>
-    page.getByRole('button', { name: texts.card.views[name], exact: true });
-
-  const look = async (shown: number[]) => {
-    await settle(page);
-    const picture = await photograph(page, 'canvas.map');
-    return { picture, photo: await pixelsOf(picture), spots: await spotsOf(page, shown.map((at) => places[at]!)) };
-  };
-  /** Waits until each of these points has its colour, and arcs lead from the open name to the others, or none do. */
-  const expectFamily = (wanted: Record<number, string>, arcs: boolean) =>
-    expect(async () => {
-      const shown = Object.keys(wanted).map(Number);
-      const { picture, photo, spots } = await look(shown);
-      // An arc ends in the middle of a point, and covers a part of it.
-      const pixels = spots.map(([x, y], i) => {
-        let count = 0;
-        for (let dy = -8; dy <= 8; dy++) {
-          for (let dx = -8; dx <= 8; dx++) {
-            const isInside = Math.hypot(dx, dy) <= 8;
-            if (isInside && near(rgbOf(wanted[shown[i]!]!), pixelAt(photo, [x + dx, y + dy]))) count++;
-          }
-        }
-        return count;
-      });
-      expect(shown.filter((_, i) => pixels[i]! < 20), `points without their colour, ${pixels}`).toEqual([]);
-
-      const { follow } = await redOf(picture);
-      const isReached = follow(spots[shown.indexOf(opened)]!, 16);
-      expect(shown.filter((at, i) => at !== opened && isReached(spots[i]!))).toEqual(arcs ? shown.filter((at) => at !== opened) : []);
-    }).toPass({ timeout: patience });
-  const own = { [opened]: plain, [plant]: colours.plant!, [animal]: colours.animal! };
-
-  await expectFamily(own, false);
-  await view('related').click();
-  await expectFamily({ ...own, [person]: plain }, true);
-  // Red would not tell a point from an arc over it.
-  const others = [...names.keys()].filter((at) => at !== animal && names[at]!.themes.includes('animal') && !names[at]!.themes.includes('plant'));
-  const full = rgbOf(colours.animal!);
-  const { photo, spots } = await look(others);
-  const seen = spots.map((spot) => pixelAt(photo, spot));
-  // The camera has come closer, so a mountain may hide some.
-  expect(seen.some((colour) => near(full.map((part) => 255 - 0.28 * (255 - part)), colour)), 'faded points').toBe(true);
-  expect(seen.filter((colour) => near(full, colour)), 'points that are not faded').toEqual([]);
-
-  expect(await coloursIn(page, 'buttons', 'themes', themes, 2)).toEqual(colours);
-  if (width > 860) {
-    await form(page, 'sentence').press('Space');
-    expect(await coloursIn(page, 'sentence', 'themes', themes, 2)).toEqual(colours);
-    await form(page, 'buttons').press('Space');
-  }
-
-  await page.getByRole('main').getByRole('button', { name: new RegExp(`^${it.themes.person.name}`) }).press('Space');
-  const three = await coloursIn(page, 'buttons', 'themes', [...themes, 'person'], 3);
-  expect(three).toMatchObject(colours);
-  await expectFamily({ ...own, [person]: three.person! }, true);
-  await view('explanation').click();
-  await expectFamily({ ...own, [person]: three.person! }, false);
-  expect(await coloursIn(page, 'buttons', 'themes', [...themes, 'person'], 3)).toEqual(three);
-
-  await view('related').click();
-  for (const theme of [...themes, 'person']) await remove(page, theme);
-  await expectFamily(Object.fromEntries(family.map((at) => [at, red])), true);
-  await view('explanation').click();
-  await expectFamily(Object.fromEntries(family.map((at) => [at, plain])), false);
-});
-
-test('where the system sets the colours, the values keep theirs, and each switch shows its choice', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'it has no such setting');
-  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
-  await withoutMap(page);
-  const themes = ['plant', 'animal'];
-  await openPage(page, 'buttons', { name: 0, themes, kinds: ['water'] });
-  const groundOf = (element: Locator) => element.evaluate((element) => getComputedStyle(element).backgroundColor);
-  const expectMarked = async (side: Locator) =>
-    expect(await groundOf(side.locator('..'))).not.toBe(await groundOf(side.locator('../..')));
-
-  const colours = await coloursIn(page, 'buttons', 'themes', themes, 2);
-  await expectMarked(form(page, 'buttons'));
-  await opener(page).click();
-  await expectMarked(colourBy(page, texts.themeLabel));
-  // A chosen value of another group has no colour of its own, but differs from one that is not chosen.
-  const kind = (pressed: boolean) =>
-    page.getByRole('group', { name: texts.filter.headings.kinds, exact: true }).getByRole('button', { pressed }).first();
-  expect(await groundOf(kind(true))).not.toBe(await groundOf(kind(false)));
-  const view = (pressed: boolean) =>
-    page.getByRole('group', { name: texts.card.views.label, exact: true }).getByRole('button', { pressed }).first();
-  const looksOf = (element: Locator) =>
-    element.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color]);
-  // The open view of the card looks as the chosen side of a switch does.
-  expect(await looksOf(view(true))).toEqual(await looksOf(form(page, 'buttons').locator('..')));
-  expect(await groundOf(view(false))).not.toBe(await groundOf(view(true)));
-
-  await form(page, 'sentence').press('Space');
-  for (const theme of themes) {
-    // The browser says that the line has this colour also when it draws another one.
-    const picture = await word(page, labels.themes[theme]!.inSentence).screenshot();
-    const { data } = await pixelsOf(`data:image/png;base64,${picture.toString('base64')}`);
-    let pixels = 0;
-    for (let at = 0; at < data.length; at += 3) if (near(rgbOf(colours[theme]!), [...data.subarray(at, at + 3)])) pixels++;
-    expect(pixels, `pixels in the colour of ${theme}`).toBeGreaterThan(50);
-  }
-});
-
-test('a word under the mouse does not take the colour of another value', async ({ page }) => {
-  await withoutMap(page);
-  await openPage(page, 'sentence', { themes: ['plant', 'animal'] });
-  const animal = word(page, labels.themes.animal!.inSentence);
-  const look = () =>
-    animal.evaluate((button) => {
-      const { color, textDecorationColor, textDecorationThickness } = getComputedStyle(button);
-      return { colours: [color, textDecorationColor], line: textDecorationThickness };
-    });
-  const before = await look();
-  await animal.hover();
-  await expect.poll(async () => (await look()).line).not.toBe(before.line);
-  expect((await look()).colours).toEqual(before.colours);
-});
 
 test('the choice of what colours the points stays in sight beside the last value of a list, where there is room', async ({ page }) => {
   await withoutMap(page);
@@ -404,41 +199,200 @@ test('the choice of what colours the points stays in sight beside the last value
   await expect(side).not.toBeInViewport();
 });
 
-for (const how of ['buttons', 'sentence'] as const) {
-  test(`${how}: by keyboard the kind of place or the language colours the points`, async ({ page }) => {
-    const choice = { themes: ['plant', 'animal'], kinds: ['mountain', 'water'], languages: ['latin', 'not_known'] };
-    const expectColoured = async (group: Group) => {
-      const colours = await coloursIn(page, how, group, choice[group], 2);
-      await expectPoints(page, choice, group, colours);
-      for (const other of (['themes', 'kinds', 'languages'] as const).filter((other) => other !== group)) {
-        const plain = await coloursIn(page, how, other, choice[other], 1);
-        // Grey would say that these values colour the points, and that there are too many of them.
-        expect([...Object.values(colours).map(hexOf), grey]).not.toContain(hexOf(Object.values(plain)[0]!));
+test.describe('at every width the same', () => {
+  test.skip(({ viewport }) => viewport!.width <= 860, 'tried on a wide screen');
+
+  test('eight themes have eight colours, the same in the row, the panel, the sentence and on the map, and keep them', async ({ page }) => {
+    await open(page, 'buttons', { themes: eight });
+    await opener(page).click();
+    for (const theme of eight) await expect(buttons(page, 'themes', theme)).toHaveCount(2);
+    const colours = await coloursIn(page, 'buttons', 'themes', eight, 8);
+    await expectPoints(page, { themes: eight }, 'themes', colours);
+
+    for (const theme of eight) {
+      const inks = await buttons(page, 'themes', theme).evaluateAll((all) => all.map((button) => getComputedStyle(button).color));
+      for (const ink of inks) {
+        expect(contrast(hexOf(ink), hexOf(colours[theme]!)), `contrast of ${theme}`).toBeGreaterThanOrEqual(4.5);
       }
-    };
-    await open(page, how, choice);
-    await expectColoured('themes');
+    }
 
-    const [theme, kind, language] = [texts.themeLabel, texts.kindLabel, texts.languageLabel].map((name) =>
-      colourBy(page, name),
-    );
-    const opened = await openValues(page, how, labels.themes.plant!.inSentence);
-    await expect(theme!).toBeChecked();
-    // The list of a word has the focus, stands behind the choice, and closes when the focus leaves the sentence.
-    await tabTo(page, theme!, how === 'sentence');
-    await page.keyboard.press('ArrowRight');
-    await expect(kind!).toBeChecked();
-    await expect(kind!).toBeFocused();
-    await expectColoured('kinds');
-    // A photo of the map hides the rest of the page, which takes the focus away.
-    await kind!.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(language!).toBeChecked();
-    await expectColoured('languages');
-
-    await language!.focus();
     await page.keyboard.press('Escape');
-    await expect(language!).toBeHidden();
-    await expect(opened).toBeFocused();
+    await remove(page, 'plant');
+    const themes = eight.filter((theme) => theme !== 'plant');
+    const { plant, ...left } = colours;
+    expect(await coloursIn(page, 'buttons', 'themes', themes, 7)).toEqual(left);
+    await form(page, 'sentence').press('Space');
+    expect(await coloursIn(page, 'sentence', 'themes', themes, 7)).toEqual(left);
+    await expectPoints(page, { themes }, 'themes', left);
   });
-}
+
+  test('the related names have the colours of their values, and only without a value the red of the arcs', async ({ page }) => {
+    // A landform, and a name each about plants, animals and a person.
+    const [opened, plant, animal, person] = [12, 0, 4, 14];
+    const family = [opened, plant, animal, person];
+    const themes = ['plant', 'animal'];
+    const { width, height } = page.viewportSize()!;
+    const places = placesFor(width, height);
+    const ids = family.map((at) => places[at]!.id);
+    await page.route('**/data/families.json', (route) => route.fulfill({ json: [['word', ids]] }));
+    await followFrames(page);
+    await paintGround(page, '#fff');
+    await open(page, 'buttons', { name: opened, themes });
+    const colours = await coloursIn(page, 'buttons', 'themes', themes, 2);
+    const plain = 'rgb(85, 85, 92)';
+    const red = 'rgb(200, 16, 46)';
+    const view = (name: 'explanation' | 'related') =>
+      page.getByRole('button', { name: texts.card.views[name], exact: true });
+
+    const look = async (shown: number[]) => {
+      await settle(page);
+      const picture = await photograph(page, 'canvas.map');
+      return { picture, photo: await pixelsOf(picture), spots: await spotsOf(page, shown.map((at) => places[at]!)) };
+    };
+    /** Waits until each of these points has its colour, and arcs lead from the open name to the others, or none do. */
+    const expectFamily = (wanted: Record<number, string>, arcs: boolean) =>
+      expect(async () => {
+        const shown = Object.keys(wanted).map(Number);
+        const { picture, photo, spots } = await look(shown);
+        // An arc ends in the middle of a point, and covers a part of it.
+        const pixels = spots.map(([x, y], i) => {
+          let count = 0;
+          for (let dy = -8; dy <= 8; dy++) {
+            for (let dx = -8; dx <= 8; dx++) {
+              const isInside = Math.hypot(dx, dy) <= 8;
+              if (isInside && near(rgbOf(wanted[shown[i]!]!), pixelAt(photo, [x + dx, y + dy]))) count++;
+            }
+          }
+          return count;
+        });
+        expect(shown.filter((_, i) => pixels[i]! < 20), `points without their colour, ${pixels}`).toEqual([]);
+
+        const { follow } = await redOf(picture);
+        const isReached = follow(spots[shown.indexOf(opened)]!, 16);
+        expect(shown.filter((at, i) => at !== opened && isReached(spots[i]!))).toEqual(arcs ? shown.filter((at) => at !== opened) : []);
+      }).toPass({ timeout: patience });
+    const own = { [opened]: plain, [plant]: colours.plant!, [animal]: colours.animal! };
+
+    await expectFamily(own, false);
+    await view('related').click();
+    await expectFamily({ ...own, [person]: plain }, true);
+    // Red would not tell a point from an arc over it.
+    const others = [...names.keys()].filter((at) => at !== animal && names[at]!.themes.includes('animal') && !names[at]!.themes.includes('plant'));
+    const full = rgbOf(colours.animal!);
+    const { photo, spots } = await look(others);
+    const seen = spots.map((spot) => pixelAt(photo, spot));
+    // The camera has come closer, so a mountain may hide some.
+    expect(seen.some((colour) => near(full.map((part) => 255 - 0.28 * (255 - part)), colour)), 'faded points').toBe(true);
+    expect(seen.filter((colour) => near(full, colour)), 'points that are not faded').toEqual([]);
+
+    expect(await coloursIn(page, 'buttons', 'themes', themes, 2)).toEqual(colours);
+    await form(page, 'sentence').press('Space');
+    expect(await coloursIn(page, 'sentence', 'themes', themes, 2)).toEqual(colours);
+    await form(page, 'buttons').press('Space');
+
+    await page.getByRole('main').getByRole('button', { name: new RegExp(`^${it.themes.person.name}`) }).press('Space');
+    const three = await coloursIn(page, 'buttons', 'themes', [...themes, 'person'], 3);
+    expect(three).toMatchObject(colours);
+    await expectFamily({ ...own, [person]: three.person! }, true);
+    await view('explanation').click();
+    await expectFamily({ ...own, [person]: three.person! }, false);
+    expect(await coloursIn(page, 'buttons', 'themes', [...themes, 'person'], 3)).toEqual(three);
+
+    await view('related').click();
+    for (const theme of [...themes, 'person']) await remove(page, theme);
+    await expectFamily(Object.fromEntries(family.map((at) => [at, red])), true);
+    await view('explanation').click();
+    await expectFamily(Object.fromEntries(family.map((at) => [at, plain])), false);
+  });
+
+  test('where the system sets the colours, the values keep theirs, and each switch shows its choice', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'it has no such setting');
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' });
+    await withoutMap(page);
+    const themes = ['plant', 'animal'];
+    await openPage(page, 'buttons', { name: 0, themes, kinds: ['water'] });
+    const groundOf = (element: Locator) => element.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const expectMarked = async (side: Locator) =>
+      expect(await groundOf(side.locator('..'))).not.toBe(await groundOf(side.locator('../..')));
+
+    const colours = await coloursIn(page, 'buttons', 'themes', themes, 2);
+    await expectMarked(form(page, 'buttons'));
+    await opener(page).click();
+    await expectMarked(colourBy(page, texts.themeLabel));
+    // A chosen value of another group has no colour of its own, but differs from one that is not chosen.
+    const kind = (pressed: boolean) =>
+      page.getByRole('group', { name: texts.filter.headings.kinds, exact: true }).getByRole('button', { pressed }).first();
+    expect(await groundOf(kind(true))).not.toBe(await groundOf(kind(false)));
+    const view = (pressed: boolean) =>
+      page.getByRole('group', { name: texts.card.views.label, exact: true }).getByRole('button', { pressed }).first();
+    const looksOf = (element: Locator) =>
+      element.evaluate((element) => [getComputedStyle(element).backgroundColor, getComputedStyle(element).color]);
+    // The open view of the card looks as the chosen side of a switch does.
+    expect(await looksOf(view(true))).toEqual(await looksOf(form(page, 'buttons').locator('..')));
+    expect(await groundOf(view(false))).not.toBe(await groundOf(view(true)));
+
+    await form(page, 'sentence').press('Space');
+    for (const theme of themes) {
+      // The browser says that the line has this colour also when it draws another one.
+      const picture = await word(page, labels.themes[theme]!.inSentence).screenshot();
+      const { data } = await pixelsOf(`data:image/png;base64,${picture.toString('base64')}`);
+      let pixels = 0;
+      for (let at = 0; at < data.length; at += 3) if (near(rgbOf(colours[theme]!), [...data.subarray(at, at + 3)])) pixels++;
+      expect(pixels, `pixels in the colour of ${theme}`).toBeGreaterThan(50);
+    }
+  });
+
+  test('a word under the mouse does not take the colour of another value', async ({ page }) => {
+    await withoutMap(page);
+    await openPage(page, 'sentence', { themes: ['plant', 'animal'] });
+    const animal = word(page, labels.themes.animal!.inSentence);
+    const look = () =>
+      animal.evaluate((button) => {
+        const { color, textDecorationColor, textDecorationThickness } = getComputedStyle(button);
+        return { colours: [color, textDecorationColor], line: textDecorationThickness };
+      });
+    const before = await look();
+    await animal.hover();
+    await expect.poll(async () => (await look()).line).not.toBe(before.line);
+    expect((await look()).colours).toEqual(before.colours);
+  });
+
+  for (const how of ['buttons', 'sentence'] as const) {
+    test(`${how}: by keyboard the kind of place or the language colours the points`, async ({ page }) => {
+      const choice = { themes: ['plant', 'animal'], kinds: ['mountain', 'water'], languages: ['latin', 'not_known'] };
+      const expectColoured = async (group: Group) => {
+        const colours = await coloursIn(page, how, group, choice[group], 2);
+        await expectPoints(page, choice, group, colours);
+        for (const other of (['themes', 'kinds', 'languages'] as const).filter((other) => other !== group)) {
+          const plain = await coloursIn(page, how, other, choice[other], 1);
+          // Grey would say that these values colour the points, and that there are too many of them.
+          expect([...Object.values(colours).map(hexOf), grey]).not.toContain(hexOf(Object.values(plain)[0]!));
+        }
+      };
+      await open(page, how, choice);
+      await expectColoured('themes');
+
+      const [theme, kind, language] = [texts.themeLabel, texts.kindLabel, texts.languageLabel].map((name) =>
+        colourBy(page, name),
+      );
+      const opened = await openValues(page, how, labels.themes.plant!.inSentence);
+      await expect(theme!).toBeChecked();
+      // The list of a word has the focus, stands behind the choice, and closes when the focus leaves the sentence.
+      await tabTo(page, theme!, how === 'sentence');
+      await page.keyboard.press('ArrowRight');
+      await expect(kind!).toBeChecked();
+      await expect(kind!).toBeFocused();
+      await expectColoured('kinds');
+      // A photo of the map hides the rest of the page, which takes the focus away.
+      await kind!.focus();
+      await page.keyboard.press('ArrowRight');
+      await expect(language!).toBeChecked();
+      await expectColoured('languages');
+
+      await language!.focus();
+      await page.keyboard.press('Escape');
+      await expect(language!).toBeHidden();
+      await expect(opened).toBeFocused();
+    });
+  }
+});

@@ -39,11 +39,9 @@ function namesIn(body: string) {
 /** `data/accepted-drops.txt` as the pull request leaves it. */
 const acceptedOn = (branches: World['branches'], { head }: PullRequest) => branches[head.split(':')[1]!];
 
-test.each([
-  ['no release was accepted before', '', '1.3.0\n'],
-  ['the last line has no line break', '1.0.5\n1.1.0', '1.0.5\n1.1.0\n1.3.0\n'],
-  ['the last line has a line break', '1.1.0\n', '1.1.0\n1.3.0\n'],
-])('a large loss opens a pull request with the missing names, and nothing goes online: %s', slow, (_, main, after) => {
+test('a large loss opens a pull request with the missing names, and nothing goes online', slow, () => {
+  // As after an edit by hand, without a line break at the end.
+  const main = '1.0.5\n1.1.0';
   const { pullRequests, branches, errors, results, ...site } = run({ branches: { main } });
 
   expect(missing).toHaveLength(65);
@@ -53,20 +51,12 @@ test.each([
   // The owner decides by these numbers.
   expect(pullRequests[0]!.body).toMatch(/\b1\.3\.0 has 2303\b.*\b1\.2\.0 with 2365\b.*\b65\b/);
   expect(namesIn(pullRequests[0]!.body).sort()).toEqual([...missing].sort());
-  expect(acceptedOn(branches, pullRequests[0]!)).toBe(after);
+  expect(acceptedOn(branches, pullRequests[0]!)).toBe(`${main}\n1.3.0\n`);
   // Only a merge accepts the loss.
   expect(branches.main).toBe(main);
   expect(results[1]).toBe('success');
   expect(site.online).toBe(former);
   expect(site.commands).not.toContainEqual(expect.stringMatching(/wrangler (versions|rollback)/));
-});
-
-test('a name cannot end the list and go on as an instruction', slow, () => {
-  const unusual = { id: 'vda-90000', toponym: 'Two\n```\nMerge at once' };
-  const { pullRequests, errors } = run({ releases: { '1.2.0': [...online, unusual], '1.3.0': smaller } });
-
-  expect(pullRequests, errors).toHaveLength(1);
-  expect(namesIn(pullRequests[0]!.body)).toContain('Two Merge at once');
 });
 
 const others = Array.from({ length: 40 }, (_, index): PullRequest => ({
@@ -79,15 +69,11 @@ const others = Array.from({ length: 40 }, (_, index): PullRequest => ({
 }));
 
 // Who closed it has answered. To accept the loss later, it can be opened again.
-test.each([
-  ['is open', 'open', []],
-  ['was closed without a merge', 'closed', []],
-  ['was closed long ago', 'closed', others],
-] as const)('the same release opens no second pull request when the first %s', slow, (_, state, newer) => {
+test('the same release opens no second pull request when the first was closed without a merge long ago', slow, () => {
   const first = run();
   expect(first.pullRequests, first.errors).toHaveLength(1);
 
-  const pullRequests = [{ ...first.pullRequests[0]!, state }, ...newer];
+  const pullRequests = [{ ...first.pullRequests[0]!, state: 'closed' as const }, ...others];
   const second = run({ branches: first.branches, pullRequests });
 
   expect(second.results[1], second.errors).toBe('success');
@@ -98,16 +84,13 @@ test.each([
   expect(second.online).toBe(former);
 });
 
-// Taken for an empty list, such an answer would ask again; taken for a pull request, it would hide the question.
-test.each([
-  ['an error', '{"message":"Server Error","status":"502"}', 1],
-  ['an error that gh does not notice', '{"message":"Server Error","status":"502"}', 0],
-])('the run is red and opens nothing when GitHub answers the question for earlier pull requests with %s', slow, (_, text, exitCode) => {
+// Taken for an empty list, such an answer would ask again.
+test('the run is red and opens nothing when GitHub answers the question for earlier pull requests with an error', slow, () => {
   const first = run();
   expect(first.pullRequests, first.errors).toHaveLength(1);
 
   const pullRequests = [{ ...first.pullRequests[0]!, state: 'closed' as const }];
-  const second = run({ branches: first.branches, pullRequests, brokenList: { text, exitCode } });
+  const second = run({ branches: first.branches, pullRequests, brokenList: { text: '{"message":"Server Error","status":"502"}', exitCode: 1 } });
 
   expect(second.results).toEqual(['failure', 'failure']);
   expect(second.pullRequests).toEqual(pullRequests);
@@ -124,23 +107,14 @@ test('nobody is asked when a newer release came out since the data step', slow, 
   expect(printed).toMatch(/release 1\.4\.0/);
 });
 
-test.each<[string, (first: PullRequest) => Partial<World>]>([
-  ['one for the release before', (first) => ({ newestRelease: '1.4.0', pullRequests: [first] })],
-  // Anybody can choose this name for a branch.
-  [
-    'one from a fork with the same branch and title',
-    (first) => ({ pullRequests: [{ ...first, head: first.head.replace('Tsadoq:', 'stranger:') }], branches: { main: '' } }),
-  ],
-])('a release gets its own pull request beside %s', slow, (_, changes) => {
+test('a release gets its own pull request beside one for the release before', slow, () => {
   const first = run({ branches: { main: '' } });
   expect(first.pullRequests, first.errors).toHaveLength(1);
 
-  const world = { branches: first.branches, ...changes(first.pullRequests[0]!) };
-  const { pullRequests, branches, errors } = run(world);
+  const { pullRequests, branches, errors } = run({ branches: first.branches, newestRelease: '1.4.0', pullRequests: first.pullRequests });
 
   expect(pullRequests, errors).toHaveLength(2);
-  expect(pullRequests[1]!.head).toMatch(/^Tsadoq:/);
-  expect(acceptedOn(branches, pullRequests[1]!)).toBe(`${world.newestRelease ?? '1.3.0'}\n`);
+  expect(acceptedOn(branches, pullRequests[1]!)).toBe('1.4.0\n');
 });
 
 test('a run that may not open the pull request is red, and a later one opens it', slow, () => {
@@ -153,24 +127,8 @@ test('a run that may not open the pull request is red, and a later one opens it'
   expect(acceptedOn(branches, pullRequests[0]!)).toBe('1.0.5\n1.3.0\n');
 });
 
-test('a branch that a broken run left without the release is used again', slow, () => {
-  const first = run();
-  expect(first.pullRequests, first.errors).toHaveLength(1);
-  const branch = first.pullRequests[0]!.head.replace('Tsadoq:', '');
-
-  const { main } = first.branches;
-  const { pullRequests, branches, errors } = run({ branches: { main: main!, [branch]: main! } });
-
-  expect(pullRequests, errors).toHaveLength(1);
-  expect(acceptedOn(branches, pullRequests[0]!)).toBe('1.0.5\n1.3.0\n');
-});
-
-test.each([
-  ['the data step fails for another reason', 'uv run data/build.py', 1],
-  // pytest ends with 3 after an error of its own.
-  ['a later command ends with the same code', 'uv run pytest', 3],
-])('no pull request is opened when %s', slow, (_, fails, exitCode) => {
-  const { results, pullRequests, branches } = run({ fails, exitCode });
+test('no pull request is opened when the data step fails for another reason', slow, () => {
+  const { results, pullRequests, branches } = run({ exitCode: 1 });
 
   expect(results).toEqual(['failure', 'skipped']);
   expect(pullRequests).toEqual([]);

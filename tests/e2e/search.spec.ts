@@ -68,17 +68,13 @@ test('a result found by another name shows that name and its commune, and a clic
   await expect(fieldOf(page)).toHaveValue('');
 });
 
-test('a text that no name holds shows how to go on', async ({ page }) => {
-  await page.goto(address);
-  await fieldOf(page).fill('xyzxyz');
-
-  await expect(page.getByText(search.noResult, { exact: true })).toBeVisible();
-  await expect(resultsOf(page)).toHaveCount(0);
-});
-
-test('Escape closes the results and the field stays ready', async ({ page }) => {
+test('a text that no name holds shows how to go on, and Escape closes the results of another', async ({ page }) => {
   const [name] = (await readNames(page)).name;
   await page.goto(address);
+  await fieldOf(page).fill('xyzxyz');
+  await expect(page.getByText(search.noResult, { exact: true })).toBeVisible();
+  await expect(resultsOf(page)).toHaveCount(0);
+
   await fieldOf(page).fill(name);
   await expect(resultsOf(page).filter({ hasText: name }).first()).toBeVisible();
 
@@ -89,20 +85,32 @@ test('Escape closes the results and the field stays ready', async ({ page }) => 
   await expect(fieldOf(page)).toHaveValue(name);
 });
 
-test('the arrow keys reach every result of a long list', async ({ page }) => {
-  const places = Array.from({ length: 30 }, (_, at) => [`Mont ${at + 10}`]);
+test('the arrow keys reach every result of a long list, and show each as a whole', async ({ page }) => {
+  // About as long as the longest results of the dataset.
+  const long = 'Barbeston (Mont Barbeston / Pointe de Deux Heures / Pointe de Douze Heures / Cimes Blanches)';
+  const places = Array.from({ length: 30 }, (_, at) => [`Barbeston ${at + 10}`, long]);
   const { ids } = await makeUp(page, ...places);
   await page.goto(address);
-  await fieldOf(page).fill('mont');
+  await fieldOf(page).fill('mont barbeston');
   await expect(countOf(page, places.length)).toBeVisible();
   for (let step = 1; step < places.length; step++) await page.keyboard.press('ArrowDown');
 
   const active = resultsOf(page).and(page.getByRole('option', { selected: true }));
-  await expect(active).toContainText(places.at(-1)![0]!);
-  // The scrolling may stop a part of a pixel early.
-  await expect(active).toBeInViewport({ ratio: 0.95 });
+  const expectActive = async (at: number) => {
+    await expect(active).toContainText(places.at(at)![0]!);
+    // The scrolling may stop a part of a pixel early.
+    await expect(active).toBeInViewport({ ratio: 0.95 });
+  };
+  await expectActive(-1);
+
+  // So low is a window of 1280x1024 at 400 %.
+  await page.setViewportSize({ width: 320, height: 256 });
+  for (const at of [-2, -3, -4]) {
+    await page.keyboard.press('ArrowUp');
+    await expectActive(at);
+  }
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${address}#nom=${ids.at(-1)}`);
+  await expect(page).toHaveURL(`${address}#nom=${ids.at(-4)}`);
 });
 
 const filterOf = (page: Page) => page.locator('.filter-bar');
@@ -149,24 +157,6 @@ test('the message of a lost map covers neither the search nor the filter', async
         other.y + other.height <= box.y;
       expect(apart, `${where}, beside ${part}`).toBe(true);
     }
-  }
-});
-
-// So low is a window of 1280x1024 at 400 %.
-test('in a low window the keyboard shows each result as a whole', async ({ page }) => {
-  // About as long as the longest results of the dataset.
-  const long = 'Barbeston (Mont Barbeston / Pointe de Deux Heures / Pointe de Douze Heures / Cimes Blanches)';
-  const places = [1, 2, 3].map((at) => [`Barbeston ${at}`, long]);
-  await makeUp(page, ...places, ['Verres']);
-  await page.setViewportSize({ width: 320, height: 256 });
-  await page.goto(address);
-  await fieldOf(page).fill('mont barbeston');
-
-  for (const [name] of places) {
-    const active = resultsOf(page).and(page.getByRole('option', { selected: true }));
-    await expect(active).toContainText(name!);
-    await expect(active).toBeInViewport({ ratio: 0.95 });
-    await page.keyboard.press('ArrowDown');
   }
 });
 

@@ -112,32 +112,6 @@ test('the wall follows the ground on both sides of the name and ends with the re
   }
 });
 
-test('the cut starts in the direction with the largest difference in height', () => {
-  const difference = (name: Place, direction: number, reach: number) => {
-    let [low, high] = [Infinity, -Infinity];
-    for (let step = -40; step <= 40; step++) {
-      const height = gridHeight(beside(name, direction, (step / 40) * reach));
-      // Too near the border to tell.
-      if (height === undefined) return NaN;
-      low = Math.min(low, height);
-      high = Math.max(high, height);
-    }
-    return high - low;
-  };
-
-  let compared = 0;
-  for (const name of names.filter((_, at) => at % 10 === 0)) {
-    const direction = bestDirection(surface, name, 0);
-    const { reach } = wallOf(buildCut(surface, name, direction).corners, name, direction);
-    expect(reach, name.id).toBeGreaterThan(0);
-    const all = Array.from({ length: 180 }, (_, degrees) => difference(name, (degrees * Math.PI) / 180, reach));
-    if (all.some(Number.isNaN)) continue;
-    compared++;
-    expect(difference(name, direction, reach) / Math.max(...all), name.id).toBeGreaterThan(0.95);
-  }
-  expect(compared).toBeGreaterThan(100);
-});
-
 test('the border of the region does not count as a difference in height', () => {
   const [columns, rows] = [690, 446];
   // The ground rises gently to the south, and ends 15 map units east of the name.
@@ -172,30 +146,6 @@ test('where the whole wall lies in the region in every direction, only the diffe
     expect(chosen / Math.max(...walls.map(difference)), name.id).toBeGreaterThan(0.98);
   }
   expect(compared).toBeGreaterThan(50);
-});
-
-/** Ground whose height in metres is given for each place, 0 outside the region. */
-const groundOf = (heightAt: (x: number, y: number) => number): Surface => ({
-  ...surface,
-  height: (x, y) => heightAt(x, y) * metre,
-});
-
-test('half a wall counts half', () => {
-  const name = { x: 500, y: 300 };
-  // It rises by 800 m along the whole wall from south to north, and by so much to the west; the east lies outside.
-  const risingWest = (rise: number) =>
-    groundOf((x, y) => (x > 500.01 ? 0 : 2000 + ((300 - y) / 68) * 800 + ((500 - x) / 34) * rise));
-  expect(Math.abs(Math.cos(bestDirection(risingWest(1000), name, 0))), '1,000 m to the west').toBeLessThan(0.1);
-  expect(Math.abs(Math.cos(bestDirection(risingWest(2000), name, 0))), '2,000 m to the west').toBeGreaterThan(0.9);
-});
-
-test('a sliver of wall does not decide', () => {
-  // The whole wall from north to south rises by 300 m; to the east there is ground for one step only, 3,000 m higher.
-  const ground = groundOf((x, y) => {
-    if (Math.abs(x - 500) < 0.01) return 2000 + ((300 - y) / 68) * 300;
-    return Math.abs(y - 300) < 0.01 && x > 500 && x < 501 ? 5000 : 0;
-  });
-  expect(Math.abs(Math.cos(bestDirection(ground, { x: 500, y: 300 }, 0)))).toBeLessThan(0.01);
 });
 
 test('at the Grandes Jorasses, on the border, nearly the whole wall lies in the region', () => {

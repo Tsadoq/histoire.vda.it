@@ -44,7 +44,7 @@ function labOf(light: Three): Three {
 }
 
 /** CIEDE2000 between two colours in CIELAB. */
-export function labDistance([l1, a1, b1]: Three, [l2, a2, b2]: Three): number {
+function labDistance([l1, a1, b1]: Three, [l2, a2, b2]: Three): number {
   const degrees = Math.PI / 180;
   const flat = (chroma: number) => Math.sqrt(chroma ** 7 / (chroma ** 7 + 25 ** 7));
   const stretch = 1 + 0.5 * (1 - flat((Math.hypot(a1, b1) + Math.hypot(a2, b2)) / 2));

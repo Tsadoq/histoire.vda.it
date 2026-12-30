@@ -29,7 +29,7 @@ export type KeptWindow = typeof window & { kept: Kept };
 
 const file = (path: string) => new URL(`../../${path}`, import.meta.url);
 
-export const heights = await readHeights(new Response(readFileSync(file('public/data/heights.bin'))));
+const heights = await readHeights(new Response(readFileSync(file('public/data/heights.bin'))));
 export const surface = createSurface(heights, buildGround(heights, 1).walls);
 
 /** Must run before the page opens. */
@@ -57,7 +57,7 @@ export const followFrames = (page: Page) =>
   });
 
 export const matrixOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.matrix);
-export const framesOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.frames);
+const framesOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.frames);
 export const sentOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.sent);
 
 /** Waits until the map draws no further frames. */

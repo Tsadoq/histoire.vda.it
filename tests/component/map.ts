@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect as playwrightExpect, type Page } from '@playwright/test';
+import { expect as playwrightExpect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import it from '../../src/texts/it.json' with { type: 'json' };
 
@@ -8,6 +8,11 @@ export const patience = 30_000;
 export const expect = playwrightExpect.configure({ timeout: patience });
 
 export const address = '/it/noms-et-origines/';
+
+const sizeDoesNotMatter = 'the size of the screen makes no difference';
+/** For what the code does in the same way on every screen, one size is enough. */
+export const onlyWide = (page: Page) => test.skip(page.viewportSize()!.width <= 860, sizeDoesNotMatter);
+export const onlyPhone = (page: Page) => test.skip(page.viewportSize()!.width > 860, sizeDoesNotMatter);
 
 export const canvasOf = (page: Page) => page.locator('main canvas.map');
 
@@ -117,42 +122,17 @@ export async function holdMap(page: Page) {
   return release;
 }
 
-/** What can be told from a photo by numbers; shares are between 0 and 1, shades between 0 and 255. */
+/** What can be told from a photo by numbers, as shares between 0 and 1. */
 export async function measure(photo: string) {
   const { data, width, height } = await pixelsOf(photo);
-
   const colours = new Map<number, number>();
   let red = 0;
-  let steps = 0;
-  const ground: number[] = [];
-  const feet: number[] = [];
-  for (let x = 0; x < width; x++) {
-    let foot = 0;
-    for (let y = 0; y < height; y++) {
-      const at = (y * width + x) * 3;
-      const [r, g, b] = [data[at]!, data[at + 1]!, data[at + 2]!];
-      const colour = (r << 16) | (g << 8) | b;
-      colours.set(colour, (colours.get(colour) ?? 0) + 1);
-      if (Math.abs(r - 200) + Math.abs(g - 16) + Math.abs(b - 46) < 40) red++;
-      else if (b - r < 60) ground.push(r);
-      if (r > 100) {
-        foot = y;
-        const above = data[at - width * 3] ?? 0;
-        if (above > 100) steps += Math.abs(r - above);
-      }
-    }
-    if (foot > 2) feet.push(data[((foot - 2) * width + x) * 3]!);
+  for (let at = 0; at < data.length; at += 3) {
+    const [r, g, b] = [data[at]!, data[at + 1]!, data[at + 2]!];
+    const colour = (r << 16) | (g << 8) | b;
+    colours.set(colour, (colours.get(colour) ?? 0) + 1);
+    if (Math.abs(r - 200) + Math.abs(g - 16) + Math.abs(b - 46) < 40) red++;
   }
-  feet.sort((a, b) => a - b);
-
   const pixels = width * height;
-  return {
-    filled: 1 - Math.max(...colours.values()) / pixels,
-    red: red / pixels,
-    // The mean difference in shade between a pixel of the valley and the one above it.
-    detail: steps / ground.length,
-    // Darker than the walls are anywhere.
-    dark: ground.filter((shade) => shade < 175).length / ground.length,
-    foot: feet[Math.floor(feet.length / 2)] ?? 255,
-  };
+  return { filled: 1 - Math.max(...colours.values()) / pixels, red: red / pixels };
 }

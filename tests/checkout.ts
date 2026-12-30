@@ -22,11 +22,8 @@ export const plainEnv = {
 export interface Editor {
   /** Adds a line at the end; makes the file when there is none. */
   touch(name: string): void;
-  move(from: string, to: string): void;
   /** Gives the text at `path`, such as `credits.intro`, new words in each language. */
   reword(path: string): void;
-  /** Adds a group of texts at `path`, in each language. */
-  addTexts(path: string): void;
 }
 
 function editorOf(folder: string): Editor {
@@ -48,10 +45,6 @@ function editorOf(folder: string): Editor {
       if (existsSync(join(folder, name))) appendFileSync(join(folder, name), '\n');
       else write(name, 'new\n');
     },
-    move(from, to) {
-      write(to, readFileSync(join(folder, from)));
-      rmSync(join(folder, from));
-    },
     reword(path) {
       for (const language of ['it', 'fr', 'en']) {
         editTexts(language, path, (group, key) => {
@@ -59,9 +52,6 @@ function editorOf(folder: string): Editor {
           group[key] += ' (new)';
         });
       }
-    },
-    addTexts(path) {
-      for (const language of ['it', 'fr', 'en']) editTexts(language, path, (group, key) => (group[key] = { title: 'New' }));
     },
   };
 }
