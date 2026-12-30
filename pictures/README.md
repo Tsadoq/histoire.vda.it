@@ -16,6 +16,7 @@
 
 | File | Content | Source and licence |
 | --- | --- | --- |
+| `input/heights-16m.png` | Ground heights every 16 m in decimetres, EPSG:23032: 5,522 cells from west to east and 3,570 from north to south, the first at 329117 E, 5093888 N, the upper left corner of the map; 0 lies outside the region. `heights-32m.png` holds every second cell of it | Digital terrain model of the Regione Autonoma Valle d'Aosta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), read through [vda-3d](https://github.com/lennygr/vda-3d) and resampled |
 | `input/heights-32m.png` | Ground heights every 32 m in decimetres, EPSG:23032; 0 lies outside the region | Digital terrain model of the Regione Autonoma Valle d'Aosta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), read through [vda-3d](https://github.com/lennygr/vda-3d) and resampled |
 | `input/relief.jpg` | The relief seen from above | Drawn from the same terrain model, CC BY 4.0 |
 | `input/river.json` | Course of the Dora Baltea, in map units | Calculated from the same terrain model, CC BY 4.0 |
