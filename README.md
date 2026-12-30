@@ -13,13 +13,25 @@ npm run build
 
 `npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build, `npm test`, `npm run test:component` and `npm run test:e2e` stop without it. Run it again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
 
+`npm run test:component` tests the pages in Chromium and WebKit, each on a desktop and a phone screen. `npm run test:component:quick` takes only Chromium on the desktop and WebKit on the phone, as the checks before a merge do. More options for Playwright go after `--`, such as `npm run test:component:quick -- -g credits` for the tests with that word in their name.
+
 `npm run test:e2e` fails when a page downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
+
+## What runs when
+
+| When | What |
+| --- | --- |
+| Pull request | the code checks, the unit tests and the quick component tests; then the build is uploaded, and the smoke tests run on it at an address of its own. A change of only Markdown files gets no component tests. |
+| After a merge, a new dataset release, or by hand: "Live site" | the version goes online, then the smoke tests, the end-to-end tests and [the look at the changed pages](#the-look-at-the-changed-pages) run on histoire.vda.it, one after the other. If one of them does not pass, the next does not start, the version before comes back and the run is red. |
+| Every night, or by hand: "Night" | all component tests on `main` with the newest dataset. GitHub sends a mail when they fail. |
+
+GitHub switches the night run off after 60 days without activity in the repository; "Enable workflow" on its page under "Actions" switches it on again.
 
 ## The look at the changed pages
 
-At the end of a pull request's checks, `scripts/inspect.ts` takes pictures of the pages that the change touches, on a desktop and a phone, and asks Claude Sonnet for visible faults: cut text, a missing part, an overlap, unreadable text. A change to shared code touches every page.
+When a new version has passed the end-to-end tests on histoire.vda.it, `scripts/inspect.ts` takes pictures of the pages that changed since the version before, on a desktop and a phone, and asks Claude Sonnet for visible faults: cut text, a missing part, an overlap, unreadable text. A change to shared code touches every page; a new dataset release alone touches none.
 
-No key is stored for this. The script shows Claude a token in which GitHub states the repository and the event, and gets access for a few minutes ([Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)). In the [Claude Console](https://platform.claude.com) this needs an issuer for GitHub Actions, a service account, a workspace of its own with a monthly spend limit, and a federation rule that accepts only pull requests of this repository, with the audience `https://api.anthropic.com` and the scope `workspace:inference`, which allows calls to the models and nothing else. The rule must be for that one workspace: with a rule for all, a pull request could choose another, where the limit does not hold. Four repository variables, which are not secret, name them:
+No key is stored for this. The script shows Claude a token in which GitHub states the repository and the branch, and gets access for a few minutes ([Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)). In the [Claude Console](https://platform.claude.com) this needs an issuer for GitHub Actions, a service account, a workspace of its own with a monthly spend limit, and a federation rule that accepts only the branch `main` of this repository (`repo:Tsadoq@28503469/histoire.vda.it@1514181075:ref:refs/heads/main`), with the audience `https://api.anthropic.com` and the scope `workspace:inference`, which allows calls to the models and nothing else. The rule must be for that one workspace: with a rule for all, the workflow could choose another, where the limit does not hold. Four repository variables, which are not secret, name them:
 
 | Variable | Content |
 | --- | --- |
@@ -28,13 +40,13 @@ No key is stored for this. The script shows Claude a token in which GitHub state
 | `ANTHROPIC_SERVICE_ACCOUNT_ID` | the id of the service account, `svac_…` |
 | `ANTHROPIC_WORKSPACE_ID` | the id of the workspace, `wrkspc_…` |
 
-Everyone who can push a branch to this repository can spend money on Claude, up to the limit of the workspace. So can the code of every npm package that the job `look` installs, because GitHub gives the right to sign in to a whole job, not to one step.
+A branch that is not merged cannot spend money on Claude, because the sign-in accepts only `main`. The code on `main` can, up to the limit of the workspace, and so can the code of every npm package that the job `look` installs, because GitHub gives the right to sign in to a whole job, not to one step.
 
-A look at every page sends 90 pictures and costs about 35 cents. When it finds faults, the second look costs again, so a run can reach about 95 cents. Each push to the pull request is a new run. These prices are calculated, not measured.
+A look at every page sends 90 pictures and costs about 35 cents. When it finds faults, the second look costs again, so a run can reach about 95 cents. These prices are calculated, not measured.
 
-- Red: two looks found the same kind of fault in the same picture, or a page did not open. The message names the page. Correct the fault; if there is none, start the run again with "Re-run all jobs".
-- A notice: only one look found the fault. It blocks nothing; open the page and see for yourself.
-- A warning: the look did not take place or did not finish, for example because the sign-in failed, the monthly limit is spent or the service failed. It blocks nothing, and the message says why.
+- Red: two looks found the same kind of fault in the same picture, or a page did not open. The message names the page, and the version before comes back. Correct the fault; if there is none, use "Re-run all jobs".
+- A notice: only one look found the fault. The version stays online; open the page and see for yourself.
+- A warning: the look did not take place or did not finish, for example because the sign-in failed, the monthly limit is spent or the service failed. The version stays online, and the message says why.
 
 When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel, is not in the pictures until the script opens it. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
 
@@ -62,7 +74,7 @@ npx wrangler deploy
 
 The last command makes `dist/` public at once and prints the address. `npx wrangler deploy --dry-run` shows what would be uploaded and needs no account.
 
-The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. When a check failed by chance, use "Re-run all jobs": after "Re-run failed jobs", a version that an earlier attempt has already uploaded stays with that attempt, and "Live site" builds and tests everything again after the merge. This workflow and the one that runs after a merge need these two repository secrets; the pull requests also need the variables for [the look at the changed pages](#the-look-at-the-changed-pages):
+The GitHub workflow for pull requests uploads each tested build to Cloudflare as a version with an address of its own. That address is public; the site itself does not change. This workflow and "Live site" need these two repository secrets; "Live site" also needs the variables for [the look at the changed pages](#the-look-at-the-changed-pages):
 
 | Secret | Content |
 | --- | --- |
@@ -71,9 +83,9 @@ The GitHub workflow for pull requests uploads each tested build to Cloudflare as
 
 That role can upload a version, put it online, go back to an older one, and connect the Worker to other storage of the account. It cannot create a Worker or change its domain. Everyone who can push a branch to this repository can use the token, also to put a version online before a merge.
 
-GitHub gives no secrets to a pull request from a fork or from Dependabot, so its run stops before the upload. To test it in full, first read the whole change, above all `.github/`, `scripts/`, `package.json`, the lock files, `wrangler.jsonc` and everything that the build and the tests run: from the next step on, its code runs with the token and can spend money on Claude. Then push the commits of a fork to a new branch of this repository and open a pull request from it; on a branch of Dependabot, push a commit of your own.
+GitHub gives no secrets to a pull request from a fork or from Dependabot, so its run stops before the upload. To run all checks of a pull request on it, first read the whole change, above all `.github/`, `scripts/`, `package.json`, the lock files, `wrangler.jsonc` and everything that the build and the tests run: from the next step on, its code runs with the token. Then push the commits of a fork to a new branch of this repository and open a pull request from it; on a branch of Dependabot, push a commit of your own.
 
-After a merge, the workflow "Live site" puts the version that passed its tests in the pull request online. If there is none for exactly these files and the newest dataset release, it builds and tests `main` again first. Then it runs the smoke tests on histoire.vda.it.
+"Live site" takes the version that passed its tests in the pull request. If there is none for exactly these files and the newest dataset release, it first builds `main` and runs the checks of a pull request again.
 
 The same workflow starts when the [dataset](https://github.com/Tsadoq/aosta-valley-toponyms) publishes a stable release, and by hand on `main`: with "Run workflow" on its page under "Actions", or with `gh workflow run live.yml --ref main`.
 
@@ -81,7 +93,13 @@ The dataset's repository starts it with its secret `SITE_ACTIONS_TOKEN`: a fine-
 
 When a dataset release has lost more than 2% of the places that are online, "Live site" ends red at the step "Get the newest dataset" and opens a pull request that lists the missing names. To accept the loss, press "Approve workflows to run" there, wait for the check and merge. To say no, close it; you can still reopen and merge it later. Until it is merged, or a newer stable release has the places again, nothing new goes online, and the checks of other pull requests fail. If the job `ask-about-loss` is red too, no pull request was opened: check that "Allow GitHub Actions to create and approve pull requests" is on in the repository's settings, under "Actions", "General", and start "Live site" again.
 
-When a run of "Live site" is red or cancelled, open it. If the step "Put the version online" did not run, or "Go back to the version before" is green, the site shows the same version as before the run: start the run again if the cause is gone by itself, such as a lost connection, or else merge a correction. If only a step "Post …" at the end is red, the new version is online and passed its tests. In every other case the new version can be online without having passed them: `npx wrangler deployments list --json` shows which versions were online, the newest at the bottom, and `npx wrangler rollback <id>` goes back to one, normally the second `version_id` from the bottom.
+When a run of "Live site" is red or cancelled, look at its job `go-back`:
+
+- Skipped: nothing went online.
+- Green: the site shows the version before again or never left it, or another start has put a version online since.
+- Red, cancelled or missing: the new version can still be online without having passed its tests. `npx wrangler deployments list --json` shows which versions were online, the newest at the bottom, and `npx wrangler rollback <id>` goes back to one, normally the second `version_id` from the bottom. Do this before you start "Live site" again: a new run goes back to what it finds online.
+
+If the cause is gone by itself, such as a lost connection, start the run again with "Re-run all jobs", not with "Re-run failed jobs". Otherwise merge a correction. Until then, every new start of "Live site" puts the same fault online for the minutes of its tests.
 
 ## Licence
 

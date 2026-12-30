@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { failed, former, onlyFormer, otherTree, prepare, start, tested, version, type World } from './stand-ins';
+import { failed, former, mergedPullRequest, onlyFormer, otherTree, prepare, start, tested, tree, version, type World } from './stand-ins';
 
 /** What the script answers, as `name=value` lines. */
 function decide(changes: Partial<World> = {}) {
@@ -12,23 +12,14 @@ function decide(changes: Partial<World> = {}) {
   return { status, stderr, answer: Object.fromEntries(stdout.split('\n').filter(Boolean).map((line) => line.split('='))) };
 }
 
-test('a version with an old release is built again', () => {
-  const { answer } = decide({ newestRelease: '1.3.0' });
-
-  expect(answer).toEqual({ answer: 'build', release: '1.3.0', before: former });
-});
-
-test.each([
-  ['failed', { '71/attempts/1': 'success', '71/attempts/2': 'failure' }],
-  ['is no longer known to GitHub', {}],
-])('main is built again when the run of its version %s', (_, runs) => {
-  const { status, answer } = decide({ runs });
+test('main is built again when GitHub no longer knows the run of its version', () => {
+  const { status, answer } = decide({ runs: {} });
 
   expect(status).toBe(0);
-  expect(answer).toEqual({ answer: 'build', release: '1.2.0', before: former });
+  expect(answer).toEqual({ answer: 'build', release: '1.2.0', before: former, tree_before: otherTree });
 });
 
-test('of several versions with the files of main, the newest whose run passed is switched on', () => {
+test('of several versions with the files of main and the newest release, the newest whose run passed is switched on', () => {
   const { answer } = decide({
     versions: [
       ...onlyFormer,
@@ -36,10 +27,20 @@ test('of several versions with the files of main, the newest whose run passed is
       version(tested, '10:10', '71/attempts/2'),
       version(failed, '12:10', '71/attempts/1'),
       version('44444444-4444-4444-8444-444444444444', '12:20', '70/attempts/1', otherTree),
+      version('66666666-6666-4666-8666-666666666666', '12:30', '70/attempts/1', tree, '1.1.0'),
     ],
   });
 
-  expect(answer).toEqual({ answer: 'switch', version: tested, release: '1.2.0', before: former });
+  expect(answer).toEqual({ answer: 'switch', version: tested, release: '1.2.0', before: former, tree_before: otherTree });
+});
+
+// Cloudflare lists only the last ten versions.
+test('the files of the version online are known when ten newer versions are stored', () => {
+  const newer = Array.from({ length: 10 }, (_, index) => version(`${index}`.repeat(8), `12:1${index}`, '70/attempts/1', otherTree));
+  const { status, stderr, answer } = decide({ versions: [...mergedPullRequest.versions, ...newer] });
+
+  expect(status, stderr).toBe(0);
+  expect(answer).toMatchObject({ before: former, tree_before: otherTree });
 });
 
 // An answer in this case could bring back older names, or leave no way back.

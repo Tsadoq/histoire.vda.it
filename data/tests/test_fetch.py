@@ -9,7 +9,6 @@ import build
 import pytest
 from conftest import LocalServer
 
-SCRIPT = Path(__file__).parent.parent / "build.py"
 RELEASES = "/Tsadoq/aosta-valley-toponyms/releases"
 NEWEST = f"{RELEASES}/latest/download/toponyms.json"
 NEW = "99.0.0"

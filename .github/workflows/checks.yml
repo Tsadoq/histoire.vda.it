@@ -1,0 +1,103 @@
+name: Checks
+
+# What a build has to pass before it can go online. Needs the artifact `data` of the run that calls it.
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: What to check out; without it, what the run started from
+        type: string
+      browsers:
+        description: Whether the component tests run
+        type: boolean
+        default: true
+    outputs:
+      version:
+        description: The id of the uploaded version
+        value: ${{ jobs.upload.outputs.version }}
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit }}
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.1
+          python-version: "3.14"
+      - run: npm ci
+      - &data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: data
+          path: public/data/
+      - run: npm run check
+      - run: npm test
+      - run: uv run pytest
+
+  component:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # One run shows the faults of all parts.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.browsers && '[1, 2, 3, 4]' || '[1]') }}
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - *data
+      - if: inputs.browsers
+        run: npx playwright install --with-deps chromium webkit
+      - if: inputs.browsers
+        run: npm run test:component:quick -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+      - if: ${{ !inputs.browsers }}
+        run: npm run build
+      # For `upload`: the build of this part, after its browser tests where the run has any.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.part == 1
+        with:
+          name: dist
+          path: dist/
+
+  upload:
+    needs: [code, component]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.upload.outputs.version }}
+    steps:
+      - *checkout
+      - *node
+      # Without the install scripts of the packages: this job gets the key to Cloudflare.
+      - run: npm ci --ignore-scripts
+      - *data
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Upload the tested build
+        id: upload
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+        run: bash scripts/upload.sh
+      # These tests open no browser.
+      - run: npm run test:smoke
+        env:
+          SITE_URL: ${{ steps.upload.outputs.url }}

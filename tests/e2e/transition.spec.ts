@@ -174,8 +174,8 @@ function expectNoLeap(last: Valley, end: Valley) {
 }
 
 /** The red pixels in the lower part of the window, where only the river is red. */
-async function riverPixels(page: Page, below: number, style?: string) {
-  const photo = await page.screenshot({ scale: 'css', style });
+async function riverPixels(page: Page, below: number) {
+  const photo = await page.screenshot({ scale: 'css' });
   const { data, width, height } = await pixelsOf(`data:image/png;base64,${photo.toString('base64')}`);
   let count = 0;
   for (let at = Math.ceil(below) * width * 3; at < width * height * 3; at += 3) {

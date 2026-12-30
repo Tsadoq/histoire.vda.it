@@ -280,6 +280,7 @@ const test = base.extend<{
           ...Object.fromEntries(Object.entries(plainEnv).filter(([name]) => !/^(ANTHROPIC|ACTIONS)_/.test(name))),
           GITHUB_ACTIONS: 'true',
           SITE_URL: baseURL!,
+          TREE_BEFORE: 'HEAD^1',
           ...signInEnv,
           ACTIONS_ID_TOKEN_REQUEST_URL: `${origin}/github/token?api-version=2.0`,
           ANTHROPIC_BASE_URL: origin,
@@ -320,7 +321,8 @@ const failure = (text = '') => new RegExp(`^::error\\b.*${text}`, 'm');
 test('every touched page is seen on a desktop and a phone, a long one at four or more scroll positions', async ({ inspect, page: browserPage }) => {
   test.setTimeout(180_000);
 
-  const { status, printed, seen } = await inspect(({ touch }) => touch('src/styles/base.css'), noFaults);
+  // Between HEAD^2 and now also shared code has changed; the last merge changed only the credits.
+  const { status, printed, seen } = await inspect(credits, noFaults, { TREE_BEFORE: 'HEAD^2^{tree}' });
 
   expect({ status, printed }).toEqual({ status: 0, printed: expect.not.stringMatching(failure()) });
   const screens = { desktop: 1440 / 900, phone: 390 / 844 };

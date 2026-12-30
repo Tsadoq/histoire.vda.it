@@ -131,10 +131,10 @@ async function middleOf(page: Page) {
   return (dx = 0, dy = 0): Point => [x + width / 2 + dx, y + height / 2 + dy];
 }
 
-async function drag(page: Page, from: Point, to: Point, { button = 'left' as 'left' | 'middle' | 'right', steps = 6 } = {}) {
+async function drag(page: Page, from: Point, to: Point, { button = 'left' as 'left' | 'middle' | 'right' } = {}) {
   await page.mouse.move(...from);
   await page.mouse.down({ button });
-  await page.mouse.move(...to, { steps });
+  await page.mouse.move(...to, { steps: 6 });
   await page.mouse.up({ button });
 }
 

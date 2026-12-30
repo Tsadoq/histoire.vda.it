@@ -54,11 +54,11 @@ async function open(page: Page, language: Language = 'it') {
 }
 
 /** The link or button of each page, in the order of the pages. */
-const controlsOf = (page: Page, language: Language = 'it') =>
+const controlsOf = (page: Page) =>
   scenes.map((scene) =>
     page
       .getByRole('main')
-      .getByRole('heading', { name: pages[language]![scene].title, exact: true })
+      .getByRole('heading', { name: pages.it![scene].title, exact: true })
       .locator('xpath=ancestor::*[.//picture][1]')
       .locator('a[href], button'),
   );

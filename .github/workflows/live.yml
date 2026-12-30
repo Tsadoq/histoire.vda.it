@@ -7,148 +7,238 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
+# The next run waits until this one has tested the site and, if needed, gone back.
 concurrency:
   group: live
   cancel-in-progress: false
 
 jobs:
-  live:
+  decision:
     # A start by hand can name another branch, and then runs the workflow as it is there.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
-      large_loss: ${{ steps.data.outputs.large_loss }}
+      commit: ${{ steps.decision.outputs.commit }}
+      answer: ${{ steps.decision.outputs.answer }}
+      version: ${{ steps.decision.outputs.version }}
+      release: ${{ steps.decision.outputs.release }}
+      before: ${{ steps.decision.outputs.before }}
+      tree_before: ${{ steps.decision.outputs.tree_before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # Not the commit of the push: an old run that is started again must not bring old pages back.
           ref: main
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
-      - run: npm ci
-
+      # Here and below without the install scripts of the packages where a job gets a key.
+      - &packages
+        run: npm ci --ignore-scripts
       - name: Look for a tested version
         id: decision
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/go-live.ts >> "$GITHUB_OUTPUT"
+        run: |
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          node scripts/go-live.ts >> "$GITHUB_OUTPUT"
 
-      # Only where uv runs: at the end of the job this action fails when there is no uv cache to save.
+  # The data of the release that `decision` named, not of a newer one: for the build and for the tests on the site.
+  data:
+    needs: decision
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      large_loss: ${{ steps.data.outputs.large_loss }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.decision.outputs.commit }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        if: steps.decision.outputs.answer == 'build'
         with:
           version: 0.13.1
           python-version: "3.14"
-      - run: npx playwright install --with-deps chromium webkit
-
-      # From here to the switch, the same tests and upload as in pull-request.yml, which spreads them over several machines.
       - name: Get the newest dataset
         id: data
-        if: steps.decision.outputs.answer == 'build'
         env:
-          RELEASE: ${{ steps.decision.outputs.release }}
+          RELEASE: ${{ needs.decision.outputs.release }}
+          FILE: ${{ runner.temp }}/toponyms.json
         run: |
-          uv run data/build.py || {
+          curl --fail --silent --show-error --location \
+            "https://github.com/Tsadoq/aosta-valley-toponyms/releases/download/v$RELEASE/toponyms.json" > "$FILE"
+          uv run data/build.py --dataset "$FILE" || {
             code=$?
             # LARGE_LOSS_EXIT_CODE in data/fetch.py
             if [[ $code == 3 ]]; then echo "large_loss=$RELEASE" >> "$GITHUB_OUTPUT"; fi
             exit "$code"
           }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: data
+          path: public/data/
 
-      - name: Build and test
-        if: steps.decision.outputs.answer == 'build'
-        run: |
-          npm run check
-          npm test
-          uv run pytest
-          npm run test:component
+  checks:
+    needs: [decision, data]
+    if: needs.decision.outputs.answer == 'build'
+    uses: ./.github/workflows/checks.yml
+    with:
+      commit: ${{ needs.decision.outputs.commit }}
+    secrets: inherit
 
-      - name: Upload the tested build
-        id: upload
-        if: steps.decision.outputs.answer == 'build'
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
-        run: bash scripts/upload.sh
-
-      - name: Test the uploaded build
-        if: steps.decision.outputs.answer == 'build'
-        env:
-          SITE_URL: ${{ steps.upload.outputs.url }}
-        run: |
-          npm run test:smoke
-          npm run test:e2e
-
+  switch:
+    needs: [decision, data, checks]
+    # Without `!cancelled()`, GitHub would skip the job whenever `checks` is skipped. The same holds in `e2e` and `look`.
+    if: ${{ !cancelled() && needs.data.result == 'success' && (needs.checks.result == 'success' || needs.decision.outputs.answer == 'switch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *node
+      - *packages
       - name: Put the version online
-        id: switch
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          VERSION: ${{ steps.decision.outputs.version || steps.upload.outputs.version }}
-        run: npx wrangler versions deploy "$VERSION@100%" -y
-
-      - name: Wait until the site shows it
-        env:
-          # A release that came out after the decision is in the build already.
-          RELEASE: ${{ steps.upload.outputs.release || steps.decision.outputs.release }}
+          BEFORE: ${{ needs.decision.outputs.before }}
+          VERSION: ${{ needs.decision.outputs.version || needs.checks.outputs.version }}
         run: |
-          tree=$(git rev-parse 'HEAD^{tree}')
-          # Seconds in which every answer must show the new version. A margin: after a switch we measured old answers
-          # for at least 27 seconds. Cloudflare's documentation says "up to a few seconds", and that neither a fixed wait
-          # nor a test from one location proves that every location has the change.
-          unbroken=60
-          shows_new() {
-            # One curl for each address, so that each asks over a new connection.
-            for page in it/ fr/noms-et-origines/ en/credits/; do
-              [[ "$(curl --silent --show-error --max-time 10 "https://histoire.vda.it/$page")" == \
-                *"content=\"$tree\""* ]] || return
-            done
-            # The version before can have the same files with an older release.
-            [[ "$(curl --silent --show-error --max-time 10 https://histoire.vda.it/data/release.json | jq -r .release)" == \
-              "$RELEASE" ]]
-          }
-          old=$(date +%s)
-          end=$((old + 300))
-          while now=$(date +%s) && ((now < end)); do
-            shows_new || old=$(date +%s)
-            ((now - old < unbroken)) || exit 0
-            sleep 5
-          done
-          echo '::error::https://histoire.vda.it does not show the new version.'
-          exit 1
-
+          online=$(npx wrangler deployments status --json | jq -r '.versions[0].version_id')
+          if [[ "$online" != "$BEFORE" ]]; then
+            echo '::error::Another version went online after the decision of this run. Use "Re-run all jobs".'
+            exit 1
+          fi
+          npx wrangler versions deploy "$VERSION@100%" -y --message "$GITHUB_RUN_ID"
+      # A margin: after a switch we measured old answers for at least 27 seconds. Cloudflare's documentation says "up to
+      # a few seconds", and that neither a fixed wait nor a test from one location proves that every location has the change.
+      - name: Wait until the site shows nothing else for a minute
+        run: bash scripts/wait-for-site.sh 60
+        env:
+          RELEASE: ${{ needs.decision.outputs.release }}
       - run: npm run test:smoke
         env:
           SITE_URL: https://histoire.vda.it
 
+  e2e:
+    needs: [decision, switch]
+    if: ${{ !cancelled() && needs.switch.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - *checkout
+      - *node
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: data
+          path: public/data/
+      # After `go-back`, "Re-run failed jobs" would test the version before and turn green.
+      - &same-version
+        name: Check that the site still shows this version
+        run: bash scripts/wait-for-site.sh
+        env:
+          RELEASE: ${{ needs.decision.outputs.release }}
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/${{ strategy.job-total }}
+        env:
+          SITE_URL: https://histoire.vda.it
+
+  look:
+    needs: [decision, e2e]
+    if: ${{ !cancelled() && needs.e2e.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To sign in to Claude as this workflow. GitHub gives it to a whole job, never to one step.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.decision.outputs.commit }}
+          # All commits: the files of the version before can be several merges old.
+          fetch-depth: 0
+      - *node
+      - *packages
+      - run: npx playwright install --with-deps chromium
+      - *same-version
+      # A fault that two looks report or a page that does not open makes it red; a spent limit or a service that fails does not.
+      - name: Let Claude look at the changed pages
+        run: node scripts/inspect.ts
+        env:
+          SITE_URL: https://histoire.vda.it
+          TREE_BEFORE: ${{ needs.decision.outputs.tree_before }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+
+  tested:
+    needs: [switch, look]
+    if: always() && needs.switch.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Check that every job and every part passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # `look` runs only after `switch` and `e2e` passed.
+          [[ "${{ needs.look.result }}" == success ]]
+          # As in pull-request.yml: GitHub can count a job as passed although one of its parts never got a machine.
+          # Of the jobs left out, the first two may be skipped, and the others have not ended.
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq \
+            '[.jobs[] | select(.name | IN("checks", "ask-about-loss", "tested", "go-back") | not).conclusion] | length > 0 and all(. == "success")')" == true ]]
+
+  go-back:
+    needs: [decision, switch, tested]
+    # Also after a failed switch, which can have changed the site before it failed.
+    # Not `failure() || cancelled()`, which may both be false for a job whose time is up.
+    if: always() && needs.switch.result != 'skipped' && needs.tested.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *node
+      - *packages
       - name: Go back to the version before
-        # Also after a failed switch, which can have changed the site before it failed.
-        if: (failure() || cancelled()) && steps.switch.outcome != 'skipped'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          BEFORE: ${{ steps.decision.outputs.before }}
+          BEFORE: ${{ needs.decision.outputs.before }}
         run: |
           # Wrangler gives up at the first error, and Cloudflare can be in trouble just now.
           for _ in {1..5}; do
-            npx wrangler rollback "$BEFORE" && exit
+            if switched_by=$(npx wrangler deployments status --json | jq -er '.annotations["workers/message"] // ""'); then
+              # The switch changed nothing, or the site has moved on since: a later run can have put the same version online.
+              [[ "$switched_by" == "$GITHUB_RUN_ID" ]] || exit 0
+              npx wrangler rollback "$BEFORE" && exit
+            fi
             sleep 10
           done
           exit 1
 
   # A job of its own, so that the right to write never meets the key to Cloudflare or the code of installed packages.
   ask-about-loss:
-    needs: live
-    if: failure() && needs.live.outputs.large_loss != ''
+    needs: data
+    if: failure() && needs.data.outputs.large_loss != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -165,5 +255,5 @@ jobs:
       - name: Open a pull request with the missing names
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE: ${{ needs.live.outputs.large_loss }}
+          RELEASE: ${{ needs.data.outputs.large_loss }}
         run: node scripts/large-loss.ts
