@@ -81,6 +81,13 @@ const licensed: {
     licence: { label: 'Licence Ouverte 2.0', address: 'https://github.com/etalab/licence-ouverte/blob/master/LO.md' },
   },
   {
+    name: 'HYG Database v4.4 by David Nash (astronexus)',
+    source: 'https://codeberg.org/astronexus/hyg',
+    use: 'stars',
+    licence: bySa,
+    change: 'stars',
+  },
+  {
     name: 'Geologica',
     source: 'https://github.com/googlefonts/geologica',
     use: 'font',

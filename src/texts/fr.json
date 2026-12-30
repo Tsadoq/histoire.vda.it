@@ -17,8 +17,8 @@
         "button": "Ouvrir la carte"
       },
       "time": {
-        "title": "L’heure à Aoste",
-        "text": "Déplacez le soleil sur les sommets d’Aoste pour voir l’heure.",
+        "title": "L’heure sur les montagnes",
+        "text": "Choisissez parmi 5 lieux et suivez le soleil sur les sommets nommés d’après une heure.",
         "button": "Essayer"
       },
       "blankMap": {
@@ -173,6 +173,140 @@
       "height": "{height} m d’altitude",
       "approximate": "La position est approximative : le profil peut différer de la pente réelle.",
       "outside": "Ce lieu n’est pas dans le modèle de terrain : le profil n’est pas disponible."
+    }
+  },
+  "hours": {
+    "title": "L’heure sur les montagnes",
+    "scene": "Le soleil au-dessus des montagnes",
+    "leftOut": "Le disque du soleil est dessiné plus grand qu’en réalité. La lune, les nuages, les arbres et les maisons manquent.",
+    "hourWords": {
+      "10": {
+        "name": "10 heures",
+        "at": "à 10 heures",
+        "itIs": "Il est 10 heures"
+      },
+      "11": {
+        "name": "11 heures",
+        "at": "à 11 heures",
+        "itIs": "Il est 11 heures"
+      },
+      "12": {
+        "name": "midi",
+        "at": "à midi",
+        "itIs": "Il est midi"
+      },
+      "14": {
+        "name": "2 h de l’après-midi",
+        "at": "à 2 heures de l’après-midi",
+        "itIs": "Il est 2 heures de l’après-midi"
+      },
+      "15": {
+        "name": "3 h de l’après-midi",
+        "at": "à 3 heures de l’après-midi",
+        "itIs": "Il est 3 heures de l’après-midi"
+      }
+    },
+    "peaksInSentence": {
+      "vda-01160": "le Mont Emilius",
+      "vda-00156": "la Becca di Nona",
+      "vda-00124": "le Barbeston",
+      "vda-00174": "la Grivola",
+      "vda-01152": "le Mont de Nona"
+    },
+    "view": {
+      "label": "Les montagnes en proportions réelles. Faites glisser ou utilisez les flèches pour tourner le regard.",
+      "east": "Regarder plus à l’est",
+      "west": "Regarder plus à l’ouest",
+      "backToSun": "Revenir au soleil",
+      "underName": "{hour}, {height} m",
+      "compass": {
+        "northEast": "nord-est",
+        "east": "est",
+        "southEast": "sud-est",
+        "south": "sud",
+        "southWest": "sud-ouest",
+        "west": "ouest",
+        "northWest": "nord-ouest"
+      }
+    },
+    "places": {
+      "label": "D’où vous regardez",
+      "names": {
+        "aosta": "Aoste",
+        "chatillon": "Châtillon",
+        "saint-vincent": "Saint-Vincent",
+        "saint-pierre": "Saint-Pierre",
+        "pallusieux": "Pallusieux"
+      },
+      "failed": "Les montagnes n’ont pas pu se charger. Vérifiez votre connexion.",
+      "tryAgain": "Réessayer"
+    },
+    "times": {
+      "clock": "horloge",
+      "sun": "heure solaire",
+      "abovePeak": "Le soleil surplombe {peak}.",
+      "behindPeak": "Le soleil passe derrière {peak}.",
+      "asNamed": "{itIs}, comme le dit le nom.",
+      "night": "Il fait nuit.",
+      "beforeSunrise": "Le soleil n’est pas encore levé.",
+      "afterSunset": "Le soleil est couché.",
+      "onPlace": "Le soleil éclaire ce lieu.",
+      "behindMountain": "Le soleil est derrière la montagne.",
+      "light": "Soleil de {from} à {to}.",
+      "lightWithGaps": "Soleil de {from} à {to}, par intervalles.",
+      "noLight": "Ce jour-là, le soleil n’arrive pas ici."
+    },
+    "hourPeaks": {
+      "label": "Aller au moment où le soleil est aligné avec le sommet",
+      "name": "Nom : {hour}.",
+      "sun": "Soleil : {time}.",
+      "sunBehind": "Soleil : {time}, derrière."
+    },
+    "days": {
+      "label": "Jour",
+      "december": "Décembre",
+      "equinox": "Équinoxe",
+      "june": "Juin",
+      "other": "Un autre jour"
+    },
+    "slider": {
+      "label": "Heure de la journée",
+      "value": "{clock}, heure solaire {sun}"
+    },
+    "play": {
+      "start": "Lancer",
+      "stop": "Arrêter",
+      "step": "Avancer d’une heure"
+    },
+    "note": {
+      "close": "Fermer",
+      "goOn": "Continuer",
+      "exact": "Ce jour-là, le nom est exact : le soleil passe au-dessus du sommet {at}, heure solaire.",
+      "above": "Ce jour-là, le soleil y passe à {time}, heure solaire.",
+      "behind": "Ce jour-là, le soleil y passe à {time}, heure solaire, caché derrière la montagne.",
+      "card": "La fiche dans Noms et origines"
+    },
+    "notes": {
+      "aosta": {
+        "vda-01160": "Autrefois, le Mont Emilius s’appelait Pic de Dix Heures, car il marquait dix heures vu d’Aoste. Il reçut ensuite son nom actuel en l’honneur d’Émilie Argentier, la première femme à l’avoir gravi, en 1839.",
+        "vda-00156": "À Aoste, la Becca di Nona portait aussi le nom de Pic de Onze Heures. Ce nom renvoyait à onze heures, l’heure que ce sommet marquait pour qui regardait depuis la ville."
+      },
+      "chatillon": {
+        "vda-00124": "À Châtillon, le Barbeston s’appelait Pointe de Douze Heures, car il y marquait midi. Vu de Saint-Vincent, le même sommet indiquait deux heures de l’après-midi et portait le nom de Pointe de Deux Heures."
+      },
+      "saint-vincent": {
+        "vda-00124": "À Saint-Vincent, on appelait le Barbeston Pointe de Deux Heures, le sommet qui marquait deux heures de l’après-midi. L’heure d’une montagne dépend de l’endroit d’où l’on regarde : à Châtillon, le Barbeston portait le nom de Pointe de Douze Heures."
+      },
+      "saint-pierre": {
+        "vda-00174": "À Saint-Pierre, la Grivola est aussi appelée Becca de None. « None » est « nona », l’ancienne neuvième heure, qui dans ce nom signifie midi. Vu de Saint-Pierre, le sommet se dresse au sud, d’où ce nom."
+      },
+      "pallusieux": {
+        "vda-01152": "Dans le nom Mont de Nona, « nona » désigne l’ancienne neuvième heure, vers trois heures de l’après-midi. Le sommet marquait probablement cette heure pour les habitants de Pallusieux."
+      }
+    },
+    "today": {
+      "button": "Aujourd’hui",
+      "wayOut": "Voir le soleil aligné avec {peak}"
     }
   },
   "themes": {
@@ -365,13 +499,13 @@
     "licence": "Licence",
     "termsOfUse": "Conditions d’utilisation",
     "modified": "Données modifiées",
-    "namesFile": "La carte utilise une version réduite de ces données, dans laquelle les altitudes ont été ajoutées et les noms issus du même mot regroupés. Les fichiers de cette version sont eux aussi sous licence ODbL, par exemple {file}",
+    "namesFile": "La carte utilise une version réduite de ces données, dans laquelle les altitudes ont été ajoutées et les noms issus du même mot regroupés. Les fichiers de cette version (par exemple {file}) et ceux de la page « L’heure sur les montagnes », extraits des données d’origine, sont eux aussi sous licence ODbL.",
     "corrections": "Pour signaler une erreur, écrivez à {email}.",
     "uses": {
-      "placeNames": "Noms, explications et positions des lieux",
+      "placeNames": "Noms, explications et positions des lieux ; pour « L’heure sur les montagnes », noms et positions des sommets sur les profils, positions des cinq lieux et données des notes sur les sommets",
       "openStreetMap": "Positions des lieux et des châteaux",
       "igmSintesi": "Positions des lieux",
-      "terrain": "Relief de la page d’accueil et de la carte",
+      "terrain": "Relief de la page d’accueil et de la carte ; pour « L’heure sur les montagnes », profils des montagnes, angles et altitudes des sommets, sol et lumière du vol d’ouverture",
       "regionOpenData": "Noms de lieux, cours d’eau, lacs, glaciers et pâturages",
       "igmToponyms": "Noms et positions",
       "geoNames": "Noms et positions",
@@ -381,19 +515,21 @@
       "henry": "Quelques explications, réécrites à partir du livre de 1929",
       "citedWorks": "Ouvrages qui expliquent les noms : chaque fiche cite le sien",
       "webPages": "Quelques positions, tirées de pages web : Aosta Valley Place Names cite chaque page",
+      "stars": "Étoiles du ciel nocturne sur la page « L’heure sur les montagnes »",
       "font": "Police de caractères du site",
       "legends": "Noms et communes de 19 légendes de la page d’accueil",
       "devilsBridge": "Commune de la légende « Le pont du diable » sur la page d’accueil"
     },
     "changes": {
-      "terrain": "Altitudes ramenées à une grille moins fine, relief exagéré ; rivière, vallées, voie romaine et lignes de vue calculées",
+      "terrain": "Altitudes ramenées à une grille moins fine, relief exagéré ; rivière, vallées, voie romaine, lignes de vue, profils, angles et lumières calculés",
       "placeData": "Données associées aux noms ; points choisis et étendues calculées quand c’était possible",
-      "summits": "Quatre sommets choisis ; positions converties dans les unités de la carte"
+      "summits": "Quatre sommets choisis ; positions converties dans les unités de la carte",
+      "stars": "Étoiles filtrées jusqu’à la magnitude 4,6 et au-dessus de -46 degrés de déclinaison ; composantes fusionnées, positions arrondies à 0,1 degré et autres colonnes supprimées"
     },
     "ownWork": {
       "licence": "Le code, les textes et le design de ce site peuvent être utilisés à des fins non commerciales sous la licence {licence}.",
       "commercial": "L’utilisation commerciale nécessite un accord : écrivez à {email}.",
-      "notCovered": "Cela ne couvre pas les noms de lieux et leurs explications, les positions, le relief ni la police de caractères : ils conservent les licences indiquées ci-dessus."
+      "notCovered": "Cela ne couvre pas les noms de lieux et leurs explications, les positions, le relief, le fichier des positions des étoiles ni la police de caractères : ils conservent les licences indiquées ci-dessus."
     }
   },
   "notFound": {
