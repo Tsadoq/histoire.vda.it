@@ -18,3 +18,16 @@ iPhone 17, latest iOS version, Safari, 2026-12-29.
 | Open a name, then "Profilo", and move the slider | ok |
 | Open the list over an open card: the card behind it is blurred | ok |
 | VoiceOver, on the iPhone and on the Mac | not tried |
+
+## The flight from the home page
+
+Tried on a test build, before the flight was part of the site.
+
+iPhone 17 Pro Max, latest iOS version, Safari, 2026-12-30.
+
+| Trial | Result |
+| --- | --- |
+| Start the flight five times: no stutter, no jump at the start or at the landing, the ground sharp enough, no mountain too high at first, no cut edges, no empty floor | ok |
+| Tap while the valley grows and during the flight: the finished page is there at once | ok |
+| Go back: the same scene of the home page is there | ok |
+| Leave Safari for a minute and return | ok |
