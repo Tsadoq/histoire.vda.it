@@ -297,11 +297,12 @@ const test = base.extend<{
   },
 });
 
-test.describe.configure({ timeout: 60_000 });
+// One test runs the script four times, one after the other: they share the folder of the checkout.
+test.describe.configure({ timeout: 180_000 });
 test.afterAll(removeCheckout);
 
 const credits: (editor: Editor) => void = ({ reword }) => reword('credits.intro');
-// Short pages, for the tests in which only the answer matters.
+// Short pages, for the steps in which only the answer matters.
 const notFound: (editor: Editor) => void = ({ reword }) => reword('notFound.text');
 const noFaults: Service = (_, answer) => answer(() => undefined);
 
@@ -309,49 +310,50 @@ const noFaults: Service = (_, answer) => answer(() => undefined);
 const notice = (text = '') => new RegExp(`^::(notice|warning)\\b.*${text}`, 'm');
 const failure = (text = '') => new RegExp(`^::error\\b.*${text}`, 'm');
 
-test('a fault that both looks report fails the change, and the message says where and what', async ({ inspect }) => {
-  const { status, printed } = await inspect(credits, (_, answer) =>
-    answer(({ page, place }) => (page === 'it/credits/' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
-  );
+test('the inspection fails a change for a confirmed fault or a dead page, and else passes with a notice', async ({ inspect }) => {
+  await test.step('a fault that both looks report fails the change, and the message says where and what', async () => {
+    const { status, printed } = await inspect(credits, (_, answer) =>
+      answer(({ page, place }) => (page === 'it/credits/' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
+    );
 
-  expect({ status, printed }).toEqual({ status: 1, printed: expect.stringMatching(failure('/it/credits/')) });
-  expect(printed).toMatch(failure('The title is cut off\\.'));
+    expect.soft({ status, printed }).toEqual({ status: 1, printed: expect.stringMatching(failure('/it/credits/')) });
+    expect.soft(printed).toMatch(failure('The title is cut off\\.'));
+  });
+
+  await test.step('what the second look does not confirm passes with a notice, also another kind or the same kind elsewhere', async () => {
+    const { status, printed, seen } = await inspect(credits, (_, answer) =>
+      answer(({ page, place, look }) => {
+        if (place !== 0) return;
+        // GitHub reads each line on its own, so the second one must not become a message of the run.
+        if (look === 1 && page === 'it/credits/') return { kind: 0, description: 'The title is cut off.\n::error::So is the text.' };
+        if (look === 1 && page === 'fr/credits/') return { kind: 1, description: 'The menu lies on the title.' };
+        if (look === 2 && page === 'it/credits/') return { kind: 1, description: 'The links lie on the text.' };
+      }),
+    );
+
+    expect.soft({ status, printed }).toEqual({ status: 0, printed: expect.not.stringMatching(failure()) });
+    for (const doubtful of ['The title is cut off', 'The menu lies on the title', 'The links lie on the text']) {
+      expect.soft(printed).toMatch(notice(doubtful));
+    }
+    // Only the suspicious pictures are looked at, and paid, again.
+    expect.soft(seen.filter(({ look }) => look > 1)).toMatchObject([
+      { page: 'it/credits/', place: 0, look: 2 },
+      { page: 'fr/credits/', place: 0, look: 2 },
+    ]);
+  });
+
+  await test.step('a spent monthly limit does not block the change, and the notice says when it ends', async () => {
+    const { status, printed } = await inspect(notFound, () => spentLimit);
+
+    expect.soft({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('2027-01-01')) });
+    expect.soft(printed).not.toMatch(failure());
+  });
+
+  // Not the service failed but the tested build, and nobody has seen the page.
+  await test.step('a page that does not open fails the change, and the message says which', async () => {
+    const { status, printed, requests } = await inspect(notFound, noFaults, { SITE_URL: 'http://127.0.0.1:1' });
+
+    expect.soft({ status, requests }).toEqual({ status: 1, requests: 0 });
+    expect.soft(printed).toMatch(/127\.0\.0\.1:1\/\w\w\/404/);
+  });
 });
-
-test('what the second look does not confirm passes with a notice, also another kind or the same kind elsewhere', async ({ inspect }) => {
-  const { status, printed, seen } = await inspect(credits, (_, answer) =>
-    answer(({ page, place, look }) => {
-      if (place !== 0) return;
-      // GitHub reads each line on its own, so the second one must not become a message of the run.
-      if (look === 1 && page === 'it/credits/') return { kind: 0, description: 'The title is cut off.\n::error::So is the text.' };
-      if (look === 1 && page === 'fr/credits/') return { kind: 1, description: 'The menu lies on the title.' };
-      if (look === 2 && page === 'it/credits/') return { kind: 1, description: 'The links lie on the text.' };
-    }),
-  );
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.not.stringMatching(failure()) });
-  for (const doubtful of ['The title is cut off', 'The menu lies on the title', 'The links lie on the text']) {
-    expect(printed).toMatch(notice(doubtful));
-  }
-  // Only the suspicious pictures are looked at, and paid, again.
-  expect(seen.filter(({ look }) => look > 1)).toMatchObject([
-    { page: 'it/credits/', place: 0, look: 2 },
-    { page: 'fr/credits/', place: 0, look: 2 },
-  ]);
-});
-
-test('a spent monthly limit does not block the change, and the notice says when it ends', async ({ inspect }) => {
-  const { status, printed } = await inspect(notFound, () => spentLimit);
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('2027-01-01')) });
-  expect(printed).not.toMatch(failure());
-});
-
-// Not the service failed but the tested build, and nobody has seen the page.
-test('a page that does not open fails the change, and the message says which', async ({ inspect }) => {
-  const { status, printed, requests } = await inspect(notFound, noFaults, { SITE_URL: 'http://127.0.0.1:1' });
-
-  expect({ status, requests }).toEqual({ status: 1, requests: 0 });
-  expect(printed).toMatch(/127\.0\.0\.1:1\/\w\w\/404/);
-});
-

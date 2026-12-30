@@ -15,30 +15,28 @@ async function maxAge(request: APIRequestContext, path: string) {
   return Number(/max-age=(\d+)/.exec(response.headers()['cache-control'] ?? '')?.[1]);
 }
 
-test('/ leads to the language that the browser prefers, and an address with a language stays', async ({ request }) => {
+test('/ and /xyz/ answer in the language that the browser prefers, and an address with a language stays', async ({ request }) => {
   const response = await request.get('/', { headers: { 'Accept-Language': 'fr-CH,it;q=0.8' }, maxRedirects: 0 });
 
-  expect(response.status()).toBe(302);
-  expect(new URL(response.headers()['location']!, response.url()).pathname).toBe('/fr/');
-  expect(response.headers()['cache-control']).toBe('no-store');
+  expect.soft(response.status()).toBe(302);
+  expect.soft(new URL(response.headers()['location']!, response.url()).pathname).toBe('/fr/');
+  expect.soft(response.headers()['cache-control']).toBe('no-store');
 
   for (const [path, status] of [['/fr/', 200], ['/fr/xyz/', 404]] as const) {
     const stays = await request.get(path, { headers: { 'Accept-Language': 'it' }, maxRedirects: 0 });
-    expect(stays.status(), path).toBe(status);
-    expect(await stays.text(), path).toContain('<html lang="fr"');
+    expect.soft(stays.status(), path).toBe(status);
+    expect.soft(await stays.text(), path).toContain('<html lang="fr"');
   }
-});
 
-test('/xyz/ gets the 404 page in the language that the browser prefers', async ({ request }) => {
-  const response = await request.get('/xyz/', {
+  const unknown = await request.get('/xyz/', {
     // The second as a browser sends it when it opens a page: Cloudflare may treat such a request differently.
     headers: { 'Accept-Language': 'fr-CH,it;q=0.8', 'Sec-Fetch-Mode': 'navigate' },
     maxRedirects: 0,
   });
 
-  expect(response.status()).toBe(404);
-  expect(response.headers()['content-type']).toContain('text/html');
-  const text = await response.text();
+  expect(unknown.status()).toBe(404);
+  expect(unknown.headers()['content-type']).toContain('text/html');
+  const text = await unknown.text();
   expect(text).toContain('<html lang="fr"');
   expect(text).toContain(fr.notFound.text);
 });

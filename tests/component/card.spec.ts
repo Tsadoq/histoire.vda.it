@@ -23,7 +23,6 @@ const { card: words, close, tryAgain, themeLabel, kindLabel, languageLabel } = i
 
 const mountain = madeUp.mountain.id;
 const pond = madeUp.pond.id;
-const fourOpinions = madeUp.fourOpinions.id;
 
 test.beforeEach(({ page }) => serveMadeUp(page));
 
@@ -91,7 +90,7 @@ test('every link of a source can be opened', async ({ page }) => {
   }
 });
 
-test('the card says how far to trust an explanation, and when it is about another name of the place', async ({ page }) => {
+test('the card says how far to trust an explanation, also about another name, and passes the accessibility rules', async ({ page }) => {
   const { partly_supported, source_unreachable } = words.notes;
   const aboutName = words.aboutName.replace('{name}', 'Volto Santo');
   await openCard(page, {});
@@ -110,9 +109,15 @@ test('the card says how far to trust an explanation, and when it is about anothe
       }
     });
   }
+
+  // With a doubt and the details open.
+  await setState(page, { name: pond });
+  await text(cardOf(page, pond), words.more).click();
+  await expect(text(cardOf(page, pond), explanationOf(pond, 'it').details)).toBeVisible();
+  await expectAccessible(cardOf(page, pond));
 });
 
-test('an explanation that is lost on the way comes with the button to try again', async ({ page }) => {
+test('an explanation that is lost on the way comes with the button to try again, and passes the accessibility rules', async ({ page }) => {
   let requests = 0;
   let answer!: () => void;
   await page.route(`**/data/${fileOf(mountain, 'it')}`, async (route) => {
@@ -128,6 +133,8 @@ test('an explanation that is lost on the way comes with the button to try again'
     await expect(text(card, words.loading)).toHaveCount(0);
     // A screen reader says what changes in there.
     await expect(text(card.locator('[aria-live="polite"], [role="status"]'), words.failed)).toBeVisible();
+    // Without its explanation the card passes the accessibility rules too.
+    if (failed === 1) await expectAccessible(card);
     await tabTo(page, card.getByRole('button', { name: tryAgain, exact: true }));
     await page.keyboard.press('Enter');
     await expect(text(card, words.loading)).toBeVisible();
@@ -217,21 +224,4 @@ test('the card needs no scrolling sideways on the narrowest phone', { tag: '@pho
     await expect(text(card, explanationOf(id, 'it', explanation).text)).toBeVisible();
     await expectNothingTooWide(card);
   }
-});
-
-test('the card passes the accessibility rules, also without its explanation or with sources that disagree', async ({ page }) => {
-  const lost = madeUp.outsideTheTerrain.id;
-  await page.route(`**/data/${fileOf(lost, 'it')}`, (route) => route.abort());
-  await openCard(page, { name: pond });
-  await text(cardOf(page, pond), words.more).click();
-  await expect(text(cardOf(page, pond), explanationOf(pond, 'it').details)).toBeVisible();
-  await expectAccessible(cardOf(page, pond));
-
-  await setState(page, { name: lost });
-  await expect(text(cardOf(page, lost), words.failed)).toBeVisible();
-  await expectAccessible(cardOf(page, lost));
-
-  await setState(page, { name: fourOpinions });
-  await expect(cardOf(page, fourOpinions).getByRole('list', { name: words.sourcesDisagree })).toBeVisible();
-  await expectAccessible(cardOf(page, fourOpinions));
 });

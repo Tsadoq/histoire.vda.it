@@ -252,7 +252,7 @@ export async function expectAccessible(card: Locator) {
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'cat.aria', 'cat.name-role-value'])
     .analyze();
   const notJudged = incomplete.filter(({ id }) => id === 'color-contrast');
-  expect([...violations, ...notJudged].flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`))).toEqual([]);
+  expect.soft([...violations, ...notJudged].flatMap(({ id, nodes }) => nodes.map(({ html }) => `${id}: ${html}`))).toEqual([]);
 }
 
 /** The card of a place, which goes by its name. */

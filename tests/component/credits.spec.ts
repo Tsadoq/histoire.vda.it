@@ -116,7 +116,21 @@ const soft = expect.configure({ soft: true, timeout: 500 });
 
 test.beforeEach(({ page }) => page.goto('/it/credits/'));
 
-test('names each source with its use, its link and its licence, or none, and says what was changed', async ({ page }) => {
+test("names each source with its link and licence, or none, and states the licence of the site's own work", async ({ page }) => {
+  // The site's own work: its licence, the limits of that, and the address for commercial use and corrections.
+  const { licence, commercial, notCovered } = credits.ownWork;
+
+  const licenceLine = main(page).getByText(licence.replace('{licence}', 'PolyForm Noncommercial 1.0.0'));
+  await soft(licenceLine).toBeVisible();
+  await soft(licenceLine.locator(to(ownLicence))).toHaveText('PolyForm Noncommercial 1.0.0');
+  await soft(main(page).getByText(notCovered)).toBeVisible();
+
+  for (const text of [commercial, credits.corrections]) {
+    const line = main(page).getByText(text.replace('{email}', mail));
+    await soft(line).toBeVisible();
+    await soft(line.locator(to(`mailto:${mail}`))).toHaveText(mail);
+  }
+
   for (const { name, owner, source, use, licence, change } of licensed) {
     const own = entry(page, name);
     await soft(own.getByRole('link', { name, exact: true }), name).toHaveAttribute('href', source);
@@ -141,20 +155,5 @@ test('names each source with its use, its link and its licence, or none, and say
 
     const links = await own.locator('a').evaluateAll((all) => all.map((link) => link.getAttribute('href')));
     soft(links, use).toEqual(source ? [source] : []);
-  }
-});
-
-test("states the licence of the site's own work, its limits, and the address for commercial use and corrections", async ({ page }) => {
-  const { licence, commercial, notCovered } = credits.ownWork;
-
-  const licenceLine = main(page).getByText(licence.replace('{licence}', 'PolyForm Noncommercial 1.0.0'));
-  await expect(licenceLine).toBeVisible();
-  await expect(licenceLine.locator(to(ownLicence))).toHaveText('PolyForm Noncommercial 1.0.0');
-  await expect(main(page).getByText(notCovered)).toBeVisible();
-
-  for (const text of [commercial, credits.corrections]) {
-    const line = main(page).getByText(text.replace('{email}', mail));
-    await expect(line).toBeVisible();
-    await expect(line.locator(to(`mailto:${mail}`))).toHaveText(mail);
   }
 });
