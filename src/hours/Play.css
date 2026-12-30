@@ -1,0 +1,17 @@
+.play {
+  flex: none;
+  min-width: 104px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .play {
+    min-width: 84px;
+    padding: 0 12px;
+  }
+}
