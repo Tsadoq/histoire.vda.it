@@ -19,10 +19,20 @@ const users: [files: RegExp, pages: string[]][] = [
   [/^src\/(pages\/\[lang\]\/index\.astro$|components\/home\/|styles\/home\.css$)/, ['']],
   [/^src\/pages\/\[lang\]\/credits\//, ['credits/']],
   [/^src\/(pages\/\[lang\]\/noms-et-origines|names|map)\//, ['noms-et-origines/']],
+  [/^src\/(pages\/\[lang\]\/heure-sur-les-montagnes\/|(hours|flight|pictures\/hours)\/|styles\/arrival\.css$)/, ['heure-sur-les-montagnes/']],
+  // The valley on the home page is also the picture from which the flight to the hours starts.
+  [/^src\/components\/Valley\.astro$/, ['', 'heure-sur-les-montagnes/']],
+  [/^src\/styles\/transition\.css$/, ['', 'noms-et-origines/', 'heure-sur-les-montagnes/']],
 ];
 
 /** The same for the groups of texts in `src/texts/*.json`. */
-const textUsers: Record<string, string[]> = { home: ['', 'noms-et-origines/'], names: ['noms-et-origines/'], credits: ['credits/'], notFound: ['404'] };
+const textUsers: Record<string, string[]> = {
+  home: ['', 'noms-et-origines/'],
+  names: ['noms-et-origines/'],
+  hours: ['heure-sur-les-montagnes/'],
+  credits: ['credits/'],
+  notFound: ['404'],
+};
 
 /** The pages that differ between the files `before` and the commit in `folder`, such as `it/credits/`. */
 export function touchedPages(folder: string, before: string): string[] {
@@ -92,7 +102,10 @@ const positionsOf = (page: Page) =>
     return Array.from({ length: count }, (_, place) => (end * place) / (count - 1));
   });
 
-/** Waits until the pictures and the map in the window are drawn, but not for ever: a picture that never comes is a fault to see. */
+/**
+ * Waits until the pictures, the map and the mountains of the hours in the window are drawn, but not for ever: a picture
+ * that never comes is a fault to see.
+ */
 async function settle(page: Page) {
   await page
     .waitForFunction(
@@ -102,9 +115,12 @@ async function settle(page: Page) {
           return width > 0 && bottom > 0 && top < innerHeight;
         });
         const maps = [...document.querySelectorAll('canvas.map')];
+        // The view of the hours gets its buttons in the same step in which it draws.
+        const hours = document.querySelector('.hours');
         return (
           inWindow.every((image) => image.complete) &&
-          maps.every((map) => map.classList.contains('drawn') || document.querySelector('.map-message'))
+          maps.every((map) => map.classList.contains('drawn') || document.querySelector('.map-message')) &&
+          (!hours || hours.querySelector('.turn, .failure p') !== null)
         );
       },
       undefined,
@@ -168,6 +184,7 @@ Report a fault once in each screenshot that shows it, under the kind that fits b
 What the pages are meant to look like:
 - The home page (/it/, /fr/, /en/) shows one scene at a time: a title, a sentence, a button or a note that the page is in preparation, and a relief model of the valley. The model floats on the plain background without a frame. Names, points, lines, question marks and a red sun are drawn on it or beside it on purpose. Lines stop where a mountain hides them or a name lies over them, and the red areas can be in several pieces. In one scene clouds hide most of the valley, and one scene is dark, with light text. At the lower edge there can be a hint to scroll down, with an arrow, and a row of eight short strokes, one of them stronger. The last screenshot shows the end of the page.
 - The names page (/noms-et-origines/) is a 3D map of the valley that fills the screen, with a round or long button at the top left and a line of links at the bottom.
+- The page on the hours (/heure-sur-les-montagnes/) fills the screen: mountains under a sky, names of peaks at thin lines above them, compass points below them, a round arrow button at each side, a title, two large times and a sentence at the top left, and at the bottom a panel with a choice of the town, buttons for peaks and days, a date and a slider, over a line of links. A red sun with a glow stands on a dotted path, which breaks off near the texts, and a red line joins it to one peak; on a phone the sun and that line stand between the two times. On a desktop a note about the peak lies open over the sky. The foot of the mountains fades out, and a name at a side of the screen can be pale.
 - The credits page is a long list of sources. The 404 page says that the page does not exist, with much empty space below.
 
 These are no faults:

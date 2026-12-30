@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { createServer, type IncomingHttpHeaders } from 'node:http';
+import { createServer, get, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { expect, test as base } from '@playwright/test';
@@ -19,6 +19,7 @@ interface Picture {
   width: number;
   height: number;
   content: string;
+  data: Buffer;
   /** 1 when the service sees this very picture for the first time. */
   look: number;
   /** Its place among the pictures of its page that the service has seen, from 0. */
@@ -174,7 +175,7 @@ async function picturesIn(body: any): Promise<Sent[]> {
     if (data.length > 7_500_000 || Math.max(width, height) > largest) throw new Error('image: too large');
     const [, number, page] = /(\d+)[^/]*\/((?:it|fr|en)\/[\w/-]*)/.exec(label) ?? [];
     if (!page) throw new Error('the text before an image does not give its number and then its page, such as /it/credits/');
-    pictures.push({ page, number: Number(number), width, height, content: createHash('sha256').update(data).digest('hex') });
+    pictures.push({ page, number: Number(number), width, height, content: createHash('sha256').update(data).digest('hex'), data });
     // Each picture has a text of its own.
     label = '';
   }
@@ -304,13 +305,40 @@ test.afterAll(removeCheckout);
 const credits: (editor: Editor) => void = ({ reword }) => reword('credits.intro');
 // Short pages, for the steps in which only the answer matters.
 const notFound: (editor: Editor) => void = ({ reword }) => reword('notFound.text');
+const hours: (editor: Editor) => void = ({ reword }) => reword('hours.title');
 const noFaults: Service = (_, answer) => answer(() => undefined);
+
+/** The site at `address`, where the data of the place with which the hours open comes late. */
+async function withLatePlace(address: string) {
+  const server = createServer((request, response) => {
+    const pass = () =>
+      get(new URL(request.url!, address), { headers: { ...request.headers, host: new URL(address).host } }, (answer) => {
+        response.writeHead(answer.statusCode!, answer.headers);
+        answer.pipe(response);
+      });
+    setTimeout(pass, request.url === '/data/hours/aosta.json' ? 5000 : 0);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return {
+    address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () => void (server.closeAllConnections(), server.close()),
+  };
+}
+
+/** How much the grey varies across the middle of a picture: 0 on the empty sky of a page without its mountains. */
+async function varietyInMiddle({ data, width, height }: Picture) {
+  const middle = { left: 0, top: Math.round(height * 0.55), width, height: Math.round(height * 0.1) };
+  // Through a new picture: `stats` alone would measure the whole one.
+  const cut = await sharp(data).extract(middle).greyscale().png().toBuffer();
+  return (await sharp(cut).stats()).channels[0]!.stdev;
+}
 
 /** A line that GitHub shows on the page of the run, and that does not make it red. */
 const notice = (text = '') => new RegExp(`^::(notice|warning)\\b.*${text}`, 'm');
 const failure = (text = '') => new RegExp(`^::error\\b.*${text}`, 'm');
 
-test('the inspection fails a change for a confirmed fault or a dead page, and else passes with a notice', async ({ inspect }) => {
+test('the inspection fails a change for a confirmed fault or a dead page, and else passes with a notice', async ({ inspect, baseURL }) => {
   await test.step('a fault that both looks report fails the change, and the message says where and what', async () => {
     const { status, printed } = await inspect(credits, (_, answer) =>
       answer(({ page, place }) => (page === 'it/credits/' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
@@ -355,5 +383,20 @@ test('the inspection fails a change for a confirmed fault or a dead page, and el
 
     expect.soft({ status, requests }).toEqual({ status: 1, requests: 0 });
     expect.soft(printed).toMatch(/127\.0\.0\.1:1\/\w\w\/404/);
+  });
+
+  // The data comes after all that the page itself loads. An empty sky would count as a fault and take the site back.
+  await test.step('a page of the hours is photographed with its mountains, also when its place comes late', async () => {
+    const site = await withLatePlace(baseURL!);
+    const { status, seen } = await inspect(hours, noFaults, { SITE_URL: site.address });
+    site.close();
+
+    expect.soft(status).toBe(0);
+    const pictures = seen.filter(({ page }) => page.endsWith('/heure-sur-les-montagnes/'));
+    // On two screens in three languages.
+    expect.soft(pictures).toHaveLength(6);
+    for (const picture of pictures) {
+      expect.soft(await varietyInMiddle(picture), `${picture.page}, ${picture.width} wide`).toBeGreaterThan(5);
+    }
   });
 });
