@@ -34,24 +34,24 @@ iPhone 17 Pro Max, latest iOS version, Safari, 2026-12-30.
 
 ## The finished page of the hours
 
-To be tried on the test address of the pull request, before the page goes live.
+Tried on a test build, before the page was part of the site.
 
-Phone, iOS version, browser and date:
+iPhone 17 Pro Max, latest iOS version, Safari, 2026-12-30.
 
 | Trial | Result |
 | --- | --- |
-| Start the flight from the home page: no stutter, no jump at the start or at the landing, then the finished page | |
-| Start the flight and tap at once, before the view flies down; go back, start it again and tap during the flight: each time the finished page is there at once | |
-| Choose each of the five places: its mountains and the names of its peaks show | |
-| Move the slider: the sun follows its path, and the two times follow the finger | |
-| Play the day: the sun stops at each peak named after an hour, the note opens and closes, and the day goes on | |
-| Tap a peak named after an hour: the sun moves over it, and the note leads to the card of the name | |
-| Zoom in on the mountains with two fingers: they turn at most a little before the zoom starts | |
-| Close a note with VoiceOver: it goes on at the button of the peak or at the one that plays the day, not at the top of the page | |
-| After dark, “today”: the sky has its stars, and the button leads to the sun over the peak | |
-| Read the page in Italian, French and English: no text is cut or lies on another | |
-| Scroll the home page until Safari's bars are small, then start the flight: no jump when the bars come back | |
-| One flight in low power mode: the ground is still sharp enough at the landing | |
-| Choose a day with the date wheel: the day shows (note whether Safari zooms in on the field) | |
-| Turn the phone during the flight: the finished page is there at once | |
-| In Safari on the Mac, type a day and leave the field: the day shows | |
+| Start the flight from the home page: no stutter, no jump at the start or at the landing, then the finished page | ok |
+| Start the flight and tap at once, before the view flies down; go back, start it again and tap during the flight: each time the finished page is there at once | ok |
+| Choose each of the five places: its mountains and the names of its peaks show | ok |
+| Move the slider: the sun follows its path, and the two times follow the finger | ok |
+| Play the day: the sun stops at each peak named after an hour, the note opens and closes, and the day goes on | ok |
+| Tap a peak named after an hour: the sun moves over it, and the note leads to the card of the name | ok |
+| Zoom in on the mountains with two fingers: they turn at most a little before the zoom starts | ok |
+| Close a note with VoiceOver: it goes on at the button of the peak or at the one that plays the day, not at the top of the page | ok |
+| After dark, “today”: the sky has its stars, and the button leads to the sun over the peak | ok |
+| Read the page in Italian, French and English: no text is cut or lies on another | ok |
+| Scroll the home page until Safari's bars are small, then start the flight: no jump when the bars come back | ok |
+| One flight in low power mode: the ground is still sharp enough at the landing | ok |
+| Choose a day with the date wheel: the day shows | ok |
+| Turn the phone during the flight: the finished page is there at once | ok |
+| In Safari on the Mac, type a day and leave the field: the day shows | ok |
