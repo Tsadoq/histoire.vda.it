@@ -28,7 +28,10 @@ const address = (language: Language) => new URL(`/${language}/${path}`, Astro.si
 
 <!doctype html>
 {/* Only what has the same name on both pages changes into the other, so nothing moves when the language changes. */}
-<html lang={lang} style={`view-transition-name: page-${lang}; --valley: valley-${lang}; --cover: cover-${lang}`}>
+<html
+  lang={lang}
+  style={`view-transition-name: page-${lang}; --valley: valley-${lang}; --cover: cover-${lang}; --hours: hours-${lang}; --hours-cover: hours-cover-${lang}`}
+>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

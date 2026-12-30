@@ -1,0 +1,96 @@
+/* The way from the home page: the start picture, the flight over it, and the page. `arrive` sets the classes of the root. */
+#start,
+canvas.flight,
+.shield {
+  display: none;
+  position: absolute;
+  inset: 0;
+}
+
+:is(.flying, .landing) :is(#start, canvas.flight),
+:is(.flying, .landing, .cut) .shield {
+  display: block;
+}
+
+canvas.flight {
+  width: 100%;
+  height: 100%;
+}
+
+/* Takes every tap on its way to the page below. */
+.shield {
+  z-index: 4;
+}
+
+#start {
+  background: var(--background);
+}
+
+/* The flight covers everything at first, and later lets the sky of the page through. */
+.aloft #start {
+  background: none;
+  /* Only once its first picture is surely on the screen. */
+  transition: background 0s 0.5s;
+}
+
+/* About where the home page has its valley; `arrive` puts it exactly there when the browser changes the pages. */
+#start picture {
+  position: absolute;
+  top: calc(107px + 50svh - 95vw * 1028 / 1700 / 2);
+  left: 2.5vw;
+  width: 95vw;
+  aspect-ratio: 1700 / 1028;
+  view-transition-name: var(--hours);
+  view-transition-class: hours;
+}
+
+#start img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (width >= 56.25em), (width >= 37.5em) and (height <= 37.5em) {
+  #start picture {
+    --beside: min(58.5vw, (100svh - 110px) * 1700 / 1028);
+    top: calc(50svh - var(--beside) * 1028 / 1700 / 2 - 6px);
+    left: calc(96.5vw - var(--beside));
+    width: var(--beside);
+  }
+}
+
+/* On the way nothing of the page shows but its sky. */
+.flying .hours .scene > :not(.view, astro-slot),
+.flying .view > :not(.sky) {
+  opacity: 0;
+}
+
+/* The mountains are there at once, under the last picture of the flight. */
+.landing .hours .scene > :not(.view, astro-slot),
+.landing .view > :not(.sky, .mountains) {
+  transition: opacity 0.5s 0.1s;
+}
+
+.landing :is(#start, canvas.flight) {
+  opacity: 0;
+  transition: opacity 0.3s linear;
+}
+
+/* The valley stays where it is until the change is over. */
+::view-transition-group(.hours) {
+  animation-timing-function: step-end;
+}
+
+/* The old picture stays whole for half of the time, which WebKit may need to paint the new one. */
+::view-transition-old(.hours),
+::view-transition-new(.hours) {
+  height: 100%;
+  animation-duration: 0.25s;
+  animation-delay: 0.25s;
+  animation-timing-function: linear;
+}
+
+/* What is drawn on the valley, and the valley itself where no flight follows. */
+::view-transition-old(.hours):only-child {
+  animation-delay: 0s;
+}

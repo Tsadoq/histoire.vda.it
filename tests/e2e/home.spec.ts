@@ -293,8 +293,11 @@ test('a screen reader finds the buttons of all pages from wherever the visitor h
   await open(page);
   await watch(page, [await endOfScenes(page)]);
   const main = page.getByRole('main');
-  await expect(main.getByRole('link', { name: it.home.pages.names.button, exact: true })).toHaveCount(1);
-  for (const { title, button } of Object.values(it.home.pages).slice(1)) {
+  const { names, time, ...unbuilt } = it.home.pages;
+  for (const { title, button } of [names, time]) {
+    await expect(main.getByRole('link', { name: button, exact: true }), title).toHaveCount(1);
+  }
+  for (const { title, button } of Object.values(unbuilt)) {
     await expect(main.getByRole('button', { name: `${title} ${button}` }), title).toHaveCount(1);
   }
 });

@@ -1,8 +1,12 @@
 ---
+import Valley from '../../../components/Valley.astro';
+import { arrive, isFromHome } from '../../../flight/arrival';
 import App from '../../../hours/App';
 import Page from '../../../layouts/Page.astro';
 import { getStaticPaths } from '../../../languages';
 import { texts } from '../../../texts';
+import '../../../styles/transition.css';
+import '../../../styles/arrival.css';
 
 export { getStaticPaths };
 
@@ -11,5 +15,16 @@ const { hours } = texts[lang];
 ---
 
 <Page lang={lang} title={hours.title} fullScreen>
-  <App language={lang} texts={hours} client:load />
+  <script slot="head" is:inline set:html={`(${arrive})(${isFromHome});`} />
+  {/* The valley changes into the start picture only if that is there when the page is first painted. */}
+  <link slot="head" rel="expect" href="#start" blocking="render" />
+  <App language={lang} texts={hours} client:load>
+    <div id="start" aria-hidden="true">
+      <Valley light="evening" loading="lazy" decoding="sync" />
+      {/* On any other way here the picture stays hidden and never loads. */}
+      <script is:inline>if (window.arrival) document.querySelector('#start img').loading = 'eager';</script>
+    </div>
+    <canvas class="flight" aria-hidden="true"></canvas>
+    <div class="shield"></div>
+  </App>
 </Page>

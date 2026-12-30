@@ -106,10 +106,11 @@ test('a visitor with only a keyboard goes through the home page and finds a name
   await expect(page).toHaveURL('/fr/');
 
   const main = page.getByRole('main');
-  const [first, ...others] = Object.values(home.pages);
+  const { names, time, ...unbuilt } = home.pages;
   const stops = [
-    { title: first!.title, control: openMap(page) },
-    ...others.map(({ title, button }) => ({ title, control: main.getByRole('button', { name: `${title} ${button}` }) })),
+    { title: names.title, control: openMap(page) },
+    { title: time.title, control: main.getByRole('link', { name: time.button, exact: true }) },
+    ...Object.values(unbuilt).map(({ title, button }) => ({ title, control: main.getByRole('button', { name: `${title} ${button}` }) })),
   ];
   const stopAt = async ({ title, control }: (typeof stops)[number], backwards = false) => {
     await tabTo(page, control, backwards);

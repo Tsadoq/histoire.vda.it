@@ -154,10 +154,18 @@ h1 {
   justify-items: center;
 }
 
-.scene picture,
+.valley,
 .drawing {
   width: var(--valley-width);
   aspect-ratio: 1700 / 1028;
+}
+
+.valley {
+  display: grid;
+}
+
+.valley picture {
+  grid-area: 1 / 1;
 }
 
 .scene img {
@@ -588,7 +596,7 @@ path.road {
         contain calc((var(--leaves) + 0.36) * var(--step)) contain calc((var(--leaves) + 0.5) * var(--step));
     }
 
-    .scene picture,
+    .valley,
     .drawing {
       --valley-width: min(95cqw, 100cqh * 1700 / 1028);
       grid-area: 1 / 1;
@@ -790,7 +798,7 @@ path.road {
         place-items: start;
       }
 
-      .scene picture,
+      .valley,
       .drawing {
         --valley-width: var(--beside);
         width: var(--largest);
@@ -817,14 +825,14 @@ path.road {
         margin: 68px 0 0;
       }
 
-      .scene picture,
+      .valley,
       .drawing {
         animation: glide 1s var(--smooth) backwards;
         animation-range: contain calc(0.3 * var(--step)) contain calc(0.7 * var(--step));
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .scene picture,
+        .valley,
         .drawing {
           animation-timing-function: steps(2, jump-none);
         }
