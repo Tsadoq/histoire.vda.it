@@ -57,7 +57,7 @@ A look at every page sends 99 pictures and costs about 40 cents. When it finds f
 - A notice: only one look found the fault. The version stays online; open the page and see for yourself.
 - A warning: the look did not take place or did not finish, for example because the sign-in failed, the monthly limit is spent or the service failed. The version stays online, and the message says why.
 
-When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel or the flight to the page on the hours, is not in the pictures until the script opens it. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
+When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel or the flight to the page on the hours, is not in the pictures until the script opens it. Nor does it scroll inside a page that fills the screen: the last line of the page on the hours is in no picture. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
 
 ## The still picture of the map
 

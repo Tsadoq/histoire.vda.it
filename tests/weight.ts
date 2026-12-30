@@ -24,11 +24,11 @@ export async function checkWeight(
   page.on('requestfinished', (request) => {
     if (!underWay.delete(request)) return;
     quietSince = Date.now();
-    // Made in the page from what has already come: WebKit lists it with a size of its own.
-    if (!request.url().startsWith('blob:')) finished.push(request);
+    finished.push(request);
   });
 
   await open();
+  quietSince = Date.now();
   while (underWay.size > 0 || Date.now() - quietSince < 2000) {
     await page.waitForTimeout(100);
     const asked = Date.now();

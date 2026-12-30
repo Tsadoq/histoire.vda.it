@@ -144,7 +144,7 @@ async function settled(page: Page) {
   return partsOf(page);
 }
 
-/** What the note may lie on on a phone, as on the approved page: the first rows of the panel, and the foot of the mountains. */
+/** What the note may lie on on a phone: the first rows of the panel, and the foot of the mountains. */
 const underNote = new Set([
   ...['.panel', '.places', '.other-day', '.hour-peaks', '.turn.east', '.turn.west'],
   ...Object.values(texts.view.compass).map((word) => `"${word}"`),

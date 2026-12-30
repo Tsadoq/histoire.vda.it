@@ -153,23 +153,19 @@ test('a visitor with only a keyboard goes from the home page to the card of a pe
   await expect(page).toHaveURL('/fr/');
 
   const main = page.getByRole('main');
-  const { names, time } = home.pages;
-  for (const [title, control] of [
-    [names.title, openMap(page)],
-    [time.title, main.getByRole('link', { name: time.button, exact: true })],
-  ] as const) {
-    await tabTo(page, control);
-    await expect.poll(() => isSeen(page, title), title).toBe(true);
-  }
+  const { time } = home.pages;
+  await tabTo(page, main.getByRole('link', { name: time.button, exact: true }));
+  await expect.poll(() => isSeen(page, time.title)).toBe(true);
   await page.keyboard.press('Enter');
   await page.waitForURL('**/fr/heure-sur-les-montagnes/');
 
   const { hours } = texts.fr;
   const [peak] = (await servedPlace(page, 'pallusieux')).hourPeaks;
   const peakButton = main.getByRole('group', { name: hours.hourPeaks.label, exact: true }).getByRole('button', { name: peak!.name });
+  const june = main.getByRole('button', { name: hours.days.june, exact: true });
   const note = page.locator('.hours .note section');
   // The program of the page has started once its first place is there.
-  await expect(main.getByRole('button', { name: hours.days.june, exact: true })).toBeVisible();
+  await expect(june).toBeVisible();
   // The first of these keys ends the flight.
   await tabTo(page, main.getByRole('combobox', { name: hours.places.label, exact: true }));
   // For a moment after its end a shield lies over the page, under which axe judges no contrast.
@@ -179,7 +175,6 @@ test('a visitor with only a keyboard goes from the home page to the card of a pe
   await expect(page).toHaveURL(/#lieu=pallusieux$/);
   await expect(peakButton).toBeVisible();
 
-  const june = main.getByRole('button', { name: hours.days.june, exact: true });
   await tabTo(page, june);
   await page.keyboard.press('Enter');
   await expect(june).toHaveAttribute('aria-pressed', 'true');

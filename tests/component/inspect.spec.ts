@@ -298,7 +298,7 @@ const test = base.extend<{
   },
 });
 
-// One test runs the script four times, one after the other: they share the folder of the checkout.
+// One test runs the script five times, one after the other: they share the folder of the checkout.
 test.describe.configure({ timeout: 180_000 });
 test.afterAll(removeCheckout);
 
@@ -316,7 +316,7 @@ async function withLatePlace(address: string) {
         response.writeHead(answer.statusCode!, answer.headers);
         answer.pipe(response);
       });
-    setTimeout(pass, request.url === '/data/hours/aosta.json' ? 5000 : 0);
+    setTimeout(pass, request.url === '/data/hours/aosta.json' ? 2000 : 0);
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

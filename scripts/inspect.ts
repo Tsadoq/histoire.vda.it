@@ -15,7 +15,7 @@ const all = [...paths, '404'];
 
 /** The first line that fits a file decides. A file that fits none may show anywhere, so it touches every page. */
 const users: [files: RegExp, pages: string[]][] = [
-  [/^(README\.md$|(tests|\.github|scripts|data\/tests)\/)/, []],
+  [/^(README\.md$|(tests|\.github|scripts|docs|data\/tests)\/)/, []],
   [/^src\/(pages\/\[lang\]\/index\.astro$|components\/home\/|styles\/home\.css$)/, ['']],
   [/^src\/pages\/\[lang\]\/credits\//, ['credits/']],
   [/^src\/(pages\/\[lang\]\/noms-et-origines|names|map)\//, ['noms-et-origines/']],
