@@ -1,0 +1,94 @@
+.view .surface {
+  position: absolute;
+  inset: 0;
+  /* Tells the view when the visitor changes the size of letters. */
+  padding: 1rem;
+  cursor: grab;
+  /* A finger that moves up or down scrolls the page, and two zoom it. */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.view .surface:active {
+  cursor: grabbing;
+}
+
+.view .surface:focus-visible {
+  outline-offset: -3px;
+  /* Parts the ring from a dark sky. */
+  box-shadow: inset 0 0 0 5px #fff;
+}
+
+.view button {
+  position: absolute;
+  /* Over the names. */
+  z-index: 1;
+  box-shadow: var(--ring, 0 0 #0000), var(--edge);
+}
+
+.view button:focus-visible {
+  --ring: 0 0 0 2px #fff;
+}
+
+.view .turn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffffd9;
+  --edge: 0 0 0 0.5px #0000001a;
+}
+
+.view .turn path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.view .turn[aria-disabled] {
+  /* Not `opacity`, which would fade the ring of the focus too. */
+  --edge: 0 0 0 0.5px #00000009;
+  background: #ffffff4c;
+  color: #1d1d1f59;
+  cursor: default;
+}
+
+.view .east {
+  left: 14px;
+}
+
+.view .west {
+  right: 14px;
+}
+
+.view .back-to-sun {
+  left: 50%;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: #fff;
+  --edge: 0 0 0 0.5px #0000001a, 0 4px 14px #0002;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+@media (forced-colors: active) {
+  .view .turn[aria-disabled] {
+    color: GrayText;
+  }
+}
+
+@media (max-width: 760px) {
+  .view .east {
+    left: 6px;
+  }
+
+  .view .west {
+    right: 6px;
+  }
+}
