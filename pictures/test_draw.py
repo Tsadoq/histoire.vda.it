@@ -57,16 +57,8 @@ def new_clone(target: Path) -> None:
             (target / name).unlink(missing_ok=True)
 
 
-@pytest.fixture(scope="session")
-def drawing(tmp_path_factory: pytest.TempPathFactory) -> Drawing:
-    folder = tmp_path_factory.mktemp("drawing")
-    clone = folder / "clone"
-    new_clone(clone)
-    pictures = clone / "src" / "pictures"
-    # The finished pictures are committed; without this the tests could read those.
-    shutil.rmtree(pictures, ignore_errors=True)
-
-    # An empty home folder, so that nothing outside the clone can serve as input.
+def empty_home(folder: Path) -> dict[str, str]:
+    """The environment with an empty home, so that nothing outside the clone can serve as input."""
     home = folder / "home"
     home.mkdir()
     env = os.environ | {
@@ -75,15 +67,29 @@ def drawing(tmp_path_factory: pytest.TempPathFactory) -> Drawing:
         "UV_PYTHON_INSTALL_DIR": output("uv", "python", "dir").strip(),
     }
     env.pop("VIRTUAL_ENV", None)
+    return env
+
+
+def draw_in_new_clone(folder: Path, script: str) -> Drawing:
+    clone = folder / "clone"
+    new_clone(clone)
+    pictures = clone / "src" / "pictures"
+    # The finished pictures are committed; without this the tests could read those.
+    shutil.rmtree(pictures, ignore_errors=True)
     result = subprocess.run(
-        ["uv", "run", "python", "pictures/draw.py"],
+        ["uv", "run", "python", script],
         cwd=clone,
-        env=env,
+        env=empty_home(folder),
         capture_output=True,
         text=True,
         timeout=600,
     )
     return Drawing(result, pictures)
+
+
+@pytest.fixture(scope="session")
+def drawing(tmp_path_factory: pytest.TempPathFactory) -> Drawing:
+    return draw_in_new_clone(tmp_path_factory.mktemp("drawing"), "pictures/draw.py")
 
 
 def on_grey(path: Path, size: tuple[int, int] | None = None) -> np.ndarray:
@@ -97,6 +103,22 @@ def on_grey(path: Path, size: tuple[int, int] | None = None) -> np.ndarray:
 
 def likeness(one: np.ndarray, other: np.ndarray) -> float:
     return float(structural_similarity(one, other, channel_axis=2 if one.ndim == 3 else None))
+
+
+def assert_same_picture(
+    now: Path, committed: Path, compared_at: tuple[int, int] | None = None
+) -> None:
+    """A picture drawn again and the committed one, which Linux and a Mac may encode a bit apart.
+
+    `compared_at` is the size for the likeness: a smaller one evens out the finest grain.
+    """
+    one, other = on_grey(now), on_grey(committed)
+    assert one.shape == other.shape
+    assert likeness(on_grey(now, compared_at), on_grey(committed, compared_at)) >= 0.988
+    # Likeness hardly sees a small fault, such as a change of tint.
+    difference = one.astype(float) - other
+    assert gaussian_filter(np.abs(difference), (4, 4, 0)).max() < 20
+    assert np.abs(difference.mean((0, 1))).max() < 1.5
 
 
 def drawn(drawing: Drawing, name: str) -> Path:
