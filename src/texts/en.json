@@ -529,7 +529,9 @@
     "ownWork": {
       "licence": "The code, texts and design of this site may be used for noncommercial purposes under the {licence} licence.",
       "commercial": "Commercial use needs an agreement: write to {email}.",
-      "notCovered": "This does not cover the place names and their explanations, the positions, the relief, the star positions file or the typeface: they keep the licences listed above."
+      "notCovered": "This does not cover the place names and their explanations, the positions, the relief, the star positions file or the typeface: they keep the licences listed above.",
+      "otherCode": "The site also contains open-source code by others: {licences}.",
+      "otherLicences": "their licences"
     }
   },
   "notFound": {

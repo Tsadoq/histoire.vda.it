@@ -144,3 +144,5 @@ The licence does not cover these files, which keep their own:
 | `src/fonts/`, `public/data/geologica.woff2`: Geologica | [SIL Open Font License 1.1](src/fonts/OFL.txt) |
 
 The credits page of the site names the source of each.
+
+The built code also holds packages by others. The build writes their licences to `/licences.txt`, which the credits page links to.

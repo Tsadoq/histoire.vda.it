@@ -132,6 +132,25 @@ test("names each source with its link and licence, or none, and states the licen
   await soft(licenceLine.locator(to(ownLicence))).toHaveText('PolyForm Noncommercial 1.0.0');
   await soft(main(page).getByText(notCovered)).toBeVisible();
 
+  // The code of others in the built site: its licences ask that their text goes with it, and the build writes them down.
+  const { otherCode, otherLicences } = credits.ownWork;
+  const otherLine = main(page).getByText(otherCode.replace('{licences}', otherLicences));
+  await soft(otherLine).toBeVisible();
+  await soft(otherLine.locator(to('/licences.txt'))).toHaveText(otherLicences);
+  const licences = await page.request.get('/licences.txt');
+  // As plain text, which a browser shows in place.
+  soft(licences.headers()['content-type']).toMatch(/^text\/plain.*utf-8/i);
+  const notices = (await licences.text()).split(/^## /m);
+  const packages = ['preact', '@preact/signals', '@preact/signals-core', '@astrojs/preact', '@astrojs/preact-renderer', 'delaunator'];
+  // Every package that the build lists has its text, so that a new one without a notice fails too.
+  for (const notice of notices.slice(1)) {
+    const [heading, ...text] = notice.split('\n');
+    soft(text.join('').trim().length, heading).toBeGreaterThan(200);
+  }
+  for (const name of packages) {
+    soft(notices.find((notice) => notice.startsWith(`${name} - `)) ?? '', name).toMatch(/Copyright[^]*Permission/);
+  }
+
   for (const text of [commercial, credits.corrections]) {
     const line = main(page).getByText(text.replace('{email}', mail));
     await soft(line).toBeVisible();

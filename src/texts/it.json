@@ -529,7 +529,9 @@
     "ownWork": {
       "licence": "Il codice, i testi e il design di questo sito possono essere usati per scopi non commerciali con la licenza {licence}.",
       "commercial": "L’uso commerciale richiede un accordo: scrivi a {email}.",
-      "notCovered": "Questa licenza non copre i nomi dei luoghi e le loro spiegazioni, le posizioni, il rilievo, il file con le posizioni delle stelle né il carattere tipografico: mantengono le licenze elencate sopra."
+      "notCovered": "Questa licenza non copre i nomi dei luoghi e le loro spiegazioni, le posizioni, il rilievo, il file con le posizioni delle stelle né il carattere tipografico: mantengono le licenze elencate sopra.",
+      "otherCode": "Il sito contiene anche codice open source scritto da altri: {licences}.",
+      "otherLicences": "le loro licenze"
     }
   },
   "notFound": {

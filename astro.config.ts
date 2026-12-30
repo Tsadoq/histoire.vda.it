@@ -21,7 +21,11 @@ export default defineConfig({
     format: 'preserve',
   },
   vite: {
-    // The build adds the `-webkit-` form of properties that these versions need; without a target it adds none.
-    build: { cssTarget: ['safari16.4', 'ios16.4'] },
+    build: {
+      // The build adds the `-webkit-` form of properties that these versions need; without a target it adds none.
+      cssTarget: ['safari16.4', 'ios16.4'],
+      // The licences of the packages in the built code, which ask to go with it. The credits page links to the file.
+      license: { fileName: 'licences.txt' },
+    },
   },
 });
