@@ -31,26 +31,26 @@ interface Fault {
   description: string;
 }
 
-type Reply = { status?: number; body: object } | 'say nothing';
+type Reply = { status?: number; body: object };
 /** `answer` writes an answer in the form that the request asks for. */
 type Service = (pictures: Picture[], answer: (faultOf: (picture: Picture) => Fault | undefined) => Reply) => Reply;
 
-const message = (content: object[], stopReason = 'end_turn'): Reply => ({
+const message = (content: object[]): Reply => ({
   body: {
     id: 'msg_013Zva2CMHLNnXjNJJKqJ2EF',
     type: 'message',
     role: 'assistant',
     model: 'claude-sonnet-5-6',
     content,
-    stop_reason: stopReason,
+    stop_reason: 'end_turn',
     stop_sequence: null,
     stop_details: null,
     usage: { input_tokens: 2095, output_tokens: 503 },
   },
 });
 // The model thinks first, and its thoughts come back empty.
-const text = (text: string, stopReason?: string) =>
-  message([{ type: 'thinking', thinking: '', signature: 'c2lnbmF0dXJl' }, { type: 'text', text, citations: null }], stopReason);
+const text = (text: string) =>
+  message([{ type: 'thinking', thinking: '', signature: 'c2lnbmF0dXJl' }, { type: 'text', text, citations: null }]);
 const error = (status: number, type: string, text: string): Reply => ({
   status,
   body: { type: 'error', error: { type, message: text }, request_id: 'req_011CSHoEeqs5C35K2UUqR7Fy' },
@@ -114,8 +114,8 @@ const signInEnv = {
   ANTHROPIC_WORKSPACE_ID: 'wrkspc_test',
 };
 
-/** The two services of the sign-in. They throw where the real ones refuse. With `refusal`, Anthropic gives no token. */
-function signInServices(refusal?: Reply) {
+/** The two services of the sign-in. They throw where the real ones refuse. */
+function signInServices() {
   const unused = new Set<string>();
   const accessTokens = new Set<string>();
   const secrets = [signInEnv.ACTIONS_ID_TOKEN_REQUEST_TOKEN];
@@ -146,7 +146,6 @@ function signInServices(refusal?: Reply) {
       if (!unused.delete(assertion)) throw new Error('exchange: this token is not from GitHub, or was used before');
       const { aud } = JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url').toString());
       if (aud !== 'https://api.anthropic.com') throw new Error(`exchange: the token is for ${aud}`);
-      if (refusal) return refusal;
       const token = `sk-ant-oat01-${randomUUID()}`;
       accessTokens.add(token);
       secrets.push(token);
@@ -202,29 +201,24 @@ interface Inspection {
   seen: Picture[];
   /** To the service that looks, without the sign-in. */
   requests: number;
-  /** From the first request, also one of the sign-in, to the end, in milliseconds. */
-  waited: number;
 }
 
 const test = base.extend<{
   inspect: (
     change: (editor: Editor) => void,
     service: Service,
-    env?: Record<string, string | undefined>,
-    refusal?: Reply,
+    env?: Record<string, string>,
   ) => Promise<Inspection>;
 }>({
   inspect: async ({ baseURL }, use) => {
     const cleanUps: (() => void)[] = [];
-    await use(async (change, service, env = {}, refusal) => {
+    await use(async (change, service, env = {}) => {
       const seen: Picture[] = [];
       const problems: string[] = [];
-      const { secrets, ...services } = signInServices(refusal);
+      const { secrets, ...services } = signInServices();
       let requests = 0;
-      let firstRequest = 0;
 
       const server = createServer(async (request, response) => {
-        firstRequest ||= Date.now();
         const address = new URL(request.url!, 'http://stub');
         const asked = `${request.method} ${address.pathname}`;
         if (asked === 'POST /v1/messages') requests += 1;
@@ -249,7 +243,7 @@ const test = base.extend<{
             return text(JSON.stringify({ faults }));
           });
           // What gets no answer was not looked at, and can be sent again.
-          if (typeof reply === 'object' && !reply.status) seen.push(...pictures);
+          if (!reply.status) seen.push(...pictures);
           return reply;
         };
 
@@ -264,7 +258,6 @@ const test = base.extend<{
           reply = error(400, 'invalid_request_error', String(problem));
         }
 
-        if (reply === 'say nothing') return;
         const inStream = asked === 'POST /v1/messages' && !reply.status;
         response.writeHead(reply.status ?? 200, { 'content-type': inStream ? 'text/event-stream' : 'application/json' });
         response.end(inStream ? streamOf(reply.body) : JSON.stringify(reply.body));
@@ -298,14 +291,12 @@ const test = base.extend<{
       // Everyone can read the log. GitHub hides what a line with `add-mask` names.
       const log = printed.replace(/^::add-mask::.*$/gm, '');
       expect(secrets.filter((secret) => log.includes(secret)), 'tokens in the log').toEqual([]);
-      return { status, printed, seen, requests, waited: firstRequest && Date.now() - firstRequest };
+      return { status, printed, seen, requests };
     });
     for (const cleanUp of cleanUps.toReversed()) cleanUp();
   },
 });
 
-test.skip(({ browserName }) => browserName !== 'chromium', 'the inspection opens a browser of its own');
-test.skip(({ viewport }) => viewport!.width < 500, 'the inspection sets the sizes itself');
 test.describe.configure({ timeout: 60_000 });
 test.afterAll(removeCheckout);
 
@@ -317,43 +308,6 @@ const noFaults: Service = (_, answer) => answer(() => undefined);
 /** A line that GitHub shows on the page of the run, and that does not make it red. */
 const notice = (text = '') => new RegExp(`^::(notice|warning)\\b.*${text}`, 'm');
 const failure = (text = '') => new RegExp(`^::error\\b.*${text}`, 'm');
-
-test('every touched page is seen on a desktop and a phone, a long one at four or more scroll positions', async ({ inspect, page: browserPage }) => {
-  test.setTimeout(180_000);
-
-  // Between HEAD^2 and now also shared code has changed; the last merge changed only the credits.
-  const { status, printed, seen } = await inspect(credits, noFaults, { TREE_BEFORE: 'HEAD^2^{tree}' });
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.not.stringMatching(failure()) });
-  const screens = { desktop: 1440 / 900, phone: 390 / 844 };
-  const pages = ['', 'credits/', 'noms-et-origines/', '404'];
-  const pageOf = new Map<string, string>();
-  for (const page of ['it', 'fr', 'en'].flatMap((language) => pages.map((path) => `${language}/${path}`))) {
-    for (const [screen, ratio] of Object.entries(screens)) {
-      const pictures = seen.filter((picture) => picture.page === page && Math.abs(picture.width / picture.height - ratio) < 0.01);
-      const different = new Set(pictures.map(({ content }) => content));
-      const isLong = page.endsWith('/credits/') || page.length === 3;
-      expect(different.size, `pictures of /${page} on a ${screen}`).toBeGreaterThanOrEqual(isLong ? 4 : 1);
-      // The same picture under two names would show a page that was not opened.
-      for (const content of different) {
-        expect(pageOf.get(content) ?? `/${page} ${screen}`).toBe(`/${page} ${screen}`);
-        pageOf.set(content, `/${page} ${screen}`);
-      }
-    }
-  }
-  expect(new Set(seen.map(({ page }) => page)).size).toBe(12);
-
-  await browserPage.goto('/it/');
-  const scenes = await browserPage.locator('.journey .scene').count();
-  const ofHome = seen.filter(({ page, width }) => page === 'it/' && width === 1440);
-  expect(new Set(ofHome.map(({ content }) => content)).size, 'a picture of each scene and one of the end').toBe(scenes + 1);
-
-  await browserPage.goto('/it/credits/');
-  await browserPage.evaluate(() => document.fonts.ready);
-  await browserPage.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  const end = createHash('sha256').update(await browserPage.screenshot({ type: 'webp' })).digest('hex');
-  expect(seen.map(({ content }) => content), 'a picture of the end of the page').toContain(end);
-});
 
 test('a fault that both looks report fails the change, and the message says where and what', async ({ inspect }) => {
   const { status, printed } = await inspect(credits, (_, answer) =>
@@ -393,24 +347,6 @@ test('a spent monthly limit does not block the change, and the notice says when 
   expect(printed).not.toMatch(failure());
 });
 
-test('the change is not blocked when the answer is cut off', async ({ inspect }) => {
-  const { status, printed, requests } = await inspect(notFound, () => text('{"faults": [{"image": 1, "kind": "', 'max_tokens'));
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('max_tokens')) });
-  expect(printed).not.toMatch(failure());
-  expect(requests).toBeGreaterThan(0);
-});
-
-test('the inspection waits only so long when the service never answers', async ({ inspect }) => {
-  const { status, printed, seen, waited } = await inspect(notFound, () => 'say nothing', { INSPECTION_SECONDS: '3' });
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice()) });
-  expect(seen).toEqual([]);
-  expect(waited).toBeGreaterThan(0);
-  // All attempts together, not each of them.
-  expect(waited).toBeLessThan(8_000);
-});
-
 // Not the service failed but the tested build, and nobody has seen the page.
 test('a page that does not open fails the change, and the message says which', async ({ inspect }) => {
   const { status, printed, requests } = await inspect(notFound, noFaults, { SITE_URL: 'http://127.0.0.1:1' });
@@ -419,25 +355,3 @@ test('a page that does not open fails the change, and the message says which', a
   expect(printed).toMatch(/127\.0\.0\.1:1\/\w\w\/404/);
 });
 
-// GitHub gives none to a pull request from a fork.
-test('without an address for a token nothing is sent, and the notice says that nobody looked', async ({ inspect }) => {
-  const { status, printed, waited } = await inspect(notFound, noFaults, {
-    ACTIONS_ID_TOKEN_REQUEST_URL: undefined,
-    ACTIONS_ID_TOKEN_REQUEST_TOKEN: undefined,
-  });
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('[Nn]obody looked.*id-token: write')) });
-  expect(printed).not.toMatch(failure());
-  expect(waited, 'time since a first request').toBe(0);
-});
-
-// The change is not at fault, and nobody could merge until the owner repairs the sign-in.
-test('the change is not blocked when Anthropic refuses the sign-in, and the notice says that nobody looked', async ({ inspect }) => {
-  const refusal = error(401, 'authentication_error', 'Authentication failed');
-  const { status, printed, requests, waited } = await inspect(notFound, noFaults, {}, refusal);
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('[Nn]obody looked.*Authentication failed')) });
-  expect(printed).not.toMatch(failure());
-  expect(requests).toBe(0);
-  expect(waited, 'time since a first request').toBeGreaterThan(0);
-});

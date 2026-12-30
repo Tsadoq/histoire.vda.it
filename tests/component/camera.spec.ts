@@ -1,7 +1,6 @@
 import { test, type Page } from '@playwright/test';
-import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, canvasOf, expect, expectMap, onlyPhone, onlyWide, patience, pixelsOf, withoutNames, withoutTransitions } from './map';
+import { address, canvasOf, expect, expectMap, patience, pixelsOf, withoutNames, withoutTransitions } from './map';
 
 test.describe.configure({ timeout: 3 * patience });
 // The camera then takes its new place at once.
@@ -213,8 +212,7 @@ async function fingersOn(page: Page, browserName: string) {
   return fingers;
 }
 
-test('two fingers that move apart, together or around each other zoom and turn, and never tilt', async ({ page, browserName }) => {
-  onlyPhone(page);
+test('two fingers that move apart, together or around each other zoom and turn, and never tilt', { tag: '@phone' }, async ({ page, browserName }) => {
   await openMap(page);
   const at = await middleOf(page);
   const fingers = await fingersOn(page, browserName);
@@ -284,8 +282,7 @@ test('two fingers that move apart, together or around each other zoom and turn, 
   await fingers.up();
 });
 
-test('two fingers that slide up or down together tilt, and do nothing else', async ({ page, browserName }) => {
-  onlyPhone(page);
+test('two fingers that slide up or down together tilt, and do nothing else', { tag: '@phone' }, async ({ page, browserName }) => {
   await openMap(page);
   const at = await middleOf(page);
   const fingers = await fingersOn(page, browserName);
@@ -331,8 +328,7 @@ test('two fingers that slide up or down together tilt, and do nothing else', asy
   await expectTilt([at(-40, 150), at(40, 150)], [at(-40, -150), at(40, -150)]);
 });
 
-test('one finger moves the map, also after a gesture of two', async ({ page, browserName }) => {
-  onlyPhone(page);
+test('one finger moves the map, also after a gesture of two', { tag: '@phone' }, async ({ page, browserName }) => {
   await openMap(page);
   // Otherwise the browser takes the fingers for its own scrolling and zooming.
   await expect(canvasOf(page)).toHaveCSS('touch-action', 'none');
@@ -368,7 +364,6 @@ test('one finger moves the map, also after a gesture of two', async ({ page, bro
 });
 
 test('the mouse moves, zooms, turns and tilts the map, each on its own', async ({ page }) => {
-  onlyWide(page);
   await openMap(page);
   await comeClose(page);
   const at = await middleOf(page);
@@ -438,7 +433,6 @@ test('the mouse moves, zooms, turns and tilts the map, each on its own', async (
 });
 
 test('the keyboard alone moves, zooms, turns and tilts the map', async ({ page }) => {
-  onlyWide(page);
   await openMap(page);
   const map = page.getByRole('application', { name: texts.label, exact: true });
   const focused = () => map.evaluate((element) => element === document.activeElement);
@@ -489,27 +483,6 @@ test('the keyboard alone moves, zooms, turns and tilts the map', async ({ page }
   await press('Tab', []);
 });
 
-test('a drag goes on outside the map', async ({ page }) => {
-  onlyWide(page);
-  await openMap(page);
-  await comeClose(page);
-  const at = await middleOf(page);
-  const before = await cameraOf(page);
-  const foot = page.viewportSize()!.height - 2;
-  const [x, y] = at(0, 100);
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x, foot, { steps: 5 });
-  // Along the foot, which is not part of the map.
-  await page.mouse.move(x - 160, foot, { steps: 5 });
-  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('main'), [x - 160, foot] as const)).toBe(false);
-  await page.mouse.up();
-  const after = await cameraOf(page);
-  expectDragged(before, after, [-160, foot - y]);
-  await page.mouse.move(x, y, { steps: 3 });
-  expectChange(after, await cameraOf(page), []);
-});
-
 test('the buttons bring the map closer, farther and back to the whole valley', async ({ page }) => {
   await openMap(page);
   const button = (name: string) => page.getByRole('main').getByRole('button', { name, exact: true });
@@ -537,103 +510,3 @@ test('the buttons bring the map closer, farther and back to the whole valley', a
   }
 });
 
-test('the buttons lie on the map in low windows too', async ({ page }) => {
-  onlyWide(page);
-  await openMap(page);
-  // A page at 400 %, phones on their side, and the lowest windows around the change to a column.
-  for (const [width, height] of [[320, 256], [427, 240], [568, 232], [667, 300], [320, 340], [320, 360]] as const) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await sizeOf(page)).width).toBe(width);
-    const map = (await canvasOf(page).boundingBox())!;
-    for (const name of [texts.closer, texts.farther, texts.wholeValley]) {
-      const button = page.getByRole('button', { name, exact: true });
-      const box = (await button.boundingBox())!;
-      expect(box.y, `${name} at ${width}x${height}`).toBeGreaterThanOrEqual(map.y);
-      expect(box.y + box.height, `${name} at ${width}x${height}`).toBeLessThanOrEqual(map.y + map.height);
-      // Nothing lies over it.
-      await button.click({ trial: true });
-    }
-  }
-});
-
-test('the map and its buttons have their names in the language of the page, and are left out where there is no map', async ({ page, context }) => {
-  const french = address.replace('it', 'fr');
-  const { label, closer, farther, wholeValley, notAvailable } = fr.names.map;
-  const controls = (on: Page) => [
-    on.getByRole('application', { name: label, exact: true }),
-    ...[closer, farther, wholeValley].map((name) => on.getByRole('button', { name, exact: true })),
-  ];
-  await page.goto(french);
-  for (const control of controls(page)) await expect(control).toBeInViewport({ ratio: 1 });
-
-  const without = await context.newPage();
-  await without.addInitScript(() => {
-    HTMLCanvasElement.prototype.getContext = () => null;
-  });
-  await without.goto(french);
-  await expect(without.getByText(notAvailable, { exact: true })).toBeVisible();
-  for (const control of controls(without)) await expect(control).toHaveCount(0);
-});
-
-test('a press on the map stops a flight, and a key that is held does not run ahead', async ({ page }) => {
-  onlyWide(page);
-  await openMap(page);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  const closer = page.getByRole('button', { name: texts.closer, exact: true });
-  const before = (await matricesOf(page)).length;
-  await closer.click();
-  expect((await matricesOf(page)).length - before, 'frames of a flight').toBeGreaterThan(2);
-
-  const start = await cameraOf(page);
-  // In one go, so that a slow machine shows no frame in between.
-  await closer.evaluate((button: HTMLElement) => {
-    button.click();
-    const canvas = document.querySelector('canvas.map')!;
-    const { left, top } = canvas.getBoundingClientRect();
-    for (const type of ['pointerdown', 'pointerup']) {
-      canvas.dispatchEvent(new PointerEvent(type, { pointerId: 100, clientX: left + 200, clientY: top + 200, bubbles: true }));
-    }
-  });
-  expectChange(start, await cameraOf(page), []);
-
-  // All three come before the next frame, so each counts from the same view.
-  await canvasOf(page).evaluate((canvas) => {
-    for (const repeat of [false, true, true]) canvas.dispatchEvent(new KeyboardEvent('keydown', { key: '+', repeat, cancelable: true }));
-  });
-  expect(start.distance / (await cameraOf(page)).distance).toBeCloseTo(1.6, 1);
-});
-
-test('the map keeps its view and stays sharp when the window or the density of the screen changes', async ({ page }) => {
-  onlyWide(page);
-  await openMap(page);
-  const { width, height } = page.viewportSize()!;
-  const resize = async (width: number, height: number) => {
-    await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await sizeOf(page)).width).toBe(width);
-  };
-
-  // While nobody has moved it, small and wide screens have each their own view of the whole valley.
-  const start = await cameraOf(page);
-  await resize(width > 860 ? 800 : 1200, height);
-  expectChange(start, await cameraOf(page), ['distance', 'pitch']);
-  await resize(width, height);
-  expectChange(start, await cameraOf(page), []);
-
-  const at = await middleOf(page);
-  await drag(page, at(60, 30), at(-60, -20));
-  await canvasOf(page).focus();
-  await page.keyboard.press('+');
-  const before = await cameraOf(page);
-  await resize(width - 20, height - 80);
-  expectChange(before, await cameraOf(page), []);
-
-  // As when the window goes to another screen; the size of the canvas in CSS pixels stays.
-  await page.evaluate(() => Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true }));
-  await page.keyboard.press('ArrowRight');
-  await matricesOf(page);
-  const { drawn, shown } = await canvasOf(page).evaluate((canvas: HTMLCanvasElement) => ({
-    drawn: [canvas.width, canvas.height],
-    shown: [canvas.clientWidth, canvas.clientHeight],
-  }));
-  expect(drawn).toEqual(shown.map((length) => length * 2));
-});

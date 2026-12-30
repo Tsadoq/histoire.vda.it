@@ -96,12 +96,6 @@ export const finish = () => animations().forEach((animation) => animation.finish
 
 export const seen = () => placesOf(seenLetters());
 
-/** How many animations there are once everything that a change can start has started. */
-export async function countAnimations() {
-  for (let frame = 0; frame < 5; frame++) await nextFrame();
-  return animations().length;
-}
-
 /** The right edge of what is seen, and of the space for it. */
 export const edges = () => ({
   seen: Math.max(...seenLetters().map((letter) => letter.getBoundingClientRect().right)),

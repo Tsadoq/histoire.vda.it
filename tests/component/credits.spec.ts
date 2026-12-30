@@ -114,13 +114,9 @@ const entry = (page: Page, text: string) =>
 
 const soft = expect.configure({ soft: true, timeout: 500 });
 
-test.skip(
-  ({ browserName, viewport }) => browserName !== 'chromium' || viewport!.width < 500,
-  'the page says the same in every browser and at every size',
-);
 test.beforeEach(({ page }) => page.goto('/it/credits/'));
 
-test('names each source with a link to it and to its licence, and says what it is used for and what was changed', async ({ page }) => {
+test('names each source with its use, its link and its licence, or none, and says what was changed', async ({ page }) => {
   for (const { name, owner, source, use, licence, change } of licensed) {
     const own = entry(page, name);
     await soft(own.getByRole('link', { name, exact: true }), name).toHaveAttribute('href', source);
@@ -137,9 +133,7 @@ test('names each source with a link to it and to its licence, and says what it i
   const file = entry(page, 'Aosta Valley Place Names').getByRole('link', { name: 'names.json', exact: true });
   await soft(main(page).getByText(credits.namesFile.replace('{file}', 'names.json'))).toBeVisible();
   await soft(file).toHaveAttribute('href', '/data/names.json');
-});
 
-test('names the sources without a licence, and shows none for them', async ({ page }) => {
   for (const { name, source, use } of withoutLicence) {
     const own = entry(page, credits.uses[use]);
     await soft(own.getByText(credits.uses[use], { exact: true }), use).toBeVisible();

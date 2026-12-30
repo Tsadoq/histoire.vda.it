@@ -98,7 +98,7 @@ test('the map has no fault that axe finds, with each panel', async ({ page }) =>
 
 const views = ['explanation', 'related', 'cut'] as const;
 
-test('the card has no fault that axe finds, in each view', async ({ page }) => {
+test('the card has no fault that axe finds, in each view', { tag: '@phone' }, async ({ page }) => {
   const { id, name, height, agreement, words } = await servedNames(page);
   // Its card also has the buttons that lead from one explanation to the next.
   const row = id.findIndex((_, at) => height[at] && words.agreement[agreement[at]!] === 'conflicting');

@@ -8,7 +8,7 @@
     "still": "node pictures/still.ts",
     "build": "astro build",
     "test:component": "playwright test tests/component",
-    "test:component:quick": "npm run test:component -- --project=chromium-1440x900 --project=webkit-390x844",
+    "test:component:swapped": "SWAP_BROWSERS=1 playwright test tests/component",
     "check": "astro check",
     "test": "vitest run",
     "test:smoke": "playwright test tests/smoke",

@@ -50,8 +50,7 @@ test('the build that passed the browser tests is uploaded and passes the smoke t
   expect(commands.filter((command) => / @ |inspect/.test(command))).toEqual([`npm run test:smoke @ ${address}`]);
 });
 
-// Of the browser tests the last part, because the first one hands over the build.
-test.each(['npm run check', 'npm test', 'uv run pytest', 'test:component:quick -- --shard=4/4'])('nothing is uploaded when "%s" fails', slow, (fails) => {
+test.each(['npm run check', 'npm test', 'uv run pytest', 'test:component'])('nothing is uploaded when "%s" fails', slow, (fails) => {
   const { jobs, commands } = runWorkflow(pullRequest, { fails });
 
   expect(jobs.test!.result).toBe('failure');

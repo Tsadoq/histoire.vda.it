@@ -1,4 +1,4 @@
-import { test, type Locator, type Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import type { Language } from '../../src/languages';
 import { tabTo } from '../component/keyboard';
 import { expect, expectMap, patience } from '../component/map';
@@ -6,11 +6,7 @@ import { openName, texts } from '../component/name-list';
 import { cardNamed, servedExplanations, servedNames } from './site';
 
 test.describe.configure({ timeout: 6 * patience });
-test.use({
-  locale: 'fr-FR',
-  actionTimeout: patience,
-  hasTouch: async ({ viewport }, use) => use(viewport!.width <= 860),
-});
+test.use({ locale: 'fr-FR', actionTimeout: patience });
 
 /** What the console of the page has said of errors, in all the pages of the visit. */
 let errors: string[];
@@ -25,8 +21,6 @@ test.beforeEach(({ page }) => {
 
 const { home, names: words } = texts.fr;
 const path = 'noms-et-origines/';
-
-const press = (target: Locator) => (test.info().project.use.viewport!.width <= 860 ? target.tap() : target.click());
 
 /** Checks that the visit has ended with the card of a name, in the right language and without an error on the way. */
 async function expectEnd(page: Page, language: Language, id: string) {
@@ -70,38 +64,41 @@ const writtenName = (page: Page) =>
     return undefined;
   });
 
-test('a visitor with a French browser scrolls through the home page and finds a name on the map', async ({ page }) => {
-  await page.goto('/');
-  await expect(page).toHaveURL('/fr/');
+test.describe('with a finger', { tag: '@phone' }, () => {
+  test.use({ hasTouch: true });
 
-  for (const { title } of Object.values(home.pages)) {
+  test('a visitor with a French browser scrolls through the home page and finds a name on the map', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL('/fr/');
+
+    for (const { title } of Object.values(home.pages)) {
+      await expect(async () => {
+        if (await isSeen(page, title)) return;
+        await page.mouse.wheel(0, 150);
+        throw new Error(`"${title}" does not come.`);
+      }).toPass({ timeout: patience, intervals: [50] });
+    }
+    await page.mouse.wheel(0, 100_000);
+    await expect(page.getByText(home.upcoming.fair, { exact: true })).toBeInViewport();
+    await page.mouse.wheel(0, -100_000);
+    await expect.poll(() => isSeen(page, home.pages.names.title)).toBe(true);
+    await openMap(page).tap();
+
+    await page.waitForURL(`**/fr/${path}`);
+    await expectMap(page);
+    let written: Awaited<ReturnType<typeof writtenName>>;
     await expect(async () => {
-      if (await isSeen(page, title)) return;
-      await page.mouse.wheel(0, 150);
-      throw new Error(`"${title}" does not come.`);
-    }).toPass({ timeout: patience, intervals: [50] });
-  }
-  await page.mouse.wheel(0, 100_000);
-  await expect(page.getByText(home.upcoming.fair, { exact: true })).toBeInViewport();
-  await page.mouse.wheel(0, -100_000);
-  await expect.poll(() => isSeen(page, home.pages.names.title)).toBe(true);
-  await press(openMap(page));
+      const before = written;
+      written = await writtenName(page);
+      expect(written).toBeDefined();
+      expect(written, 'the names stand still').toEqual(before);
+    }).toPass({ timeout: patience, intervals: [300] });
+    const { name, x, y } = written!;
+    await page.touchscreen.tap(x, y);
 
-  await page.waitForURL(`**/fr/${path}`);
-  await expectMap(page);
-  let written: Awaited<ReturnType<typeof writtenName>>;
-  await expect(async () => {
-    const before = written;
-    written = await writtenName(page);
-    expect(written).toBeDefined();
-    expect(written, 'the names stand still').toEqual(before);
-  }).toPass({ timeout: patience, intervals: [300] });
-  const { name, x, y } = written!;
-  if (page.viewportSize()!.width <= 860) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
-
-  await expect(cardNamed(page, name)).toBeVisible();
-  await expectEnd(page, 'fr', openName(page)!);
+    await expect(cardNamed(page, name)).toBeVisible();
+    await expectEnd(page, 'fr', openName(page)!);
+  });
 });
 
 test('a visitor with only a keyboard goes through the home page and finds a name in the list', async ({ page }) => {
@@ -156,11 +153,10 @@ test('a visitor switches a shared link to another language and keeps its name an
   await page.goto(`/it/${path}#nom=${id[row]}&theme=${theme}`);
   await expectEnd(page, 'it', id[row]!);
 
-  await press(
-    page
-      .getByRole('navigation', { name: texts.it.frame.languageSwitch, exact: true })
-      .getByRole('link', { name: texts.en.frame.languageName, exact: true }),
-  );
+  await page
+    .getByRole('navigation', { name: texts.it.frame.languageSwitch, exact: true })
+    .getByRole('link', { name: texts.en.frame.languageName, exact: true })
+    .click();
   await expect(page).toHaveURL(`/en/${path}#nom=${id[row]}&theme=${theme}`);
   await expectEnd(page, 'en', id[row]!);
   const chosen = page.getByRole('main').getByRole('button', { name: new RegExp(`^${texts.en.themes[theme].name}`), pressed: true });

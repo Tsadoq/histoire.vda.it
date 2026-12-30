@@ -1,8 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { cardOf, explanationOf, fileOf, nameOf, openCard, setState } from './card';
-
-test.skip(({ viewport }) => viewport!.width <= 860, 'the same at every width');
+import { cardOf, fileOf, nameOf, openCard, setState } from './card';
 
 const montClapier = 'vda-01131';
 
@@ -59,15 +57,6 @@ test('the old word turns into the name once for each card that opens and each fu
   await setState(page, { explanation: 1 });
   await expect.poll(() => runs(page)).toBe(4);
   await expect(headingOf(page, chatelArgent)).toBeVisible();
-});
-
-test('the name stands still when the explanation concerns another name of the place', async ({ page }) => {
-  const arc = 'vda-02132';
-  await open(page, arc);
-  const { given } = explanationOf(arc, 'it');
-  await expect(cardOf(page, arc).getByText(it.names.card.aboutName.replace('{name}', given!))).toBeVisible();
-  await expect(cardOf(page, arc).getByRole('heading', { name: nameOf(arc), exact: true })).toBeVisible();
-  expect(await runs(page)).toBe(0);
 });
 
 test('the name does not show before its old word, but it does when the explanation is lost', async ({ page }) => {

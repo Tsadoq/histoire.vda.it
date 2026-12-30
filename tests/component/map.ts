@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect as playwrightExpect, test, type Page } from '@playwright/test';
+import { expect as playwrightExpect, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import it from '../../src/texts/it.json' with { type: 'json' };
 
@@ -8,11 +8,6 @@ export const patience = 30_000;
 export const expect = playwrightExpect.configure({ timeout: patience });
 
 export const address = '/it/noms-et-origines/';
-
-const sizeDoesNotMatter = 'the size of the screen makes no difference';
-/** For what the code does in the same way on every screen, one size is enough. */
-export const onlyWide = (page: Page) => test.skip(page.viewportSize()!.width <= 860, sizeDoesNotMatter);
-export const onlyPhone = (page: Page) => test.skip(page.viewportSize()!.width > 860, sizeDoesNotMatter);
 
 export const canvasOf = (page: Page) => page.locator('main canvas.map');
 

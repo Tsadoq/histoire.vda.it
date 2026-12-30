@@ -8,7 +8,7 @@ import { readHeights } from '../../src/map/heights';
 import type { startMap } from '../../src/map/map';
 import { createSurface, groundOf, type Place } from '../../src/map/surface';
 import { onScreen } from '../unit/on-screen';
-import { canvasOf, expect, photograph, pixelsOf, withoutTransitions } from './map';
+import { canvasOf, photograph, pixelsOf, withoutTransitions } from './map';
 
 export type ScreenPoint = readonly [across: number, down: number];
 
@@ -23,7 +23,6 @@ interface Kept {
   chosen: string[];
   /** Only where a test starts the map itself. */
   map: NonNullable<Awaited<ReturnType<typeof startMap>>>;
-  loss: WEBGL_lose_context;
 }
 export type KeptWindow = typeof window & { kept: Kept };
 
@@ -57,7 +56,6 @@ export const followFrames = (page: Page) =>
   });
 
 export const matrixOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.matrix);
-const framesOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.frames);
 export const sentOf = (page: Page) => page.evaluate(() => (window as unknown as KeptWindow).kept.sent);
 
 /** Waits until the map draws no further frames. */
@@ -86,11 +84,8 @@ export async function paintGround(page: Page, grey: '#fff' | '#000', river: '#ff
   });
 }
 
-/**
- * Starts the map of `src/map/` alone in an empty page as large as the window, without a name on it. The ground can have
- * one grey and no river.
- */
-export async function openMapAlone(page: Page, ground?: '#fff' | '#000') {
+/** Starts the map of `src/map/` alone in an empty page as large as the window, without a name on it. */
+export async function openMapAlone(page: Page) {
   await withoutTransitions(page);
   await followFrames(page);
   // The browser gets the modules one by one, without their types; a picture comes as Astro's build hands it over.
@@ -105,7 +100,6 @@ export async function openMapAlone(page: Page, ground?: '#fff' | '#000') {
       : stripTypeScriptTypes(readFileSync(file(`${path}.ts`), 'utf8'));
     return route.fulfill({ contentType: 'text/javascript', body });
   });
-  if (ground) await paintGround(page, ground);
   await page.route('**/map-alone', (route) =>
     route.fulfill({
       contentType: 'text/html',
@@ -139,30 +133,6 @@ export async function openMapAlone(page: Page, ground?: '#fff' | '#000') {
 export async function fly(page: Page, goal: Goal) {
   await page.evaluate((goal) => (window as unknown as KeptWindow).kept.map.fly(goal), goal);
   await settle(page);
-}
-
-/** Takes the map from the graphics card, as a browser can do at any time. */
-export const lose = (page: Page) =>
-  canvasOf(page).evaluate(async (canvas: HTMLCanvasElement) => {
-    const { kept } = window as unknown as KeptWindow;
-    kept.loss ??= canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
-    const heard = new Promise((resolve) => canvas.addEventListener('webglcontextlost', resolve, { once: true }));
-    kept.loss.loseContext();
-    await heard;
-  });
-
-/** Gives it back, and waits until the map is drawn again. */
-export async function restore(page: Page) {
-  const frames = await framesOf(page);
-  await page.evaluate(() => (window as unknown as KeptWindow).kept.loss.restoreContext());
-  // WebKit goes on showing the old picture during the loss, so a photo alone would prove nothing.
-  await expect.poll(() => framesOf(page), 'frames after the return').toBeGreaterThan(frames);
-  await settle(page);
-  const stateOf = (canvas: HTMLCanvasElement) => {
-    const gl = canvas.getContext('webgl2')!;
-    return { isLost: gl.isContextLost(), error: gl.getError() };
-  };
-  expect(await canvasOf(page).evaluate(stateOf)).toEqual({ isLost: false, error: 0 });
 }
 
 /** Where places are on the canvas in the last frame, in CSS pixels; on the ground when they have no height. */

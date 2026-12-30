@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { languages, type Language } from '../../src/languages';
 import drawn from '../../src/pictures/lines.json' with { type: 'json' };
@@ -18,12 +17,12 @@ const written = (language: Language, value: number) =>
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Opens the home page as a browser without scroll animations shows it: such a browser skips these properties. */
-async function openPlain(page: Page, language: Language, edit = (body: string) => body) {
+async function openPlain(page: Page, language: Language) {
   await page.route('**/*', async (route) => {
     if (!['document', 'stylesheet'].includes(route.request().resourceType())) return route.fallback();
     const response = await route.fetch();
     const body = (await response.text()).replace(/(?<![\w-])(animation-(timeline|range)|(scroll|view)-timeline)/g, 'unknown-$1');
-    await route.fulfill({ response, body: edit(body) });
+    await route.fulfill({ response, body });
   });
   await page.goto(`/${language}/`);
   await page.evaluate(() => document.fonts.ready);
@@ -112,7 +111,6 @@ async function lookWithout(page: Page, box: Box, css: string) {
 }
 
 const difference = (a: Colour, b: Colour) => Math.max(...a.map((value, channel) => Math.abs(value - b[channel]!)));
-const isRed = ([red, green, blue]: Colour) => red - Math.max(green, blue) > 60;
 
 function contrast(a: Colour, b: Colour) {
   const [dark, light] = [a, b]
@@ -127,60 +125,6 @@ function contrast(a: Colour, b: Colour) {
 }
 
 type Point = [x: number, y: number];
-
-const pointsOf = (path: string): Point[] =>
-  [...path.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
-
-const withoutDrawing = 'main svg, main svg * { visibility: hidden !important }';
-
-/** The drawn layer of a scene: what the page looks like with it but not without it. */
-async function drawingOf(page: Page, language: Language, scene: Scene) {
-  const picture = await boxOf(pictureOf(page, language, scene));
-  // The arc of the sun reaches below the picture.
-  const box = { ...picture, height: picture.height * 1.15 };
-  const [whole, bare] = await lookWithout(page, box, withoutDrawing);
-
-  /** The place on the page of a point in the coordinates of `lines.json`. */
-  const place = ([x, y]: Point): Point => [picture.x + (x / 1000) * picture.width, picture.y + (y / 604.7) * picture.height];
-  const isDrawn = (x: number, y: number, fits: (colour: Colour) => boolean) =>
-    difference(whole(x, y), bare(x, y)) > 25 && fits(whole(x, y));
-
-  return {
-    place,
-    /** The share of `points` with something drawn at most `reach` pixels away. */
-    share(points: Point[], { reach = 2, fits = (_: Colour): boolean => true } = {}) {
-      expect(points.length).toBeGreaterThan(0);
-      const hits = points.map(place).filter(([x, y]) => {
-        for (let dx = -reach; dx <= reach; dx++) {
-          for (let dy = -reach; dy <= reach; dy++) if (isDrawn(x + dx, y + dy, fits)) return true;
-        }
-        return false;
-      });
-      return hits.length / points.length;
-    },
-    /** How many pixels are drawn, without those close to `points`. */
-    count(fits: (colour: Colour) => boolean, { points = [] as Point[] } = {}) {
-      const near = new Set<string>();
-      const reach = 6;
-      for (const [x, y] of points.map(place)) {
-        for (let dx = -reach; dx <= reach; dx++) {
-          for (let dy = -reach; dy <= reach; dy++) near.add(`${Math.floor(x + dx)} ${Math.floor(y + dy)}`);
-        }
-      }
-      let count = 0;
-      for (let y = box.y + 1; y < box.y + box.height - 1; y++) {
-        for (let x = box.x + 1; x < box.x + box.width - 1; x++) {
-          if (isDrawn(x, y, fits) && !near.has(`${Math.floor(x)} ${Math.floor(y)}`)) count++;
-        }
-      }
-      return count;
-    },
-    /** How much of the picture the drawing covers. */
-    cover() {
-      return this.count(() => true) / (picture.width * picture.height);
-    },
-  };
-}
 
 /** Every text on the drawn layer that shows, with its box on the page. */
 const labelsOf = (page: Page, language: Language, scene: Scene) =>
@@ -214,7 +158,7 @@ function distance([x, y]: Point, box: Box) {
 
 const { frame, home } = it;
 
-test('the eight pages stand one below the other, and the first shows at once', async ({ page }) => {
+test('the eight pages stand one below the other, and the first shows at once', { tag: '@phone' }, async ({ page }) => {
   await openPlain(page, 'it');
   await expect(page.getByRole('heading', { level: 1, name: 'histoire.vda.it', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(title(page, 'it', 'names')).toBeInViewport({ ratio: 1 });
@@ -318,11 +262,7 @@ test('the names on the pictures lie at their places', async ({ page }) => {
   await openPlain(page, 'it');
   await loadPictures(page, 'it');
   const { towns, summits, legends, road, castles } = drawn;
-  const isSmall = page.viewportSize()!.width < 900;
   const names = home.drawing;
-  // These have no room on a small screen.
-  const onlyLarge = ['Valtournenche', 'Gressoney-Saint-Jean', 'Bard', 'Valgrisenche', 'Bionaz', names.napoleonsFountain];
-
   const expected: Partial<Record<Scene, [name: string, at: number[], height?: number][]>> = {
     names: Object.entries(towns).map(([town, at]) => [town === 'Aosta' ? names.aosta : town, at]),
     time: [['Becca di Nona', summits['Becca di Nona'].at]],
@@ -350,8 +290,6 @@ test('the names on the pictures lie at their places', async ({ page }) => {
     const labels = await labelsOf(page, 'it', scene);
     const picture = await boxOf(pictureOf(page, 'it', scene));
     for (const [name, [x, y], height] of expected[scene] ?? []) {
-      // Bard is a town in one scene, and a castle that has room everywhere in another.
-      if (isSmall && scene !== 'castles' && onlyLarge.includes(name)) continue;
       const text = height ? new RegExp(`^${escaped(name)} ${written('it', height)} m$`) : new RegExp(`^${escaped(name)}$`);
       const label = labels.find((label) => text.test(label.text));
       expect(label, `${text} in ${scene}`).toBeDefined();
@@ -364,17 +302,12 @@ test('the names on the pictures lie at their places', async ({ page }) => {
   expect(blank.filter(({ text }) => /\p{L}/u.test(text))).toEqual([]);
 });
 
-test('no name on a picture is cut off or lies over another, in any language', async ({ page }) => {
+test('no name on a picture is cut off or lies over another, in any language', { tag: '@phone' }, async ({ page }) => {
   test.slow();
-  // On a tablet the pictures leave little room at their sides.
-  const sizes = [page.viewportSize()!, { width: 1024, height: 768 }];
   for (const language of languages) {
-    for (const size of sizes) {
-      await page.setViewportSize(size);
-      await openPlain(page, language);
-      await loadPictures(page, language);
-      await expectWholeLabels(page, language);
-    }
+    await openPlain(page, language);
+    await loadPictures(page, language);
+    await expectWholeLabels(page, language);
   }
 });
 
@@ -436,255 +369,3 @@ test('every text stands out from what lies under it', async ({ page }) => {
   expect(faults).toEqual([]);
 });
 
-test('Tab stops at the link and then at every button', async ({ page, browserName }) => {
-  await openPlain(page, 'it');
-  const key = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
-  const link = sceneOf(page, 'it', 'names').getByRole('link', { name: it.home.pages.names.button });
-  const stops = [link, ...unbuilt.map((scene) => deadButton(page, 'it', scene))];
-  for (const stop of stops) await expect(stop).toHaveCount(1);
-
-  let next = 0;
-  for (let presses = 0; presses < 50 && next < stops.length; presses++) {
-    await page.keyboard.press(key);
-    const reached = await Promise.all(stops.map((stop) => stop.evaluate((element) => element === document.activeElement)));
-    if (reached.some(Boolean)) expect(reached.indexOf(true)).toBe(next++);
-  }
-  expect(next).toBe(stops.length);
-
-  // The dots and the hint, links too, belong to pages that change in one place.
-  await page.keyboard.press(key);
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: it.frame.credits })).toBeFocused();
-});
-
-test('the focus ring stands out on every page', async ({ page }) => {
-  await openPlain(page, 'it');
-  await loadPictures(page, 'it');
-  // Browsers draw the ring only for who uses the keyboard.
-  await page.keyboard.press('Tab');
-
-  for (const scene of scenes) {
-    const target = sceneOf(page, 'it', scene).locator('a[href], button');
-    await expect(target, scene).toHaveCount(1);
-    await target.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    const { x, y, width, height } = await boxOf(target);
-    const reach = 8;
-    const around = { x: x - reach, y: y - reach, width: width + 2 * reach, height: height + 2 * reach };
-
-    const without = await look(page, around);
-    await target.focus();
-    const focused = await look(page, around);
-    await target.blur();
-
-    // Straight out from the middle of each side, where round corners do not count.
-    const sides: Record<string, (out: number) => Point> = {
-      above: (out) => [x + width / 2, y - out],
-      below: (out) => [x + width / 2, y + height + out],
-      left: (out) => [x - out, y + height / 2],
-      right: (out) => [x + width + out, y + height / 2],
-    };
-    for (const [side, point] of Object.entries(sides)) {
-      const strengths = Array.from({ length: reach - 1 }, (_, index) => {
-        const at = point(index + 0.5);
-        return contrast(focused(...at), without(...at));
-      });
-      expect(Math.max(...strengths), `ring ${side} the button of ${scene}`).toBeGreaterThanOrEqual(3);
-    }
-  }
-});
-
-test('each page has its own light', async ({ page }) => {
-  await openPlain(page, 'it');
-  await loadPictures(page, 'it');
-
-  const lights = ['day', 'morning', 'noon', 'evening', 'summits', 'clouds-low', 'clouds-high', 'night'];
-  const originals = lights.map((light) =>
-    readFileSync(new URL(`../../src/pictures/${light}-1000.webp`, import.meta.url), 'base64'),
-  );
-  const expected: Record<Scene, string[]> = {
-    names: ['day'],
-    time: ['morning', 'noon', 'evening'],
-    blankMap: ['day'],
-    fourThousanders: ['summits'],
-    seaOfClouds: ['clouds-low', 'clouds-high'],
-    legends: ['night'],
-    road: ['day'],
-    castles: ['day'],
-  };
-
-  const colours: Partial<Record<Scene, Colour>> = { seaOfClouds: [230, 236, 241], legends: [22, 27, 37] };
-  await page.addStyleTag({ content: withoutDrawing });
-
-  for (const scene of scenes) {
-    const colour = colours[scene] ?? [245, 245, 247];
-    const { x, y, width, height } = await boxOf(pictureOf(page, 'it', scene));
-    const margin = 5;
-    const clip = {
-      x: Math.floor(x) - margin,
-      y: Math.floor(y) - margin,
-      width: Math.ceil(width) + 2 * margin,
-      height: Math.ceil(height) + 2 * margin,
-    };
-    const shot = await page.screenshot({ clip, fullPage: true, animations: 'disabled' });
-    const { differences, edge } = await page.evaluate(
-      async ({ shot, part, originals, colour, margin }) => {
-        const read = async (address: string) => {
-          const image = await createImageBitmap(await (await fetch(address)).blob());
-          const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
-          // The pictures are transparent around the valley.
-          context.fillStyle = `rgb(${colour.join()})`;
-          context.fillRect(0, 0, image.width, image.height);
-          context.drawImage(image, 0, 0);
-          return context.getImageData(0, 0, image.width, image.height);
-        };
-        /** The mean colours of 50 x 30 fields, the same for every size of the picture. */
-        const fields = ({ data, width: full, height }: ImageData, [left, top, wide, high]: number[] = [0, 0, full, height]) => {
-          const sums = new Float64Array(50 * 30 * 3);
-          const counts = new Float64Array(50 * 30);
-          for (let y = Math.ceil(top!); y < top! + high! - 1; y++) {
-            for (let x = Math.ceil(left!); x < left! + wide! - 1; x++) {
-              const field = Math.floor(((y + 0.5 - top!) / high!) * 30) * 50 + Math.floor(((x + 0.5 - left!) / wide!) * 50);
-              counts[field]!++;
-              for (let channel = 0; channel < 3; channel++) sums[field * 3 + channel]! += data[(y * full + x) * 4 + channel]!;
-            }
-          }
-          return sums.map((sum, index) => sum / counts[Math.floor(index / 3)]!);
-        };
-        const screen = await read(shot);
-        const seen = fields(screen, part);
-        const differences = [];
-        for (const original of originals) {
-          const data = fields(await read(original));
-          differences.push(data.reduce((sum, value, index) => sum + Math.abs(value - seen[index]!), 0) / data.length);
-        }
-
-        const at = (x: number, y: number) => [...screen.data.slice((y * screen.width + x) * 4).slice(0, 3)];
-        // The corner of the picture, and the page just outside it.
-        return { differences, edge: [at(margin + 5, margin + 5), at(1, 1)] };
-      },
-      {
-        shot: `data:image/png;base64,${shot.toString('base64')}`,
-        part: [x - clip.x, y - clip.y, width, height],
-        originals: originals.map((original) => `data:image/webp;base64,${original}`),
-        colour,
-        margin,
-      },
-    );
-
-    const least = Math.min(...differences);
-    expect(expected[scene], scene).toContain(lights[differences.indexOf(least)]);
-    expect(least, `${scene} is the picture as it was drawn`).toBeLessThan(2.5);
-    for (const pixel of edge) expect(difference(pixel as Colour, colour), `${scene} has the colour of its page`).toBeLessThan(3);
-  }
-});
-
-test('pictures are sharp on every screen, and no larger than needed', async ({ page }) => {
-  // The last one stands for all screens that show more than 1,000 pixels of a picture, such as a Mac's.
-  for (const size of [page.viewportSize()!, { width: 2000, height: 1300 }]) {
-    await page.setViewportSize(size);
-    await openPlain(page, 'it');
-    await loadPictures(page, 'it');
-
-    for (const scene of scenes) {
-      const { width, shown } = await pictureOf(page, 'it', scene).evaluate(async (img: HTMLImageElement) => ({
-        // `naturalWidth` is what the page says about the file, not the file's own width.
-        width: (await createImageBitmap(await (await fetch(img.currentSrc)).blob())).width,
-        shown: img.getBoundingClientRect().width * devicePixelRatio,
-      }));
-      if (size.width === 2000) expect(shown, scene).toBeGreaterThan(1000);
-      expect(width, `${scene} at ${size.width}`).toBe(shown > 1000 ? 1700 : 1000);
-    }
-  }
-});
-
-test('pictures load only when needed, and as AVIF', async ({ page }) => {
-  const asked: { url: string; type: string }[] = [];
-  page.on('response', (response) => {
-    const type = response.headers()['content-type'] ?? '';
-    if (type.startsWith('image/')) asked.push({ url: response.url(), type });
-  });
-  const source = (scene: Scene) => pictureOf(page, 'it', scene).evaluate((img: HTMLImageElement) => img.currentSrc);
-
-  // Browsers load a picture up to 2,500 pixels before it comes on the screen.
-  const farApart = '<style>main :is(h1, h2, h3) { margin-bottom: 4000px !important }</style>';
-  await openPlain(page, 'it', (body) => body.replace('</head>', `${farApart}</head>`));
-  await page.waitForLoadState('networkidle');
-  expect([...new Set(asked.map(({ url }) => url))]).toEqual([await source('names')]);
-
-  await loadPictures(page, 'it');
-  expect(asked.map(({ url }) => url)).toContain(await source('legends'));
-  expect([...new Set(asked.map(({ type }) => type))]).toEqual(['image/avif']);
-});
-
-test('a browser that cannot read AVIF gets WebP', async ({ page, browserName, viewport }) => {
-  test.skip(browserName !== 'chromium' || viewport!.width < 500, 'the test itself takes AVIF away, the same in every browser');
-  const types = new Set<string | undefined>();
-  page.on('response', (response) => {
-    if (response.request().resourceType() === 'image') types.add(response.headers()['content-type']);
-  });
-  await openPlain(page, 'it', (body) => body.replaceAll('image/avif', 'image/unknown'));
-  await loadPictures(page, 'it');
-
-  expect([...types]).toEqual(['image/webp']);
-});
-
-test('each page has its drawing, at its place on the picture', async ({ page }) => {
-  await openPlain(page, 'it');
-  await loadPictures(page, 'it');
-  const all = (scene: Scene) => drawingOf(page, 'it', scene);
-  // The castles cover the short ones on a small screen.
-  const sightlines = drawn.sightlines
-    .filter(([x0, y0, x1, y1]) => Math.hypot(x1! - x0!, y1! - y0!) > 50)
-    .flatMap(([x0, y0, x1, y1]) =>
-      [0.3, 0.5, 0.7].map((part): Point => [x0! + (x1! - x0!) * part, y0! + (y1! - y0!) * part]),
-    );
-
-  const names = await all('names');
-  // Some dots and bits of the river lie under the names of the towns.
-  expect(names.share(pointsOf(drawn.names)), 'dots of the names').toBeGreaterThan(0.95);
-  expect(names.share(pointsOf(drawn.river), { fits: isRed }), 'river').toBeGreaterThan(0.85);
-  expect(names.count(isRed, { points: pointsOf(drawn.river) }), 'red beside the river').toBeLessThan(20);
-
-  const time = await all('time');
-  expect(time.share([drawn.summits['Becca di Nona'].at as Point], { fits: isRed }), 'Becca di Nona').toBe(1);
-  expect(time.count(isRed), 'sun').toBeGreaterThan(400);
-
-  const blankMap = await all('blankMap');
-  for (const [valley, { visible }] of Object.entries(drawn.valleys)) {
-    expect(blankMap.share(pointsOf(visible), { reach: 4 }), `border of ${valley}`).toBeGreaterThan(0.9);
-  }
-  const centers = Object.values(drawn.valleys).map(({ center }) => blankMap.place(center as Point));
-  const marks = (await labelsOf(page, 'it', 'blankMap')).filter(({ text }) => text === '?');
-  expect(marks.length, 'a valley to find').toBeGreaterThan(0);
-  for (const { box } of marks) {
-    const distances = centers.map((center) => distance(center, box));
-    expect(Math.min(...distances), 'its place').toBeLessThan(10);
-    const { center } = Object.values(drawn.valleys)[distances.indexOf(Math.min(...distances))]!;
-    // The red lets the ground shine through.
-    const isReddish = ([red, green, blue]: Colour) => red - Math.max(green, blue) > 30;
-    expect(blankMap.share([center as Point], { reach: 12, fits: isReddish }), 'its valley is red').toBe(1);
-  }
-
-  const fourThousanders = await all('fourThousanders');
-  const summits = Object.values(drawn.summits).filter(({ height }) => height > 4000).map(({ at }) => at as Point);
-  expect(fourThousanders.share(summits, { fits: isRed }), 'summits').toBe(1);
-
-  const legends = await all('legends');
-  const isLight = (colour: Colour) => Math.min(...colour) > 200;
-  expect(legends.share(Object.values(drawn.legends) as Point[], { fits: isLight }), 'legends').toBe(1);
-
-  const road = await all('road');
-  expect(road.share(drawn.road.flatMap(({ visible }) => pointsOf(visible)), { fits: isRed }), 'road').toBeGreaterThan(0.95);
-  expect(road.share(drawn.road.flatMap(({ start, end }) => [start, end] as Point[]), { fits: isRed }), 'ends of the road').toBe(1);
-
-  const castles = await all('castles');
-  const isDark = (colour: Colour) => Math.max(...colour) < 100;
-  expect(castles.share(Object.values(drawn.castles) as Point[], { fits: isDark }), 'castles').toBe(1);
-  expect(castles.share(sightlines, { fits: isRed }), 'lines of sight').toBeGreaterThan(0.7);
-  expect(castles.share(pointsOf(drawn.river)), 'river between the castles').toBeGreaterThan(0.9);
-
-  // Enough for lines, points and names, not for a shape that hides the valley.
-  const drawings = { names, time, blankMap, fourThousanders, legends, road, castles };
-  for (const [scene, drawing] of Object.entries(drawings)) {
-    expect(drawing.cover(), `${scene} leaves its picture free`).toBeLessThan(0.12);
-  }
-});

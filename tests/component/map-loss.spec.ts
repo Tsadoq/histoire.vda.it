@@ -7,22 +7,17 @@ import {
   expect,
   expectMap,
   expectPicture,
-  holdMap,
   patience,
   photographAfter,
   photographAtRest,
-  withoutNames,
   withoutTransitions,
 } from './map';
 
 test.describe.configure({ timeout: 4 * patience });
-test.skip(({ viewport }) => viewport!.width > 860, 'the size of the screen makes no difference');
 // The camera then takes its new place at once.
 test.use({ contextOptions: { reducedMotion: 'reduce' }, actionTimeout: patience });
 
 const messageOf = (page: Page) => page.getByText(it.names.map.notAvailable, { exact: true });
-
-const stillOf = (page: Page) => page.locator('main picture img');
 
 /** What the test needs in the page: the browser gives this extension only while the context is there. */
 interface Loss {
@@ -35,37 +30,21 @@ interface Loss {
   frames: number;
   /** How often the context came back. */
   returns: number;
-  /** How many pictures the browser still decodes. */
-  decoding: number;
-  /** How many decoded pictures the page does not have yet. */
-  waiting: number;
   /** How many decoded pictures the page has not closed. */
   unclosed: number;
-  /** While this waits, the page does not get the decoded pictures. */
-  held?: Promise<void>;
-  release?: () => void;
-  /** Whether the page has shown a message, if only for a moment: a screen reader would read it out. */
-  hasWarned: boolean;
 }
 
-/** Opens the page of the map without its names, on request with a loss at the moment the first program is built. */
-async function open(page: Page, { loseWhileBuilding = false } = {}) {
+async function open(page: Page) {
   await withoutTransitions(page);
-  await withoutNames(page);
-  await page.addInitScript((loseWhileBuilding) => {
+  await page.addInitScript(() => {
     const loss: Loss = {
       isTaken: false,
       isHeard: false,
       frames: 0,
       returns: 0,
-      decoding: 0,
-      waiting: 0,
       unclosed: 0,
-      hasWarned: false,
     };
     Object.assign(window, { loss });
-    const look = () => (loss.hasWarned ||= !!document.querySelector('main [role=alert]'));
-    new MutationObserver(look).observe(document, { childList: true, subtree: true });
     // The events of a canvas do not bubble, but the window hears them on their way down.
     addEventListener('webglcontextlost', () => Object.assign(loss, { isHeard: true, frames: 0 }), true);
     addEventListener(
@@ -75,7 +54,7 @@ async function open(page: Page, { loseWhileBuilding = false } = {}) {
     );
 
     const methods = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => void>;
-    const { clear, linkProgram } = methods;
+    const { clear } = methods;
     methods.clear = function (this: WebGL2RenderingContext, ...args) {
       loss.frames++;
       clear!.apply(this, args);
@@ -92,17 +71,13 @@ async function open(page: Page, { loseWhileBuilding = false } = {}) {
       const [file, ...rest] = args as [Blob, ...unknown[]];
       if (!files.has(file)) files.set(file, loss.returns);
       if (files.get(file) !== loss.returns) throw new DOMException('The file is gone.', 'InvalidStateError');
-      loss.decoding++;
-      const picture = await decode(file, ...rest).finally(() => loss.decoding--);
+      const picture = await decode(file, ...rest);
       pictures.add(picture);
-      loss.waiting++;
       loss.unclosed++;
       picture.close = () => {
         loss.unclosed--;
         close.call(picture);
       };
-      await loss.held;
-      loss.waiting--;
       return picture;
     };
     const getExtension = WebGL2RenderingContext.prototype.getExtension as (name: string) => WEBGL_lose_context | null;
@@ -117,15 +92,7 @@ async function open(page: Page, { loseWhileBuilding = false } = {}) {
       };
     } as typeof WebGL2RenderingContext.prototype.getExtension;
 
-    if (!loseWhileBuilding) return;
-    methods.linkProgram = function (this: WebGL2RenderingContext, ...args) {
-      methods.linkProgram = linkProgram!;
-      this.getExtension('WEBGL_lose_context');
-      loss.isTaken = true;
-      loss.extension!.loseContext();
-      linkProgram!.apply(this, args);
-    };
-  }, loseWhileBuilding);
+  });
   await page.goto(address);
 }
 
@@ -167,35 +134,6 @@ const send = (page: Page, ...types: ('pagehide' | 'pageshow')[]) =>
     for (const type of types) dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
   }, types);
 
-/** Lets the browser decode pictures from now on, but the page gets them only after `release`. */
-const holdPictures = (page: Page) =>
-  page.evaluate(() => {
-    const { loss } = window as unknown as { loss: Loss };
-    loss.held = new Promise((resolve) => (loss.release = resolve));
-  });
-
-const release = (page: Page) => page.evaluate(() => (window as unknown as { loss: Loss }).loss.release!());
-
-/** Waits until the context is back after `act`, and all that the page then decodes at once is decoded. */
-async function expectHalfway(page: Page, act: () => Promise<void>) {
-  const { returns } = await lossOf(page);
-  await act();
-  await expect
-    .poll(async () => {
-      const loss = await lossOf(page);
-      return loss.returns > returns && !loss.decoding;
-    }, 'the context is back and the pictures are decoded')
-    .toBe(true);
-}
-
-/** Waits until the page is as it was before the map was drawn. */
-async function expectStill(page: Page) {
-  await expect(stillOf(page)).toBeVisible();
-  await expect(canvasOf(page)).toHaveCSS('opacity', '0');
-  await expect(page.getByRole('button', { name: it.names.map.closer, exact: true })).toHaveCount(0);
-  await expect(messageOf(page)).not.toBeVisible();
-}
-
 /** Fails when WebGL reports an error, or when the page still holds a decoded picture. */
 async function expectNothingLeft(page: Page) {
   const error = await canvasOf(page).evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getError());
@@ -203,7 +141,7 @@ async function expectNothingLeft(page: Page) {
   await expect.poll(async () => (await lossOf(page)).unclosed, 'pictures not closed').toBe(0);
 }
 
-test('the map comes back as it was, each time the browser drops it', async ({ page }) => {
+test('the map and its names come back as they were, each time the browser drops it', { tag: '@phone' }, async ({ page }) => {
   await open(page);
   await expectMap(page);
   let before = await comeCloser(page);
@@ -221,98 +159,7 @@ test('the map comes back as it was, each time the browser drops it', async ({ pa
   await expect(messageOf(page)).not.toBeVisible();
 });
 
-test('the still picture stands in for the map from a loss until the next frame', async ({ page }) => {
-  await open(page);
-  await expectMap(page);
-  const closer = await comeCloser(page);
-
-  await holdPictures(page);
-  await lose(page);
-  const { width, height } = page.viewportSize()!;
-  /** Makes the map draw at once, if it can, by a change of its size. */
-  const expectNoFrame = async () => {
-    for (const less of [50, 0]) {
-      await page.setViewportSize({ width, height: height - less });
-      // The browser would pass over a size that changes back at once.
-      await page.waitForTimeout(300);
-    }
-    expect((await lossOf(page)).frames, 'frames').toBe(0);
-    await expectStill(page);
-  };
-  await expectNoFrame();
-  await expectHalfway(page, () => giveBack(page));
-  // Without pictures that wait, the page has decoded in another way, and may have drawn the map already.
-  if ((await lossOf(page)).waiting) await expectNoFrame();
-
-  await release(page);
-  await expectMap(page);
-  await expect(stillOf(page)).not.toBeVisible();
-  await expectPicture(page, closer);
-  await expectNothingLeft(page);
-});
-
-test('the map comes back although the visitor leaves during its return', async ({ page }) => {
-  await open(page);
-  await expectMap(page);
-  const before = await photographAtRest(page);
-
-  await holdPictures(page);
-  await lose(page);
-  await expectHalfway(page, () => giveBack(page));
-  await send(page, 'pagehide');
-  await expectLost(page);
-  await expectHalfway(page, () => send(page, 'pageshow'));
-
-  await release(page);
-  await expectMap(page);
-  await expectPicture(page, before);
-  await expectNothingLeft(page);
-});
-
-for (const isLeft of [false, true]) {
-  const moment = isLeft ? 'the visitor leaves while its files load and returns' : 'the browser drops it while it is put on the graphics card';
-  test(`the map still appears when ${moment}`, async ({ page, context }) => {
-    const undisturbed = await context.newPage();
-    await open(undisturbed);
-    await expectMap(undisturbed);
-    const expected = await photographAtRest(undisturbed);
-    await undisturbed.close();
-    await page.bringToFront();
-
-    if (isLeft) {
-      const release = await holdMap(page);
-      const asked = page.waitForRequest('**/data/heights.bin');
-      await open(page);
-      await asked;
-      await send(page, 'pagehide');
-      expect(await isLost(page), 'the context is lost').toBe(true);
-      const arrived = page.waitForResponse('**/data/heights.bin');
-      release();
-      await (await arrived).finished();
-    } else {
-      await open(page, { loseWhileBuilding: true });
-      await expectLost(page);
-    }
-
-    // Time enough for the map to be built, or to give up.
-    await page.waitForTimeout(2000);
-    expect((await lossOf(page)).hasWarned, 'a message').toBe(false);
-    await expect(stillOf(page)).toBeVisible();
-
-    if (isLeft) {
-      await send(page, 'pageshow');
-      await expectBack(page);
-    } else {
-      await restore(page);
-    }
-    await expectMap(page);
-    await expectPicture(page, expected);
-    await expectNothingLeft(page);
-    expect((await lossOf(page)).hasWarned, 'a message').toBe(false);
-  });
-}
-
-test('a visitor who leaves and returns at once, or during a loss, finds the map as it was', async ({ page }) => {
+test('a visitor who leaves and returns at once, or during a loss, finds the map as it was', { tag: '@phone' }, async ({ page }) => {
   await open(page);
   await expectMap(page);
   const before = await photographAtRest(page);

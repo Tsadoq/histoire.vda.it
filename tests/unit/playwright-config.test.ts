@@ -1,22 +1,35 @@
+import { execFileSync } from 'node:child_process';
 import { afterEach, expect, test, vi } from 'vitest';
 
 afterEach(() => vi.unstubAllEnvs());
 
-async function configWith(siteUrl: string | undefined) {
+async function configWith(siteUrl: string | undefined, swap?: string) {
   vi.stubEnv('SITE_URL', siteUrl);
+  vi.stubEnv('SWAP_BROWSERS', swap);
   vi.resetModules();
   return (await import('../../playwright.config')).default;
 }
 
-test('the browser tests run in Chromium and WebKit, on a desktop and a phone screen', async () => {
-  const config = await configWith(undefined);
+test.each([
+  ['Chromium', 'WebKit', undefined],
+  ['WebKit', 'Chromium', '1'],
+])('desktop tests run in %s and phone tests in %s when SWAP_BROWSERS is %j', async (desktop, phone, swap) => {
+  const { projects } = await configWith(undefined, swap);
 
-  expect(config.projects?.map((project) => project.use)).toMatchObject([
-    { browserName: 'chromium', viewport: { width: 1440, height: 900 } },
-    { browserName: 'chromium', viewport: { width: 390, height: 844 } },
-    { browserName: 'webkit', viewport: { width: 1440, height: 900 } },
-    { browserName: 'webkit', viewport: { width: 390, height: 844 } },
+  expect(projects).toMatchObject([
+    { grepInvert: /@phone/, use: { browserName: desktop.toLowerCase(), viewport: { width: 1440, height: 900 } } },
+    { grep: /@phone/, use: { browserName: phone.toLowerCase(), viewport: { width: 390, height: 844 } } },
   ]);
+});
+
+// More tests make every change wait longer, so a new one takes the place of one that matters less.
+test.each([
+  ['component', 100],
+  ['e2e', 30],
+])('"npm run test:%s" runs at most %i tests', { timeout: 60_000 }, (suite, most) => {
+  const list = execFileSync('npm', ['run', `test:${suite}`, '--', '--list'], { encoding: 'utf8' });
+
+  expect(Number(/^Total: (\d+) tests/m.exec(list)?.[1])).toBeLessThanOrEqual(most);
 });
 
 test('the browser tests use the address in SITE_URL', async () => {

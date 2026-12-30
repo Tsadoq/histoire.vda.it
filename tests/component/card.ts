@@ -4,7 +4,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import type { Language } from '../../src/languages';
 import type { Explanation } from '../../src/names/explanations';
 import type { State } from '../../src/names/state';
-import type { Texts } from '../../src/texts';
 import { bundleStage } from './bundle';
 import type * as Stage from './card.stage';
 import { patience } from './map';
@@ -45,7 +44,7 @@ const settlement = { kind: 'settlement', status: 'located', height: 700, explana
 
 /**
  * Made-up places, whose facts no release of the dataset changes. Each stands for one or two cases.
- * Their ids lead to the files `01.json` to `14.json`, so a name of a file without its zero would show.
+ * Their ids lead to the files `01.json` to `13.json`, so a name of a file without its zero would show.
  */
 export const madeUp = {
   /** Has everything, and a second explanation without a language and a link. */
@@ -121,23 +120,10 @@ export const madeUp = {
       oneOf(3, 'garda', 'rock_or_soil'),
     ],
   },
-  /** The first explanation has an old word. */
-  twoOpinions: {
-    ...settlement,
-    id: 'vda-90060',
-    name: 'Due Pareri',
-    agreement: 'conflicting',
-    explanations: [
-      oneOf(1, 'arla', 'plant', { word: 'duae' }),
-      oneOf(2, 'berna', 'water'),
-      oneOf(1, 'corva', 'animal'),
-      oneOf(2, 'dorna', 'person'),
-    ],
-  },
   /** They say different things, and all can be true. */
   opinionsThatFit: {
     ...settlement,
-    id: 'vda-90061',
+    id: 'vda-90060',
     name: 'Pareri Vicini',
     agreement: 'compatible',
     explanations: [oneOf(1, 'arla', 'plant'), oneOf(2, 'berna', 'water'), oneOf(1, 'corva', 'animal')],
@@ -145,7 +131,7 @@ export const madeUp = {
   /** The sources of the dataset disagree, but only those of one opinion are shown. */
   oneOpinionLeft: {
     ...settlement,
-    id: 'vda-90062',
+    id: 'vda-90061',
     name: 'Parere Rimasto',
     agreement: 'conflicting',
     explanations: [oneOf(1, 'arla', 'plant'), oneOf(1, 'berna', 'water')],
@@ -160,12 +146,9 @@ export const data = (file: string) =>
 const names: {
   id: string[];
   name: string[];
-  kind: number[];
   agreement: number[];
-  words: { kind: (keyof Texts['kinds'])[]; agreement: string[] };
+  words: { agreement: string[] };
 } = data('names.json');
-/** A place of the dataset, whichever comes first, and its kind. */
-export const realPlace = { id: names.id[0]!, kind: names.words.kind[names.kind[0]!]! };
 export const nameOf = (id: string) => madeUpOf(id)?.name ?? names.name[names.id.indexOf(id)]!;
 
 export const fileOf = (id: string, language: Language) =>
@@ -206,14 +189,6 @@ export function longestExplanation(language: Language) {
   return all.reduce((longest, each) => (each.length > longest.length ? each : longest));
 }
 
-/** For each length of a name, the id of the one with the longest word. */
-export function widestNames() {
-  const longestWord = (id: string) => Math.max(...nameOf(id).split(/[ -]/).map((word) => word.length));
-  const byWord = [...names.id].sort((one, other) => longestWord(one) - longestWord(other));
-  // Of each length the last one stays.
-  return [...new Map(byWord.map((id) => [nameOf(id).length, id])).values()];
-}
-
 let bundle: ReturnType<typeof bundleStage> | undefined;
 
 /** Adds the explanations of the made-up places to the files. A route that comes later can leave its request to this one. */
@@ -243,19 +218,6 @@ export async function openCard(
 
 export const setState = (page: Page, change: Partial<State>) => page.evaluate((change) => stage.set(change), change);
 export const getState = (page: Page) => page.evaluate(() => stage.get());
-
-/** Opens the card and says how far above the start of its movement it comes to rest. */
-export async function slideOf(page: Page, id: string) {
-  await setState(page, { name: undefined });
-  // Held at its start, because a slow machine would look too late.
-  await page.addStyleTag({ content: '.card { animation-play-state: paused !important }' });
-  await setState(page, { name: id });
-  return cardOf(page, id).evaluate((card) => {
-    const start = card.getBoundingClientRect().bottom;
-    for (const movement of card.getAnimations()) movement.finish();
-    return start - card.getBoundingClientRect().bottom;
-  });
-}
 
 /** Waits until the card has come to rest. */
 export const expectRest = (card: Locator) =>

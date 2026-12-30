@@ -1,13 +1,11 @@
 import { defineConfig } from '@playwright/test';
 
-const browsers = ['chromium', 'webkit'] as const;
-const screens = [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
-];
+// Each test runs on one screen: on the phone if it has the tag `@phone`. At night the two browsers change places.
+const [onDesktop, onPhone] = process.env.SWAP_BROWSERS ? (['webkit', 'chromium'] as const) : (['chromium', 'webkit'] as const);
 
 // Chromium on Linux rounds the width of each letter and colours the edges of text; on a Mac it does neither.
 const chromium = { launchOptions: { args: ['--font-render-hinting=none', '--disable-lcd-text'] } };
+const browser = (browserName: 'chromium' | 'webkit') => ({ browserName, ...(browserName === 'chromium' && chromium) });
 
 const siteUrl = process.env.SITE_URL;
 
@@ -23,12 +21,10 @@ export default defineConfig({
     // SITE_PORT is set below, once the local server says which port it got.
     baseURL: siteUrl || `http://localhost:${process.env.SITE_PORT}`,
   },
-  projects: browsers.flatMap((browserName) =>
-    screens.map((viewport) => ({
-      name: `${browserName}-${viewport.width}x${viewport.height}`,
-      use: { browserName, viewport, ...(browserName === 'chromium' && chromium) },
-    })),
-  ),
+  projects: [
+    { name: `desktop-${onDesktop}`, grepInvert: /@phone/, use: { ...browser(onDesktop), viewport: { width: 1440, height: 900 } } },
+    { name: `phone-${onPhone}`, grep: /@phone/, use: { ...browser(onPhone), viewport: { width: 390, height: 844 } } },
+  ],
   ...(!siteUrl && {
     webServer: {
       // Port 0 takes a free port, so that two runs on one machine never want the same.

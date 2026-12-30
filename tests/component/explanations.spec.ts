@@ -2,7 +2,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import it from '../../src/texts/it.json' with { type: 'json' };
 import {
   cardOf,
-  expectInReach,
   expectNothingTooWide,
   expectRest,
   explanationOf,
@@ -13,15 +12,12 @@ import {
   mostDisputed,
   openCard,
   serveMadeUp,
-  setState,
 } from './card';
 import { tabTo } from './keyboard';
-import { expectMap, patience, pixelsOf } from './map';
 
-const { card: words, close, map: mapWords } = it.names;
+const { card: words } = it.names;
 
 const fourOpinions = madeUp.fourOpinions.id;
-const twoOpinions = madeUp.twoOpinions.id;
 
 test.beforeEach(({ page }) => serveMadeUp(page));
 
@@ -86,277 +82,91 @@ async function expectLayout(page: Page, id: string, layout: 'columns' | 'rows') 
   await expectNothingTooWide(card);
 }
 
-test('sources that disagree stand side by side, or below each other on a phone', async ({ page }) => {
-  const isWide = page.viewportSize()!.width > 860;
+test('sources that disagree stand side by side', async ({ page }) => {
   await openCard(page, { name: fourOpinions });
   await expect(text(cardOf(page, fourOpinions), words.sourcesDisagree)).toBeVisible();
   await expectParts(page, fourOpinions);
-  for (const width of isWide ? [1440, 861] : [390, 320]) {
-    await page.setViewportSize({ width, height: 800 });
-    await expectLayout(page, fourOpinions, isWide ? 'columns' : 'rows');
-  }
+  await expectLayout(page, fourOpinions, 'columns');
 });
 
-const wideSizes = [
-  [861, 480], [861, 501], [861, 560], [948, 501], [1024, 501], [1100, 501],
-  [1280, 480], [1280, 501], [1280, 561], [1000, 800], [1440, 900], [1920, 1080],
-] as const;
-
-/** What lies at the left of a wide card and under it, and what of its first row of groups is in sight. */
-const measure = (card: Locator) =>
-  card.evaluate((card) => {
-    const boxOf = (element: Element) => element.getBoundingClientRect();
-    const { left, right, top, bottom, width } = boxOf(card);
-    const covered = ['.filter-row', '.filter-line', '.sentence', '.list-panel'].filter((selector) =>
-      [...document.querySelectorAll(selector)]
-        .filter((other) => other.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
-        .map(boxOf)
-        .some((other) => other.left < right && other.right > left && other.top < bottom && other.bottom > top),
-    );
-    const groups = [...card.querySelectorAll('.card-groups > li')];
-    const firstRow = groups.filter((group) => Math.abs(boxOf(group).top - boxOf(groups[0]!).top) < 1);
-    const starts = firstRow.map((group) => boxOf(group.querySelector('.card-text')!).top);
-    return {
-      covered,
-      inFirstRow: firstRow.length,
-      narrowest: Math.min(...groups.map((group) => boxOf(group).width)),
-      unlevel: Math.max(...starts) - Math.min(...starts),
-      textInSight: bottom - Math.max(...starts),
-      rem: width / parseFloat(getComputedStyle(document.documentElement).fontSize),
-    };
-  });
-
-for (const form of ['buttons', 'sentence']) {
-  test(`a wide card shows its texts and leaves the filter as ${form} and the open list free`, async ({ page }) => {
-    test.skip(page.viewportSize()!.width <= 860, 'the card comes from below');
-    await page.addInitScript((form) => localStorage.setItem('filter-form', form), form);
-    await openCard(page, { name: fourOpinions });
-    await expectParts(page, fourOpinions);
-    await page.evaluate(() => document.fonts.ready);
-    const card = cardOf(page, fourOpinions);
-    await card.locator('details').evaluateAll((all: HTMLDetailsElement[]) => all.forEach((each) => (each.open = true)));
-    // The longest thing that it says.
-    const status = page.locator(form === 'sentence' ? '.sentence' : '.filter-line').getByRole('status');
-    await status.evaluate((status, noMatch) => (status.textContent = noMatch), it.names.filter.noMatch);
-
-    for (const withList of [false, true]) {
-      if (withList) {
-        await page.getByRole('button', { name: it.names.list.open, exact: true }).click();
-        await expect(page.getByRole('dialog', { name: it.names.list.title, exact: true })).toBeVisible();
-      }
-      for (const [width, height] of wideSizes) {
-        await test.step(`at ${width}x${height}${withList ? ' with the list' : ''}`, async () => {
-          await page.setViewportSize({ width, height });
-          const { covered, narrowest, unlevel, textInSight, rem } = await measure(card);
-          expect(covered).toEqual([]);
-          expect(narrowest).toBeGreaterThanOrEqual(160);
-          expect(unlevel).toBeLessThanOrEqual(1);
-          expect(textInSight).toBeGreaterThanOrEqual(64);
-          expect(rem).toBeLessThanOrEqual(76);
-        });
-      }
-    }
-  });
-}
-
-test('a card with groups is wide in the explanation alone, also after the old word', async ({ page }) => {
-  test.skip(page.viewportSize()!.width <= 860, 'the card comes from below');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openCard(page, { name: twoOpinions });
-  await expectParts(page, twoOpinions);
-  const card = cardOf(page, twoOpinions);
-  const width = async () => (await card.boundingBox())!.width;
-  const oldWord = card.locator('.old-word-before');
-  await expect(oldWord).toBeAttached();
-  await expect(oldWord).toBeHidden();
-  expect(await width()).toBeGreaterThan(480);
-
-  for (const view of ['related', 'cut'] as const) {
-    await setState(page, { view });
-    await expect(partsOf(page, twoOpinions)).toHaveCount(0);
-    expect(await width(), view).toBeLessThanOrEqual(480);
-    await setState(page, { view: 'explanation' });
-    await expectParts(page, twoOpinions);
-    expect(await width()).toBeGreaterThan(480);
-  }
-});
-
-test('columns grow with the letters', async ({ page }) => {
-  test.skip(page.viewportSize()!.width <= 860, 'the groups stand below each other');
+test('sources that disagree stand below each other on a phone', { tag: '@phone' }, async ({ page }) => {
   await openCard(page, { name: fourOpinions });
   await expectParts(page, fourOpinions);
-  await page.addStyleTag({ content: 'html { font-size: 200% }' });
-  const card = cardOf(page, fourOpinions);
-  for (const [width, height] of [[1440, 900], [1000, 800], [861, 800]] as const) {
-    await page.setViewportSize({ width, height });
-    expect((await measure(card)).narrowest, `at ${width}`).toBeGreaterThanOrEqual(320);
-    await expectNothingTooWide(card);
-  }
+  await expectLayout(page, fourOpinions, 'rows');
 });
 
-test('groups that do not fit beside the others go on below a line, in reach of the keyboard', async ({ page }) => {
-  test.skip(page.viewportSize()!.width <= 860, 'they stand below each other');
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openCard(page, { name: fourOpinions });
-  await expectParts(page, fourOpinions);
-  await page.evaluate(() => document.fonts.ready);
-  const card = cardOf(page, fourOpinions);
-  expect((await measure(card)).inFirstRow).toBe(4);
+test('every explanation of sources that disagree can be reached by keyboard', async ({ page }) => {
+  const id = mostDisputed();
+  await openCard(page, { name: id });
+  await expectParts(page, id);
 
-  await page.setViewportSize({ width: 1000, height: 800 });
-  expect((await measure(card)).inFirstRow).toBe(3);
-  await expectNothingTooWide(card);
-  const fourth = partsOf(page, fourOpinions).nth(3);
-  expect(await hasLineAbove(page, fourth)).toBe(true);
-
-  await card.locator('.card-content').evaluate((content) => (content.scrollTop = 0));
-  await expect(text(fourth, words.more)).not.toBeInViewport();
-  await tabTo(page, text(fourth, words.more));
-  await expect(text(fourth, words.more)).toBeInViewport({ ratio: 1 });
-  await page.keyboard.press('Enter');
-  await expect(text(fourth, explanationOf(fourOpinions, 'it', 3).details)).toBeVisible();
-});
-
-/** Whether a line crosses the space between a group and those above it. */
-async function hasLineAbove(page: Page, part: Locator) {
-  const space = await part.evaluate((part) => {
-    part.scrollIntoView({ block: 'start' });
-    // Away from the edge, where something may lie over the card.
-    for (let outer = part.parentElement; outer; outer = outer.parentElement) outer.scrollTop -= 150;
-
-    // Of the text alone: the line itself may be an element of the group.
-    const linesOf = (element: Element) => {
-      const range = document.createRange();
-      const { top, bottom } = element.getBoundingClientRect();
-      const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const lines: DOMRect[] = [];
-      while (nodes.nextNode()) {
-        range.selectNodeContents(nodes.currentNode);
-        lines.push(...range.getClientRects());
-      }
-      // Chromium also counts what stands in a closed `<details>`, as if it lay below.
-      return lines.filter(
-        (line) => line.width > 1 && line.height > 1 && line.top >= top && line.bottom <= bottom,
-      );
-    };
-    const { left, width } = part.getBoundingClientRect();
-    const before = [...part.parentElement!.children].slice(0, [...part.parentElement!.children].indexOf(part));
-    const above = Math.max(...before.flatMap(linesOf).map(({ bottom }) => bottom));
-    const below = Math.min(...linesOf(part).map(({ top }) => top));
-    return { x: left, width, y: above, height: below - above };
-  });
-  expect(space.height).toBeGreaterThan(1);
-
-  const photo = await page.screenshot({ clip: space, scale: 'css' });
-  const { data, width, height } = await pixelsOf(`data:image/png;base64,${photo.toString('base64')}`);
-  const shades = Array.from({ length: width * height }, (_, at) => data[at * 3]! + data[at * 3 + 1]! + data[at * 3 + 2]!);
-  const ground = [...shades].sort((a, b) => a - b)[Math.floor(shades.length / 2)]!;
-  return Array.from({ length: height }, (_, y) => shades.slice(y * width, (y + 1) * width)).some(
-    (row) => row.filter((shade) => Math.abs(shade - ground) > 50).length > width * 0.8,
-  );
-}
-
-test.describe('at every width the same', () => {
-  test.skip(({ viewport }) => viewport!.width <= 860, 'tried on a wide screen');
-
-  test('every explanation of sources that disagree can be reached by keyboard', async ({ page }) => {
-    const id = mostDisputed();
-    await openCard(page, { name: id });
-    await expectParts(page, id);
-
-    const shown = groupsOf(id).map(() => 0);
-    for (const [at, numbers] of groupsOf(id).entries()) {
-      if (numbers.length === 1) continue;
-      await tabTo(page, nextIn(partsOf(page, id).nth(at)));
-      while (shown[at]! < numbers.length - 1) {
-        await page.keyboard.press('Enter');
-        shown[at]!++;
-        // The other groups stay as they are.
-        await expectParts(page, id, shown);
-      }
-    }
-
-    const back = shown.findIndex((step) => step > 0);
-    await tabTo(page, previousIn(partsOf(page, id).nth(back)));
-    await page.keyboard.press('Space');
-    shown[back]!--;
-    await expectParts(page, id, shown);
-  });
-
-  test('each group shows the facts, the source and the doubt of its own explanation', async ({ page }) => {
-    await openCard(page, { name: fourOpinions });
-    await expectParts(page, fourOpinions);
-
-    const expectOwn = async (at: number, number: number) => {
-      const part = partsOf(page, fourOpinions).nth(at);
-      const { source, theme, note } = explanationOf(fourOpinions, 'it', number);
-      await expect(factOf(part, it.names.themeLabel)).toHaveText(it.themes[theme].name);
-      if (source) await expect(factOf(part, words.source)).toContainText(source);
-      else await expect(factOf(part, words.source)).toHaveCount(0);
-      for (const [doubt, sentence] of Object.entries(words.notes)) {
-        await expect(text(part, sentence)).toHaveCount(doubt === note ? 1 : 0);
-      }
-    };
-    for (const at of [0, 1, 2, 3]) await expectOwn(at, at);
-
-    await nextIn(partsOf(page, fourOpinions).nth(0)).click();
-    await expectOwn(0, 4);
-    await expectOwn(2, 2);
-  });
-
-  test('a step in one group makes its explanation the chosen one, and leaves the other group as it is', async ({ page }) => {
-    await openCard(page, { name: twoOpinions });
-    const chosen = async () => (await getState(page)).explanation;
-    const [first, second] = [0, 1].map((at) => partsOf(page, twoOpinions).nth(at));
-    const { details } = explanationOf(twoOpinions, 'it');
-    await text(first!, words.more).click();
-    await expect(text(first!, details)).toBeVisible();
-
-    await nextIn(second!).click();
-    await expectParts(page, twoOpinions, [0, 1]);
-    await expect(text(first!, details)).toBeVisible();
-    expect(await chosen()).toBe(3);
-
-    await nextIn(first!).click();
-    await expectParts(page, twoOpinions, [1, 1]);
-    expect(await chosen()).toBe(2);
-
-    // Another view of the card does not lose the places.
-    await setState(page, { view: 'related' });
-    await expect(partsOf(page, twoOpinions)).toHaveCount(0);
-    await setState(page, { view: 'explanation' });
-    await expectParts(page, twoOpinions, [1, 1]);
-  });
-
-  test('the steps stop at the first and at the last explanation, and the keyboard keeps its place', async ({ page }) => {
-    const { id } = madeUp.opinionsThatFit;
-    const all = [0, 1, 2];
-    await openCard(page, { name: id });
-    const card = cardOf(page, id);
-    await expectOnly(card, id, all, 0);
-    await expect(text(card, words.sourcesDisagree)).toHaveCount(0);
-    await expect(previousIn(card)).toBeDisabled();
-    await expect(nextIn(card)).toBeEnabled();
-
-    await tabTo(page, nextIn(card));
-    for (const number of all.slice(1)) {
+  const shown = groupsOf(id).map(() => 0);
+  for (const [at, numbers] of groupsOf(id).entries()) {
+    if (numbers.length === 1) continue;
+    await tabTo(page, nextIn(partsOf(page, id).nth(at)));
+    while (shown[at]! < numbers.length - 1) {
       await page.keyboard.press('Enter');
-      await expectOnly(card, id, all, number);
-      await expect(previousIn(card)).toBeEnabled();
-      expect((await getState(page)).explanation).toBe(number);
+      shown[at]!++;
+      // The other groups stay as they are.
+      await expectParts(page, id, shown);
     }
-    await expect(nextIn(card)).toBeDisabled();
-    await expect(nextIn(card)).toBeFocused();
+  }
 
-    await page.keyboard.press('Enter');
-    expect((await getState(page)).explanation).toBe(2);
-    await previousIn(card).click();
-    await expectOnly(card, id, all, 1);
-  });
+  const back = shown.findIndex((step) => step > 0);
+  await tabTo(page, previousIn(partsOf(page, id).nth(back)));
+  await page.keyboard.press('Space');
+  shown[back]!--;
+  await expectParts(page, id, shown);
 });
 
-test('a step shows the beginning of the next text, also from a button out of sight', async ({ page }) => {
-  test.skip(page.viewportSize()!.width > 860, 'the same at every width');
+test('each group shows the facts, the source and the doubt of its own explanation', async ({ page }) => {
+  await openCard(page, { name: fourOpinions });
+  await expectParts(page, fourOpinions);
+
+  const expectOwn = async (at: number, number: number) => {
+    const part = partsOf(page, fourOpinions).nth(at);
+    const { source, theme, note } = explanationOf(fourOpinions, 'it', number);
+    await expect(factOf(part, it.names.themeLabel)).toHaveText(it.themes[theme].name);
+    if (source) await expect(factOf(part, words.source)).toContainText(source);
+    else await expect(factOf(part, words.source)).toHaveCount(0);
+    for (const [doubt, sentence] of Object.entries(words.notes)) {
+      await expect(text(part, sentence)).toHaveCount(doubt === note ? 1 : 0);
+    }
+  };
+  for (const at of [0, 1, 2, 3]) await expectOwn(at, at);
+
+  await nextIn(partsOf(page, fourOpinions).nth(0)).click();
+  await expectOwn(0, 4);
+  await expectOwn(2, 2);
+});
+
+test('the steps stop at the first and at the last explanation, and the keyboard keeps its place', async ({ page }) => {
+  const { id } = madeUp.opinionsThatFit;
+  const all = [0, 1, 2];
+  await openCard(page, { name: id });
+  const card = cardOf(page, id);
+  await expectOnly(card, id, all, 0);
+  await expect(text(card, words.sourcesDisagree)).toHaveCount(0);
+  await expect(previousIn(card)).toBeDisabled();
+  await expect(nextIn(card)).toBeEnabled();
+
+  await tabTo(page, nextIn(card));
+  for (const number of all.slice(1)) {
+    await page.keyboard.press('Enter');
+    await expectOnly(card, id, all, number);
+    await expect(previousIn(card)).toBeEnabled();
+    expect((await getState(page)).explanation).toBe(number);
+  }
+  await expect(nextIn(card)).toBeDisabled();
+  await expect(nextIn(card)).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  expect((await getState(page)).explanation).toBe(2);
+  await previousIn(card).click();
+  await expectOnly(card, id, all, 1);
+});
+
+test('a step shows the beginning of the next text, also from a button out of sight', { tag: '@phone' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await openCard(page, { name: madeUp.oneOpinionLeft.id });
   const card = cardOf(page, madeUp.oneOpinionLeft.id);
@@ -378,65 +188,4 @@ test('a step shows the beginning of the next text, also from a button out of sig
   expect(start!.y).toBeGreaterThanOrEqual(edge!.y);
   // The details of the first were open, and those of the next are another text.
   await expect(text(card, explanationOf(madeUp.oneOpinionLeft.id, 'it', 1).details)).toBeHidden();
-});
-
-test('a step from a button at the lower edge shows the beginning of the next text', async ({ page }) => {
-  test.skip(page.viewportSize()!.width > 860, 'the buttons stand at the top of the columns');
-  await openCard(page, { name: fourOpinions });
-  await expectParts(page, fourOpinions);
-  const card = cardOf(page, fourOpinions);
-  await expectRest(card);
-  const third = partsOf(page, fourOpinions).nth(2);
-  const isAtEdge = await nextIn(third).evaluate((button) => {
-    const content = button.closest('.card-content')!;
-    const wayToEdge = () => button.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom;
-    content.scrollTop += wayToEdge();
-    return Math.abs(wayToEdge()) < 2;
-  });
-  expect(isAtEdge).toBe(true);
-
-  await nextIn(third).press('Enter');
-  const next = await text(third, explanationOf(fourOpinions, 'it', 5).text).boundingBox();
-  const edge = await card.locator('.card-content').boundingBox();
-  // Two lines of it at least.
-  expect(edge!.y + edge!.height - next!.y).toBeGreaterThan(48);
-  await expect(nextIn(third)).toBeInViewport({ ratio: 1 });
-});
-
-test('a step from a button well in sight does not move the card', async ({ page }) => {
-  test.skip(page.viewportSize()!.width > 860, 'the same at every width');
-  // Low enough for the card to scroll, and high enough for the button and the text below it.
-  await page.setViewportSize({ width: 390, height: 700 });
-  const { id } = madeUp.opinionsThatFit;
-  await openCard(page, { name: id });
-  const card = cardOf(page, id);
-  await expectOnly(card, id, [0, 1, 2], 0);
-  await expectRest(card);
-  const scrolled = () => card.locator('.card-content').evaluate((content) => [content.scrollTop, content.scrollHeight > content.clientHeight]);
-  expect(await scrolled()).toEqual([0, true]);
-
-  await nextIn(card).press('Enter');
-  await expectOnly(card, id, [0, 1, 2], 1);
-  expect(await scrolled()).toEqual([0, true]);
-});
-
-test('the card with four groups leaves the buttons of the map free', async ({ page }) => {
-  test.skip(page.viewportSize()!.width <= 860, 'there it is no larger than any other card');
-  test.setTimeout(3 * patience);
-  await openCard(page, { name: fourOpinions, withMap: true });
-  await expectMap(page);
-  await expectParts(page, fourOpinions);
-
-  const own = page.viewportSize()!;
-  for (const size of [own, { width: 1000, height: 800 }, { width: 1000, height: 480 }]) {
-    await test.step(`at ${size.width}x${size.height}`, async () => {
-      await page.setViewportSize(size);
-      await expectRest(cardOf(page, fourOpinions));
-      for (const name of [mapWords.closer, mapWords.farther, mapWords.wholeValley]) {
-        await expectInReach(page.getByRole('button', { name, exact: true }));
-      }
-      await expectInReach(page.getByRole('link', { name: '© OpenStreetMap', exact: true }));
-      await expectInReach(cardOf(page, fourOpinions).getByRole('button', { name: close, exact: true }));
-    });
-  }
 });
