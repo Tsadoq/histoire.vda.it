@@ -1,8 +1,8 @@
 /**
- * Photographs the pages that a pull request changes and asks Claude for visible faults.
+ * Photographs the pages that changed since the version that was online before, and asks Claude for visible faults.
  * Ends with 1 when two looks at the same picture report the same kind of fault, or when a page does not open; a service
- * that gives no answer blocks nothing. Runs in a checkout of the merge, with `SITE_URL` and the four ids of
- * `signIn`, in a job with the permission `id-token: write`.
+ * that gives no answer blocks nothing. Runs in a checkout with all commits, with `SITE_URL`, `TREE_BEFORE` (the git
+ * tree of the version before) and the four ids of `signIn`, in a job with the permission `id-token: write`.
  */
 import { execFileSync } from 'node:child_process';
 import Anthropic from '@anthropic-ai/sdk';
@@ -24,17 +24,23 @@ const users: [files: RegExp, pages: string[]][] = [
 /** The same for the groups of texts in `src/texts/*.json`. */
 const textUsers: Record<string, string[]> = { home: ['', 'noms-et-origines/'], names: ['noms-et-origines/'], credits: ['credits/'], notFound: ['404'] };
 
-/** The pages that differ between the merge in `folder` and the target branch, such as `it/credits/`. */
-export function touchedPages(folder: string): string[] {
+/** The pages that differ between the files `before` and the commit in `folder`, such as `it/credits/`. */
+export function touchedPages(folder: string, before: string): string[] {
   const git = (...options: string[]) => execFileSync('git', options, { cwd: folder, encoding: 'utf8', stdio: 'pipe' });
-  // A moved file counts under both its names.
-  const files = git('diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD').split('\0').filter(Boolean);
+  let files: string[];
+  try {
+    // A moved file counts under both its names.
+    files = git('diff', '--name-only', '--no-renames', '-z', before, 'HEAD').split('\0').filter(Boolean);
+  } catch {
+    // Git does not know the files of a version that was put online by hand.
+    return languages.flatMap((language) => all.map((page) => `${language}/${page}`));
+  }
 
   const touched = files.flatMap((file) => {
     if (!languages.some((language) => file === `src/texts/${language}.json`)) {
       return users.find(([names]) => names.test(file))?.[1] ?? all;
     }
-    const [before, after] = ['HEAD^1', 'HEAD'].map((commit) => {
+    const [old, now] = [before, 'HEAD'].map((commit) => {
       try {
         return JSON.parse(git('show', `${commit}:${file}`));
       } catch {
@@ -42,8 +48,8 @@ export function touchedPages(folder: string): string[] {
         return {};
       }
     });
-    return Object.keys({ ...before, ...after })
-      .filter((group) => JSON.stringify(before[group]) !== JSON.stringify(after[group]))
+    return Object.keys({ ...old, ...now })
+      .filter((group) => JSON.stringify(old[group]) !== JSON.stringify(now[group]))
       .flatMap((group) => textUsers[group] ?? all);
   });
   return languages.flatMap((language) =>
@@ -291,13 +297,13 @@ const described = ({ picture, kind, description }: Fault) =>
   `${picture.name}: ${kind}. ${description} ${picture.address}`;
 
 async function inspect() {
-  const pages = touchedPages(process.cwd());
+  const pages = touchedPages(process.cwd(), process.env.TREE_BEFORE ?? '');
   if (pages.length === 0) return console.log('This change touches no page.');
   const missing = ['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN', ...ids].filter((name) => !process.env[name]);
   if (missing.length > 0) {
     return say(
       'warning',
-      `Nobody looked at the pages: this run has no ${missing.join(', ')}. GitHub gives ACTIONS_… to a job with \`id-token: write\`, but not to a pull request from a fork, and one from Dependabot can count as such. ANTHROPIC_… are variables of the repository: README.md, "The look at the changed pages".`,
+      `Nobody looked at the pages: this run has no ${missing.join(', ')}. GitHub gives ACTIONS_… only to a job with \`id-token: write\`. ANTHROPIC_… are variables of the repository: README.md, "The look at the changed pages".`,
     );
   }
 

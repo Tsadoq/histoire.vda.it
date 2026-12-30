@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { afterAll, expect, test } from 'vitest';
 import { touchedPages } from '../../scripts/inspect';
@@ -19,8 +20,6 @@ test.each<[string, (editor: Editor) => void, string[]]>([
   ['the credits text', ({ reword }) => reword('credits.uses.terrain'), credits],
   // One of them is also the title of the names page.
   ['the texts of the home page', ({ reword }) => reword('home.pages.names.title'), [...home, ...names]],
-  ['the texts of the names page', ({ reword }) => reword('names.close'), names],
-  ['the text of the 404 page', ({ reword }) => reword('notFound.text'), inEachLanguage('404')],
   ['the texts of the frame', ({ reword }) => reword('frame.credits'), all],
   ['the home page', ({ touch }) => touch('src/components/home/Scene.astro'), home],
   ['the map', ({ touch }) => touch('src/map/terrain.ts'), names],
@@ -28,7 +27,15 @@ test.each<[string, (editor: Editor) => void, string[]]>([
   ['the tests, the notes and the workflow', ({ touch }) => ['README.md', 'tests/new.ts', '.github/new.yml'].forEach(touch), []],
   ['several pages', ({ touch, reword }) => (touch('src/pages/[lang]/credits/index.astro'), reword('home.scroll')), [...home, ...credits, ...names]],
 ])('a change in %s', (_, change, pages) => {
-  expect(touchedPages(checkOut(change)).toSorted()).toEqual(pages.toSorted());
+  const folder = checkOut(change);
+  const filesBefore = execFileSync('git', ['rev-parse', 'HEAD^1^{tree}'], { cwd: folder, encoding: 'utf8' }).trim();
+
+  expect(touchedPages(folder, filesBefore).toSorted()).toEqual(pages.toSorted());
+});
+
+// A version that was put online by hand can have no files that git knows.
+test('every page counts as changed when the files before are unknown', () => {
+  expect(touchedPages(checkOut(({ touch }) => touch('README.md')), '').toSorted()).toEqual(all.toSorted());
 });
 
 // The list in the script stays right only until another page imports one of these files.

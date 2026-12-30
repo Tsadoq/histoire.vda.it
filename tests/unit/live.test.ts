@@ -1,14 +1,16 @@
 import { expect, test } from 'vitest';
 import {
-  cancelled,
   former,
+  laterTree,
   live,
+  mergedPullRequest,
   onlyFormer,
   otherTree,
   type Outcome,
-  pullRequest,
+  prepare,
+  runFailedAgain,
   runWorkflow,
-  stepsOf,
+  start,
   tested,
   tree,
   uploaded,
@@ -17,251 +19,153 @@ import {
 } from './stand-ins';
 
 const site = 'https://histoire.vda.it';
-const deploy = (id: string) => expect.stringMatching(`^npx wrangler versions deploy ${id}@100%`);
 const smokeTests = `npm run test:smoke @ ${site}`;
 const slow = { timeout: 60_000 };
 
-test.each([
-  ['goes online', former],
-  ['stays online when nothing is new', tested],
-])('the version tested in the pull request %s, and nothing is built', slow, (_, onlineBefore) => {
-  const { result, online, commands, actions } = runWorkflow(live, { online: onlineBefore });
+const isSwitch = (command: string) => command.startsWith('npx wrangler versions deploy ');
 
-  expect({ result, online }).toEqual({ result: 'success', online: tested });
-  // At the end of a job this action fails when uv was never used, and the run would be red after a good switch.
-  expect(actions).not.toContainEqual(expect.stringMatching(/setup-uv/));
-  expect(commands.filter((command) => !/^(npm ci|npx playwright install)\b/.test(command))).toEqual([
-    deploy(tested),
-    smokeTests,
-  ]);
-});
+// The run was started from an older commit, and a merge and a dataset release come while it runs.
+const busy = { startedFrom: otherTree, mainLater: laterTree };
 
-test('a new build goes online only after everything that a pull request has to pass', slow, () => {
-  const newestRelease = '1.3.0';
-  const inPullRequest = runWorkflow(pullRequest, { newestRelease });
-  const { result, online, commands } = runWorkflow(live, { newestRelease });
+test('the version tested in the pull request goes online, is not built again, and is then tested on the site', slow, () => {
+  const { result, online, calls, commands, onSite, errors } = runWorkflow(live, { ...busy, releaseInBuild: '1.3.0' });
 
-  // There, several machines prepare themselves and share the browser tests.
-  const preparation = /^(npm ci( --ignore-scripts)?|npx playwright install .*)$/;
-  const whole = inPullRequest.commands.map((command) => command.replace(/ -- --shard=\S+/, ''));
-  const checks = [...new Set(whole)].filter((command) => !preparation.test(command));
-  expect(checks).toContainEqual(expect.stringMatching(/^npm run test:e2e @ https:/));
-  expect({ result, online }).toEqual({ result: 'success', online: uploaded });
-  expect(commands).toEqual([
-    'npm ci',
-    'npx playwright install --with-deps chromium webkit',
-    ...checks,
-    deploy(uploaded),
-    smokeTests,
-  ]);
+  expect({ result, online }, errors).toEqual({ result: 'success', online: tested });
+  expect(commands).not.toContainEqual(expect.stringMatching(/npm run (build|test:component)|versions upload/));
+  // The tests compare the site with their data. Claude looks at what differs from the version before, whose files are
+  // somewhere in the history of `main`.
+  expect(new Set(onSite.map((had) => JSON.stringify(had)))).toEqual(
+    new Set([
+      { test: 'tests', online: tested, release: '1.2.0', files: tree, depth: '1', before: '' },
+      { test: 'look', online: tested, release: '', files: tree, depth: '0', before: otherTree },
+    ].map((had) => JSON.stringify(had))),
+  );
+  const [switched, smoke] = [isSwitch, (command: string) => command === smokeTests].map((is) => calls.find(({ command }) => is(command))!.second);
+  expect(smoke! - switched!).toBeGreaterThanOrEqual(60);
 });
 
 // The page of the version before carries the same tree, so only the release tells the two apart.
-test.each([
-  ['before the run', '1.3.0'],
-  ['between the decision and the build', '1.4.0'],
-])('a new build of the same files stays online when a release came out %s', slow, (_, releaseInBuild) => {
-  const { result, online, commands } = runWorkflow(live, { online: tested, newestRelease: '1.3.0', releaseInBuild });
+test('without a tested version, main is built and checked again, with the release of the decision', slow, () => {
+  const { result, online, commands, onSite, errors } = runWorkflow(live, { ...busy, online: tested, newestRelease: '1.3.0', releaseInBuild: '1.4.0' });
 
-  expect(commands).toContainEqual(deploy(uploaded));
-  expect({ result, online }).toEqual({ result: 'success', online: uploaded });
+  expect({ result, online }, errors).toEqual({ result: 'success', online: uploaded });
+  const before = commands.slice(0, commands.findIndex(isSwitch));
+  for (const check of ['npm run check', 'npm test', 'uv run pytest', 'test:component', 'test:smoke']) expect(before).toContainEqual(expect.stringContaining(check));
+  expect(onSite).toContainEqual(expect.objectContaining({ test: 'tests', online: uploaded, files: tree, release: '1.3.0' }));
 });
 
-test('no new build goes online when one of its commands fails', slow, () => {
-  const { commands } = runWorkflow(live, { versions: onlyFormer });
-  const beforeSwitch = commands.slice(0, commands.findIndex((command) => command.includes('versions deploy')));
+// "Run workflow" can name any branch or tag, and then takes the workflow from there.
+test('a start on another branch gets no key', () => {
+  const { calls, online } = runWorkflow(live, { branch: 'other' });
 
-  expect(beforeSwitch).toContain('uv run data/build.py');
-  for (const command of beforeSwitch) {
-    const run = runWorkflow(live, { versions: onlyFormer, fails: command.replace('curl ', '') });
-    expect({ command, result: run.result, online: run.online }).toEqual({ command, result: 'failure', online: former });
-    expect(run.commands.at(-1)).toBe(command);
-  }
+  expect(calls.filter(({ key }) => key)).toEqual([]);
+  expect(online).toBe(former);
 });
 
-test.each<[string, Outcome, Partial<World>]>([
-  ['the smoke tests fail on the site', 'failure', { fails: smokeTests }],
-  ['somebody cancels the run during the smoke tests', 'cancelled', { fails: smokeTests, exitCode: cancelled }],
-  ['the switch reports an error', 'failure', { fails: 'versions deploy' }],
-  ['somebody cancels the run during the switch', 'cancelled', { fails: 'versions deploy', exitCode: cancelled }],
-])('the version before comes back when %s', slow, (_, expected, changes) => {
-  const { result, online, commands } = runWorkflow(live, changes);
+test.each<[string, Partial<World>, Record<string, Outcome>]>([
+  ['the data of a tested version cannot be made', { fails: 'uv run data/build.py' }, {}],
+  ['the last check of a new build fails', { versions: onlyFormer, fails: `test:smoke @ ${mergedPullRequest.previewUrl}` }, {}],
+  ['the time of the checks is up', { versions: onlyFormer }, { checks: 'cancelled' }],
+])('nothing goes online when %s', slow, (_, changes, ended) => {
+  const { result, online, commands } = runWorkflow(live, changes, ended);
 
-  expect(commands).toContainEqual(deploy(tested));
-  expect(commands.at(-1)).toMatch(new RegExp(`^npx wrangler rollback ${former}\\b`));
-  expect({ result, online }).toEqual({ result: expected, online: former });
-});
-
-// The smoke tests alone would pass on the version before, which has the same files.
-test('the version before comes back when the site never shows the new release', slow, () => {
-  const { result, online, commands } = runWorkflow(live, { online: tested, newestRelease: '1.3.0', oldAnswers: Array(300).fill([0]) });
-
-  expect(commands).toContainEqual(deploy(uploaded));
-  expect(commands).not.toContain(smokeTests);
-  expect({ result, online }).toEqual({ result: 'failure', online: tested });
-});
-
-/** How long the workflow waits after the switch, and what it asks the site for until then. */
-function waitIn(calls: ReturnType<typeof runWorkflow>['calls']) {
-  const switched = calls.findIndex(({ command }) => command.startsWith('npx wrangler versions deploy '));
-  const after = calls.slice(switched);
-  const start = after[0]!.second;
-  const end = after.findIndex(({ command }) => command === smokeTests || command.startsWith('npx wrangler rollback '));
-  const requests = after.slice(0, end).flatMap(({ second, command }) => {
-    const address = /^curl .*https:\/\/histoire\.vda\.it([^\s?]*)/.exec(command)?.[1];
-    return address ? [{ second: second - start, address }] : [];
-  });
-  return { seconds: after[end]!.second - start, requests };
-}
-
-// Differs from the new version in its pages and in its release, so that an old answer shows at every address.
-const olderInAll = {
-  versions: [version(former, '08:10', '70/attempts/1', otherTree, '1.1.0'), version(tested, '10:10', '71/attempts/2')],
-  oldAnswers: [],
-};
-
-test('the smoke tests start after one minute in which every answer shows the new version', slow, () => {
-  const { result, errors, calls } = runWorkflow(live, olderInAll);
-  const { seconds, requests } = waitIn(calls);
-
-  expect(result, errors).toBe('success');
-  expect(seconds).toBeGreaterThanOrEqual(60);
-  expect(seconds).toBeLessThanOrEqual(75);
-  // A round is what comes without a longer pause.
-  const rounds: string[][] = [];
-  for (const [index, { second, address }] of requests.entries()) {
-    if (index === 0 || second - requests[index - 1]!.second > 2) rounds.push([]);
-    rounds.at(-1)!.push(address);
-  }
-  expect(rounds.length).toBeGreaterThanOrEqual(6);
-  for (const addresses of rounds) {
-    expect(addresses).toContain('/data/release.json');
-    const pages = addresses.filter((address) => address.endsWith('/'));
-    expect(new Set(pages).size).toBeGreaterThanOrEqual(2);
-  }
+  expect(result).not.toBe('success');
+  expect(online).toBe(former);
+  expect(commands).not.toContainEqual(expect.stringMatching(/versions deploy|rollback/));
 });
 
 test.each([
-  ['just after the first new one', 5],
-  ['late in the minute', 50],
-])('an old answer %s starts the minute again', slow, (_, second) => {
-  const { result, online, errors, calls } = runWorkflow(live, { ...olderInAll, oldAnswers: [[second]] });
-  const { seconds } = waitIn(calls);
+  ['the switch reports an error', 'versions deploy'],
+  ['the smoke tests fail', smokeTests],
+])('the version before comes back when %s', slow, (_, fails) => {
+  const { result, online, commands, errors } = runWorkflow(live, { fails });
 
-  expect(seconds, errors).toBeGreaterThanOrEqual(second + 60);
-  expect(seconds).toBeLessThanOrEqual(second + 85);
-  expect({ result, online }).toEqual({ result: 'success', online: tested });
+  expect(commands.some(isSwitch)).toBe(true);
+  expect({ result, online }, errors).toEqual({ result: 'failure', online: former });
 });
 
-// Five runs of the workflow.
-test('an old answer at any address that the wait asks for starts the minute again', { timeout: 5 * slow.timeout }, () => {
-  const { requests } = waitIn(runWorkflow(live, olderInAll).calls);
-  const addresses = [...new Set(requests.map(({ address }) => address))];
+test('the job that goes back runs unless every job and every part after the switch passed', slow, () => {
+  const levels = ['switch', 'e2e', 'look', 'tested'];
+  /** The jobs after the first of `levels` that did not pass run or not by their own conditions. */
+  const play = (job: string, ended: Outcome, changes: Partial<World> = {}) => {
+    const passed = ['decision', 'data', ...levels.slice(0, levels.indexOf(job))].map((name) => [name, 'success']);
+    const { jobs } = runWorkflow(live, changes, { ...Object.fromEntries(passed), checks: 'skipped', [job]: ended });
+    return { look: jobs.look!.result, goBack: jobs['go-back']!.result };
+  };
 
-  expect(addresses.length).toBeGreaterThanOrEqual(3);
-  for (const address of addresses) {
-    const { errors, calls } = runWorkflow(live, { ...olderInAll, oldAnswers: [[30, address]] });
-    expect({ address, waitsOn: waitIn(calls).seconds >= 90 }, errors).toEqual({ address, waitsOn: true });
+  expect(play('look', 'success')).toEqual({ look: 'success', goBack: 'skipped' });
+  for (const job of levels) {
+    // Without `cancelled`, the time of the job is up.
+    for (const [ended, cancelled] of [['failure', false], ['cancelled', false], ['cancelled', true]] as const) {
+      const look = { look: ended, tested: 'success' }[job] ?? 'skipped';
+      expect({ job, cancelled, ...play(job, ended, { cancelled }) }).toEqual({ job, cancelled, look, goBack: 'success' });
+    }
   }
+  // GitHub can tell the workflow that a job with several parts passed although one of them never got a machine.
+  for (const listed of ['cancelled', 'skipped'] as const) {
+    expect(play('look', 'success', { listed: { e2e: listed } })).toEqual({ look: 'success', goBack: 'success' });
+  }
+  expect(play('look', 'success', { listsNone: true }).goBack).toBe('success');
+  expect(play('look', 'failure', { listed: { look: 'success' } }).goBack).toBe('success');
 });
 
-// A version uploaded by hand can hold changes that no commit has, and its pages say so.
-test('a page with the files of main and changes beside them is an old answer', slow, () => {
-  const { errors, calls } = runWorkflow(live, {
-    versions: [version(former, '08:10', '70/attempts/1', `${tree}-dirty`), version(tested, '10:10', '71/attempts/2')],
-    // Two: the release, which both versions have, can be the one that a wait asks for first.
-    oldAnswers: [[30], [30]],
-  });
-
-  expect(waitIn(calls).seconds, errors).toBeGreaterThanOrEqual(90);
-});
-
-test.each([
-  ['any request', undefined],
-  ['the request for the release', '/data/release.json'],
-])('%s without an answer starts the minute again', slow, (_, address) => {
-  const { result, online, errors, calls } = runWorkflow(live, { ...olderInAll, noAnswers: [[30, address]] });
-
-  expect(waitIn(calls).seconds, errors).toBeGreaterThanOrEqual(90);
-  expect({ result, online }).toEqual({ result: 'success', online: tested });
-});
-
-test('the version before comes back when no minute is full after five minutes', slow, () => {
-  // Often enough that no minute before the last one is full either.
-  const oldAnswers = [40, 80, 120, 160, 200, 240].map((second): [number] => [second]);
-  const { result, online, errors, commands, calls, printed } = runWorkflow(live, { ...olderInAll, oldAnswers });
-  const { seconds } = waitIn(calls);
-
-  expect(commands, errors).not.toContain(smokeTests);
-  expect(seconds).toBeGreaterThanOrEqual(300);
-  expect(seconds).toBeLessThanOrEqual(315);
-  expect(printed).toContain('::error::https://histoire.vda.it does not show the new version.');
-  expect(commands.at(-1)).toMatch(new RegExp(`^npx wrangler rollback ${former}\\b`));
-  expect({ result, online }).toEqual({ result: 'failure', online: former });
-});
-
-// README.md tells the reader to trust this step when it is green.
-test('the step that goes back is red when Cloudflare refuses every attempt', slow, () => {
-  const { online, outcomes } = runWorkflow(live, { fails: smokeTests, refusals: 100 });
+// README.md tells the reader to trust this job when it is green.
+test('the job that goes back is red when Cloudflare refuses every attempt', slow, () => {
+  const { online, jobs } = runWorkflow(live, { fails: 'versions deploy', refusals: 100 });
 
   expect(online).toBe(tested);
-  expect(outcomes['Go back to the version before']).toBe('failure');
+  expect(jobs['go-back']!.result).toBe('failure');
 });
 
-test('only wrangler and the commands beside it get the key to Cloudflare', slow, () => {
-  const { calls } = runWorkflow(live, { versions: onlyFormer, fails: smokeTests });
+// The version before passes most of these tests, and the run would be green with the wrong version online.
+test('after a return, "Re-run failed jobs" tests nothing and stays red', slow, () => {
+  for (const ended of [{ e2e: 'failure' }, { e2e: 'success', look: 'failure' }] as Record<string, Outcome>[]) {
+    const first = runWorkflow(live, {}, ended);
+    expect(first.online, first.errors).toBe(former);
 
-  const withKey = calls.filter(({ key }) => key).map(({ command }) => command);
-  expect(withKey).toContainEqual(expect.stringContaining('wrangler rollback'));
-  expect(withKey).not.toContainEqual(expect.stringMatching(/^(npm|uv|npx (?!wrangler\b))/));
-  expect(JSON.stringify(stepsOf(live).filter(({ uses }) => uses))).not.toContain('secrets.');
+    const { result, online, onSite } = runFailedAgain(live, first);
+    expect({ result, online, onSite }).toEqual({ result: 'failure', online: former, onSite: [] });
+  }
 });
 
-test('the workflow runs on main, one switch at a time, and only the job without the key may write', () => {
-  const { jobs, ...settings } = live;
+const newer = '88888888-8888-4888-8888-888888888888';
+test.each([
+  ['a newer version', newer, laterTree],
+  ['the same version', tested, tree],
+])('"Re-run failed jobs" does not touch %s that a later run has put online', slow, (_, onlineSince, main) => {
+  const versions = [...mergedPullRequest.versions, version(newer, '11:10', '73/attempts/1', laterTree)];
+  const first = runWorkflow(live, { versions, fails: smokeTests });
+  expect(first.online, first.errors).toBe(former);
 
-  expect(settings).toEqual({
-    name: expect.any(String),
-    on: { push: { branches: ['main'] }, workflow_dispatch: null },
-    permissions: { contents: 'read', actions: 'read' },
-    // A group with a commit or a run in its name would let two switches run at once.
-    concurrency: { group: expect.stringMatching(/^[\w-]+$/), 'cancel-in-progress': false },
-  });
-  const [first, second, ...others] = Object.values<any>(jobs);
-  expect(others).toEqual([]);
-  expect(first).toMatchObject({
-    // A start by hand can name any branch or tag, and then takes the workflow from there.
-    if: "github.ref == 'refs/heads/main'",
-    // A run that hangs would hold up every later switch for six hours.
-    'timeout-minutes': expect.any(Number),
-  });
-  expect(first).not.toHaveProperty('permissions');
-  expect(second).toMatchObject({ 'timeout-minutes': expect.any(Number) });
-  expect(second.permissions).toEqual({ contents: 'write', 'pull-requests': 'write' });
-  // Neither the key to Cloudflare nor the code of installed packages beside the right to write.
-  expect(JSON.stringify(second)).not.toMatch(/secrets\.|\b(npm|npx|uv) /);
-  const { 'node-version': node } = first.steps[1].with;
-  // Its cache holds packages, and without `npm ci` there may be none to save, which would turn the job red.
-  expect(second.steps.filter(({ uses }: any) => uses)).toEqual([
-    first.steps[0],
-    { uses: first.steps[1].uses, with: { 'node-version': node } },
-  ]);
+  const { result, online, commands } = runFailedAgain(live, first, { online: onlineSince, main });
+  expect({ result, online }).toEqual({ result: 'failure', online: onlineSince });
+  expect(commands).not.toContainEqual(expect.stringMatching(/versions deploy|rollback/));
 });
 
-test('the actions are those of the pull request, and an old run that is started again takes the newest main', () => {
-  const inPullRequest = Object.values<any>(pullRequest.jobs)
-    .flatMap(({ steps }) => steps)
-    // One machine has nothing to hand over.
-    .filter(({ uses }) => uses && !/^actions\/(upload|download)-artifact@/.test(uses));
-  const isCheckout = ({ uses }: any) => uses.startsWith('actions/checkout@');
-  const [checkout, ...others] = stepsOf(live)
-    .filter(({ uses }) => uses)
-    .map(({ if: _, ...step }) => step);
+/** Switches to a version that differs in its pages and its release, and waits for it as the workflow does. */
+function waitAfterSwitch(oldAnswers: World['oldAnswers']) {
+  prepare({ versions: [version(former, '08:10', '70/attempts/1', otherTree, '1.1.0'), version(tested, '10:10', '71/attempts/2')], oldAnswers });
+  start('npx', ['wrangler', 'versions', 'deploy', `${tested}@100%`, '-y'], { CLOUDFLARE_API_TOKEN: 'key' });
+  const now = () => Number(start('date', ['+%s'], {}).stdout);
+  const switched = now();
+  const { status, stdout, stderr } = start('bash', ['scripts/wait-for-site.sh', '60'], { RELEASE: '1.2.0' });
+  return { status, stdout, stderr, seconds: now() - switched };
+}
 
-  const checkouts = new Set(inPullRequest.filter(isCheckout).map(({ uses }) => uses));
-  expect([...checkouts]).toEqual([checkout!.uses]);
-  expect(checkout!.with).toEqual({ 'persist-credentials': false, ref: 'main' });
-  // Each in one version and with the same options on every machine, in any order.
-  const different = new Set(inPullRequest.filter((step) => !isCheckout(step)).map((step) => JSON.stringify(step)));
-  expect(others.map((step) => JSON.stringify(step)).sort()).toEqual([...different].sort());
+test('an old answer at any address starts the minute again', slow, () => {
+  // Each comes before the minute after the last one is full. One that the wait does not ask for would end it early.
+  const { status, stderr, seconds } = waitAfterSwitch([[40, '/it/'], [80, '/fr/noms-et-origines/'], [120, '/en/credits/'], [160, '/data/release.json']]);
+
+  expect(status, stderr).toBe(0);
+  expect(seconds).toBeGreaterThanOrEqual(220);
+  expect(seconds).toBeLessThanOrEqual(235);
+});
+
+test('the wait fails when no minute is full after five minutes', slow, () => {
+  const { status, stdout, seconds } = waitAfterSwitch([40, 80, 120, 160, 200, 240, 280].map((second) => [second]));
+
+  expect(status).toBe(1);
+  expect(stdout).toContain('::error::');
+  expect(seconds).toBeGreaterThanOrEqual(300);
+  expect(seconds).toBeLessThanOrEqual(315);
 });

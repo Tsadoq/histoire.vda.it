@@ -27,7 +27,11 @@ const loss = {
   fails: 'uv run data/build.py',
   exitCode: 3,
 };
-const run = (changes: Partial<World> = {}) => runWorkflow(live, { ...loss, ...changes });
+const run = (changes: Partial<World> = {}) => {
+  const { jobs, ...others } = runWorkflow(live, { ...loss, ...changes });
+  // Of the run, and of the job that opens the pull request.
+  return { ...others, results: [others.result, jobs['ask-about-loss']?.result] };
+};
 
 /** The names in the only code block of a text. */
 function namesIn(body: string) {

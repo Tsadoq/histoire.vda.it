@@ -21,4 +21,4 @@ curl --fail --silent --show-error --output /dev/null --max-time 10 \
   echo '::error::The address of the uploaded version does not answer.'
   exit 1
 }
-printf '%s\n' "version=$version" "release=$release" "url=$url" >> "$GITHUB_OUTPUT"
+printf '%s\n' "version=$version" "url=$url" >> "$GITHUB_OUTPUT"

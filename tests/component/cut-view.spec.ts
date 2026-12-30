@@ -92,7 +92,7 @@ const height = (metres: number) => {
 
 const noteOf = (page: Page) => page.getByText(cut.approximate, { exact: true });
 
-test('the cut opens, also where the position is only approximate, and closes with the explanation', async ({ page }) => {
+test('the cut of an approximate position opens with a note, and closes with the explanation', async ({ page }) => {
   test.skip(page.viewportSize()!.width <= 860, 'the same at every width');
   const card = await openCutView(page, approximate);
 

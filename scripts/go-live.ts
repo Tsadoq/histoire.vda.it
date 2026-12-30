@@ -1,6 +1,6 @@
 /**
  * Says how the site gets the checked-out files with the newest dataset release:
- * `answer=switch` to a stored version that passed its tests, or `answer=build`.
+ * `answer=switch` to a stored version that passed its tests, or `answer=build`. Also names what is online until then.
  */
 import { tree } from '../src/stamp.ts';
 import { newestRelease, read } from './read.ts';
@@ -30,5 +30,8 @@ const tested = versions.findLast(({ annotations }) => {
   return annotations?.['workers/tag'] === tree && builtWith === release && passed(run);
 });
 
+// Not from the list, which ends after ten versions. One that was put online by hand can have no tag.
+const treeBefore = read('npx', 'wrangler', 'versions', 'view', before, '--json').annotations?.['workers/tag'] ?? '';
+
 const answer = tested ? { answer: 'switch', version: tested.id } : { answer: 'build' };
-for (const [name, value] of Object.entries({ ...answer, release, before })) console.log(`${name}=${value}`);
+for (const [name, value] of Object.entries({ ...answer, release, before, tree_before: treeBefore })) console.log(`${name}=${value}`);
