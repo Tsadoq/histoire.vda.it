@@ -136,6 +136,14 @@ const sources: Source[] = [
     use: uses.devilsBridge,
   },
   {
+    name: 'HYG Database v4.4 by David Nash (astronexus)',
+    nameLang: 'en',
+    url: 'https://codeberg.org/astronexus/hyg',
+    use: uses.stars,
+    licence: bySa,
+    change: changes.stars,
+  },
+  {
     name: 'Geologica',
     url: 'https://github.com/googlefonts/geologica',
     use: uses.font,
@@ -180,6 +188,7 @@ const sources: Source[] = [
       <TextWithLink text={ownWork.licence}><a href={polyForm.url}>{polyForm.name}</a></TextWithLink>
       <p>{ownWork.notCovered}</p>
       <TextWithLink text={ownWork.commercial}><MailLink /></TextWithLink>
+      <TextWithLink text={ownWork.otherCode}><a href="/licences.txt">{ownWork.otherLicences}</a></TextWithLink>
       <TextWithLink text={credits.corrections}><MailLink /></TextWithLink>
     </section>
   </div>

@@ -3,7 +3,8 @@ import type { Language } from '../../src/languages';
 import { tabTo } from '../component/keyboard';
 import { expect, expectMap, patience } from '../component/map';
 import { openName, texts } from '../component/name-list';
-import { cardNamed, servedExplanations, servedNames } from './site';
+import { expectNoFault } from './axe';
+import { cardNamed, servedExplanations, servedNames, servedPlace } from './site';
 
 test.describe.configure({ timeout: 6 * patience });
 test.use({ locale: 'fr-FR', actionTimeout: patience });
@@ -11,12 +12,13 @@ test.use({ locale: 'fr-FR', actionTimeout: patience });
 /** What the console of the page has said of errors, in all the pages of the visit. */
 let errors: string[];
 
-test.beforeEach(({ page }) => {
+// On the context, which also hears the pages that a visit opens in a new tab.
+test.beforeEach(({ context }) => {
   errors = [];
-  page.on('console', (message) => {
+  context.on('console', (message) => {
     if (message.type() === 'error') errors.push(`${message.text()} (${message.location().url})`);
   });
-  page.on('pageerror', (error) => errors.push(String(error)));
+  context.on('weberror', (error) => errors.push(String(error.error())));
 });
 
 const { home, names: words } = texts.fr;
@@ -106,10 +108,11 @@ test('a visitor with only a keyboard goes through the home page and finds a name
   await expect(page).toHaveURL('/fr/');
 
   const main = page.getByRole('main');
-  const [first, ...others] = Object.values(home.pages);
+  const { names, time, ...unbuilt } = home.pages;
   const stops = [
-    { title: first!.title, control: openMap(page) },
-    ...others.map(({ title, button }) => ({ title, control: main.getByRole('button', { name: `${title} ${button}` }) })),
+    { title: names.title, control: openMap(page) },
+    { title: time.title, control: main.getByRole('link', { name: time.button, exact: true }) },
+    ...Object.values(unbuilt).map(({ title, button }) => ({ title, control: main.getByRole('button', { name: `${title} ${button}` }) })),
   ];
   const stopAt = async ({ title, control }: (typeof stops)[number], backwards = false) => {
     await tabTo(page, control, backwards);
@@ -143,6 +146,55 @@ test('a visitor with only a keyboard goes through the home page and finds a name
   const view = card.getByRole('button', { name: cardWords.views.related, exact: true });
   await tabTo(page, view);
   await expect(view).toBeInViewport({ ratio: 1 });
+});
+
+test('a visitor with only a keyboard goes from the home page to the card of a peak whose note they read', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL('/fr/');
+
+  const main = page.getByRole('main');
+  const { time } = home.pages;
+  await tabTo(page, main.getByRole('link', { name: time.button, exact: true }));
+  await expect.poll(() => isSeen(page, time.title)).toBe(true);
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/fr/heure-sur-les-montagnes/');
+
+  const { hours } = texts.fr;
+  const [peak] = (await servedPlace(page, 'pallusieux')).hourPeaks;
+  const peakButton = main.getByRole('group', { name: hours.hourPeaks.label, exact: true }).getByRole('button', { name: peak!.name });
+  const june = main.getByRole('button', { name: hours.days.june, exact: true });
+  const note = page.locator('.hours .note section');
+  // The program of the page has started once its first place is there.
+  await expect(june).toBeVisible();
+  // The first of these keys ends the flight.
+  await tabTo(page, main.getByRole('combobox', { name: hours.places.label, exact: true }));
+  // For a moment after its end a shield lies over the page, under which axe judges no contrast.
+  await expect(page.locator('#start, canvas.flight, .shield')).toHaveCount(0);
+  // The first letter of an option chooses it.
+  await page.keyboard.press('p');
+  await expect(page).toHaveURL(/#lieu=pallusieux$/);
+  await expect(peakButton).toBeVisible();
+
+  await tabTo(page, june);
+  await page.keyboard.press('Enter');
+  await expect(june).toHaveAttribute('aria-pressed', 'true');
+  await expect(note).toHaveCount(0);
+  // Also that axe has judged every text. The choice of the place has an arrow behind it, which axe cannot judge.
+  const expectAllJudged = async (where: string) => {
+    const unjudged = await expectNoFault(page, where);
+    expect.soft(unjudged.filter((html) => !html.startsWith('<select ')), `${where}: not judged`).toEqual([]);
+  };
+  await expectAllJudged('the page of the hours');
+
+  await tabTo(page, peakButton, true);
+  await page.keyboard.press('Enter');
+  await expect(note.getByRole('heading', { name: peak!.name, exact: true })).toBeVisible();
+  await expectAllJudged('the open note');
+
+  // The note lies before the panel.
+  await tabTo(page, note.getByRole('link', { name: hours.note.card, exact: true }), true);
+  const [namesPage] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
+  await expectEnd(namesPage, 'fr', peak!.id);
 });
 
 test('a visitor switches a shared link to another language and keeps its name and its filter', async ({ page }) => {

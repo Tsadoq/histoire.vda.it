@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import it from '../../src/texts/it.json' with { type: 'json' };
 import {
   cardOf,
+  expectAccessible,
   expectNothingTooWide,
   expectRest,
   explanationOf,
@@ -82,11 +83,28 @@ async function expectLayout(page: Page, id: string, layout: 'columns' | 'rows') 
   await expectNothingTooWide(card);
 }
 
-test('sources that disagree stand side by side', async ({ page }) => {
+test('sources that disagree stand side by side, each with its own facts, source and doubt, and pass the accessibility rules', async ({ page }) => {
   await openCard(page, { name: fourOpinions });
   await expect(text(cardOf(page, fourOpinions), words.sourcesDisagree)).toBeVisible();
   await expectParts(page, fourOpinions);
   await expectLayout(page, fourOpinions, 'columns');
+  await expectAccessible(cardOf(page, fourOpinions));
+
+  const expectOwn = async (at: number, number: number) => {
+    const part = partsOf(page, fourOpinions).nth(at);
+    const { source, theme, note } = explanationOf(fourOpinions, 'it', number);
+    await expect(factOf(part, it.names.themeLabel)).toHaveText(it.themes[theme].name);
+    if (source) await expect(factOf(part, words.source)).toContainText(source);
+    else await expect(factOf(part, words.source)).toHaveCount(0);
+    for (const [doubt, sentence] of Object.entries(words.notes)) {
+      await expect(text(part, sentence)).toHaveCount(doubt === note ? 1 : 0);
+    }
+  };
+  for (const at of [0, 1, 2, 3]) await expectOwn(at, at);
+
+  await nextIn(partsOf(page, fourOpinions).nth(0)).click();
+  await expectOwn(0, 4);
+  await expectOwn(2, 2);
 });
 
 test('sources that disagree stand below each other on a phone', { tag: '@phone' }, async ({ page }) => {
@@ -117,27 +135,6 @@ test('every explanation of sources that disagree can be reached by keyboard', as
   await page.keyboard.press('Space');
   shown[back]!--;
   await expectParts(page, id, shown);
-});
-
-test('each group shows the facts, the source and the doubt of its own explanation', async ({ page }) => {
-  await openCard(page, { name: fourOpinions });
-  await expectParts(page, fourOpinions);
-
-  const expectOwn = async (at: number, number: number) => {
-    const part = partsOf(page, fourOpinions).nth(at);
-    const { source, theme, note } = explanationOf(fourOpinions, 'it', number);
-    await expect(factOf(part, it.names.themeLabel)).toHaveText(it.themes[theme].name);
-    if (source) await expect(factOf(part, words.source)).toContainText(source);
-    else await expect(factOf(part, words.source)).toHaveCount(0);
-    for (const [doubt, sentence] of Object.entries(words.notes)) {
-      await expect(text(part, sentence)).toHaveCount(doubt === note ? 1 : 0);
-    }
-  };
-  for (const at of [0, 1, 2, 3]) await expectOwn(at, at);
-
-  await nextIn(partsOf(page, fourOpinions).nth(0)).click();
-  await expectOwn(0, 4);
-  await expectOwn(2, 2);
 });
 
 test('the steps stop at the first and at the last explanation, and the keyboard keeps its place', async ({ page }) => {

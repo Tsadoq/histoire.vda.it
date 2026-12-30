@@ -2,24 +2,34 @@ import type { Page, Request } from '@playwright/test';
 
 const limit = 500_000;
 
-/** Opens a page and returns what it downloads before anyone scrolls, largest first. Throws when that is too much. */
-export async function checkWeight(page: Page, address: string): Promise<{ address: string; bytes: number }[]> {
+/**
+ * Opens a page and returns what it downloads before anyone scrolls, largest first. Throws when that is too much.
+ * `open` leads to the page; without it the address is typed in. What was asked for before does not count.
+ */
+export async function checkWeight(
+  page: Page,
+  address: string,
+  open: () => Promise<unknown> = () => page.goto(address),
+): Promise<{ address: string; bytes: number }[]> {
   const finished: Request[] = [];
-  let underWay = 0;
+  const underWay = new Set<Request>();
   let quietSince = Date.now();
-  const count = (change: number) => {
-    underWay += change;
+  page.on('request', (request) => {
+    underWay.add(request);
     quietSince = Date.now();
-  };
-  page.on('request', () => count(1));
-  page.on('requestfailed', () => count(-1));
+  });
+  page.on('requestfailed', (request) => {
+    if (underWay.delete(request)) quietSince = Date.now();
+  });
   page.on('requestfinished', (request) => {
-    count(-1);
+    if (!underWay.delete(request)) return;
+    quietSince = Date.now();
     finished.push(request);
   });
 
-  await page.goto(address);
-  while (underWay > 0 || Date.now() - quietSince < 2000) {
+  await open();
+  quietSince = Date.now();
+  while (underWay.size > 0 || Date.now() - quietSince < 2000) {
     await page.waitForTimeout(100);
     const asked = Date.now();
     await page.evaluate(() => {});

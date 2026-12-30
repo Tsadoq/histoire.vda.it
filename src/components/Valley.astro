@@ -1,0 +1,37 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'img'> {
+  /** The first part of the file names. */
+  light: string;
+  /** The first scene shows it larger below the words. */
+  isFirst?: boolean;
+}
+
+const {
+  light,
+  class: className,
+  isFirst = false,
+  alt = '',
+  ...others
+} = Astro.props;
+
+// The widths of the valley in `home.css`.
+const besideWords = 'clamp(45vw, (100svh - 110px) * 1.654, 58.5vw)';
+const sizes = isFirst
+  ? `((min-width: 37.5em) and (max-height: 37.5em)) ${besideWords}, min(95vw, max(600px, (100svh - 340px) * 1.654))`
+  : `((min-width: 56.25em) or ((min-width: 37.5em) and (max-height: 37.5em))) ${besideWords}, 95vw`;
+
+const files = import.meta.glob<string>('../pictures/*-{1000,1700}.{avif,webp}', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
+const file = (width: number, type: string) => files[`../pictures/${light}-${width}.${type}`]!;
+const srcset = (type: string) => [1000, 1700].map((width) => `${file(width, type)} ${width}w`).join(', ');
+---
+
+<picture class={className}>
+  <source type="image/avif" srcset={srcset('avif')} sizes={sizes} />
+  <img src={file(1000, 'webp')} srcset={srcset('webp')} sizes={sizes} width="1700" height="1028" alt={alt} {...others} />
+</picture>

@@ -16,11 +16,16 @@ export async function bundleStage(file: string) {
         formats: ['iife'],
         fileName: 'stage',
       },
+      rolldownOptions: { output: { assetFileNames: 'stage/[name][extname]' } },
     },
   });
   const { output } = [built].flat()[0] as Rolldown.RolldownOutput;
+  const assets = output.flatMap((file) => (file.type === 'asset' ? [file] : []));
+  const isStyle = ({ fileName }: { fileName: string }) => fileName.endsWith('.css');
   return {
     code: output.flatMap((file) => (file.type === 'chunk' ? [file.code] : [])).join('\n'),
-    css: output.flatMap((file) => (file.type === 'asset' ? [String(file.source)] : [])).join('\n'),
+    css: assets.filter(isStyle).map(({ source }) => String(source)).join('\n'),
+    /** The files imported with `?url&no-inline`, by the path that the stage asks for, such as `/stage/aosta.webp`. */
+    files: new Map(assets.filter((file) => !isStyle(file)).map(({ fileName, source }) => [`/${fileName}`, Buffer.from(source)])),
   };
 }

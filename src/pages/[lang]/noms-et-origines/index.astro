@@ -12,6 +12,8 @@ const { home, names, themes, kinds, languageGroups, languageNotKnown, noPoint } 
 ---
 
 <Page lang={lang} title={home.pages.names.title} fullScreen>
+  {/* The valley changes into the one on the new page only if that is there when the page is first painted. */}
+  <link slot="head" rel="expect" href="#still" blocking="render" />
   <App language={lang} texts={names} values={{ themes, kinds, languageGroups, languageNotKnown, noPoint }} client:load />
   <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
 </Page>

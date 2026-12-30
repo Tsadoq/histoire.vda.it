@@ -79,3 +79,27 @@
 ::view-transition-new(*):only-child {
   animation-name: none;
 }
+
+/* The valley of the hours becomes the start picture of their page. */
+.scene.time .valley {
+  view-transition-name: var(--hours);
+}
+
+.scene.time .drawing {
+  view-transition-name: var(--hours-cover);
+}
+
+.scene.time :is(.valley, .drawing) {
+  view-transition-class: hours;
+}
+
+/* The browser does not count the opacity of what is around them. */
+:root:active-view-transition .scene.time :is(.valley, .drawing) {
+  opacity: inherit;
+}
+
+/* On every other way they fade with the page around them. */
+::view-transition-old(.hours):only-child,
+::view-transition-new(.hours):only-child {
+  animation-name: revert;
+}

@@ -8,14 +8,35 @@
 
 `uv run python pictures/sightlines.py` calculates `input/sightlines.json` again from `input/castles.geojson` and `input/heights-32m.png`. Run it before `draw.py` whenever a castle moves: a few metres can open or close a line.
 
+`uv run python pictures/skyline.py` draws these files in `src/pictures/hours/` from `input/heights-16m.png`, one pair for each of the five places of the hours page:
+
+- `<place>.webp`: the mountains as one sees them from the place, from bearing 35° to 325° at 24 pixels a degree, with a transparent sky.
+- `<place>.json`: `top`, the angle of the upper edge of the picture in degrees, the lower one being -7°; and `horizon`, the angle of the skyline at every tenth of a degree of those bearings, 2,901 whole numbers in hundredths of a degree.
+
+These commands, in this order, make the files of the flight in `src/flight/` again, in less than a minute and with about 2 GB of memory. They need a C compiler, and pass files to each other in `work/`, which is not in git.
+
+```sh
+uv run python pictures/tin.py 0.03 0.3 70 130
+uv run python pictures/encode.py
+node pictures/finish.ts
+node pictures/tex.ts
+```
+
+`tin.py` chooses the points of the ground from `input/heights-16m.png`; its arguments say how far the ground may miss the terrain. The outline of the region and the light come from the model of the valley, drawn from `input/heights-32m.png`.
+
+- `ground.bin`, packed with gzip: the number of points, their columns, rows and metres, and one bit for each triangle between them that says whether it lies inside the region. The page builds the triangles from the points.
+- `light.avif`: the light of the evening on the ground, seen from above, in grey.
+- `meta.json`: where the eye stands, and how the picture of the valley on the home page lies over the ground.
+
 `npm run still` takes `map-wide` and `map-small` in `src/pictures/`, the still pictures of the 3D map; the `README.md` of the repository says when.
 
-`accepted/` holds the pictures that the tests compare with.
+`accepted/` holds the pictures and horizons that the tests compare with.
 
 ## Sources and licences
 
 | File | Content | Source and licence |
 | --- | --- | --- |
+| `input/heights-16m.png` | Ground heights every 16 m in decimetres, EPSG:23032: 5,522 cells from west to east and 3,570 from north to south, the first at 329117 E, 5093888 N, the upper left corner of the map; 0 lies outside the region. `heights-32m.png` holds every second cell of it | Digital terrain model of the Regione Autonoma Valle d'Aosta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), read through [vda-3d](https://github.com/lennygr/vda-3d) and resampled |
 | `input/heights-32m.png` | Ground heights every 32 m in decimetres, EPSG:23032; 0 lies outside the region | Digital terrain model of the Regione Autonoma Valle d'Aosta, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), read through [vda-3d](https://github.com/lennygr/vda-3d) and resampled |
 | `input/relief.jpg` | The relief seen from above | Drawn from the same terrain model, CC BY 4.0 |
 | `input/river.json` | Course of the Dora Baltea, in map units | Calculated from the same terrain model, CC BY 4.0 |
@@ -27,6 +48,8 @@
 | `input/castles.geojson` | 18 castles, each with its object in OpenStreetMap, such as `way/180736202`; Passerin d’Entrèves is the Castello di Châtillon there | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0 |
 | `input/legends.geojson` | 20 places of legends, each placed on its municipality, not on the exact spot | *Nouvelles du Centre d'études francoprovençales* no. 45, 2002; Italia.it for the Ponte del diavolo. No licence recorded; only titles and positions are kept |
 | Pictures in `src/pictures/`, and `accepted/*.webp` | The finished pictures, and the eight valley pictures as they were accepted | Drawn from the same terrain model, CC BY 4.0 |
+| `src/pictures/hours/<place>.json`, and `accepted/<place>.json` | The horizons of the five skylines, as drawn and as they were accepted | Calculated from the same terrain model, CC BY 4.0 |
+| `src/flight/ground.bin`, `light.avif` and `meta.json` | The ground of the flight, the evening light on it and where the eye stands | Calculated from the same terrain model, CC BY 4.0 |
 | `src/pictures/lines.json` | The finished lines and points | Drawn from the files above, each part under the licence of its file: place names and towns ODbL 1.0; summits CC BY-SA 4.0 and ODbL 1.0; castles ODbL 1.0; sightlines ODbL 1.0 and CC BY 4.0; legends without a recorded licence; river, valleys and road CC BY 4.0 |
 | `tests/component/heights.png` | Reference heights for the test of the map's ground, in metres as red × 256 + green; 0 lies outside the region | Calculated from the same terrain model, CC BY 4.0 |
 

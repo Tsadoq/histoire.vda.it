@@ -34,33 +34,26 @@ test('each page exists in each language', () => {
 const all = languages.flatMap((language) => [...paths, '404.html'].map((path) => [language, path] as const));
 
 const titleOf = (language: (typeof languages)[number], path: string) => {
-  const { frame, home, notFound } = texts[language];
-  const own = { 'noms-et-origines/': home.pages.names.title, 'credits/': frame.credits, '404.html': notFound.title }[path];
+  const { frame, home, hours, notFound } = texts[language];
+  const own = { 'noms-et-origines/': home.pages.names.title, 'heure-sur-les-montagnes/': hours.title, 'credits/': frame.credits, '404.html': notFound.title }[path];
   return own ? `${own} | ${frame.siteTitle}` : frame.siteTitle;
 };
 
-test('every page has its title, and tells search engines its address in each language', async ({ request }) => {
+test('every page has its title, tells search engines its address in each language, and hides the mail address', async ({ request }) => {
   for (const [language, path] of all) {
     const response = await request.get(`/${language}/${path}`);
     expect(response.status()).toBe(200);
     const text = await response.text();
-    expect(/<title>(.*?)<\/title>/.exec(text)?.[1], `/${language}/${path}`).toBe(titleOf(language, path));
+    expect.soft(/<title>(.*?)<\/title>/.exec(text)?.[1], `/${language}/${path}`).toBe(titleOf(language, path));
     const links = text.match(/<link rel="alternate"[^>]*>/g) ?? [];
 
     // The full public address: search engines need it.
-    expect(links.map((link) => /hreflang="(.*?)" href="(.*?)"/.exec(link)?.slice(1).join(' ')).sort(), `/${language}/${path}`).toEqual([
+    expect.soft(links.map((link) => /hreflang="(.*?)" href="(.*?)"/.exec(link)?.slice(1).join(' ')).sort(), `/${language}/${path}`).toEqual([
       `en https://histoire.vda.it/en/${path}`,
       `fr https://histoire.vda.it/fr/${path}`,
       `it https://histoire.vda.it/it/${path}`,
       `x-default https://histoire.vda.it/en/${path}`,
     ]);
-  }
-});
-
-test('no page is sent with the mail address in plain text', async ({ request }) => {
-  for (const [language, path] of all) {
-    const response = await request.get(`/${language}/${path}`);
-    expect(response.status()).toBe(200);
-    expect((await response.text()).match(plainMail) ?? [], `/${language}/${path}`).toEqual([]);
+    expect.soft(text.match(plainMail) ?? [], `mail address on /${language}/${path}`).toEqual([]);
   }
 });

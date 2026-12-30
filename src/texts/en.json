@@ -17,8 +17,8 @@
         "button": "Open the map"
       },
       "time": {
-        "title": "The time in Aosta",
-        "text": "Move the sun over the peaks of Aosta to tell the time.",
+        "title": "The hour on the mountains",
+        "text": "Choose from 5 places and follow the sun over peaks named after an hour.",
         "button": "Try it"
       },
       "blankMap": {
@@ -173,6 +173,140 @@
       "height": "{height} m above sea level",
       "approximate": "The position is approximate, so the cross-section may differ from the real slope.",
       "outside": "This place is outside the terrain model: the cross-section is not available."
+    }
+  },
+  "hours": {
+    "title": "The hour on the mountains",
+    "scene": "The sun over the mountains",
+    "leftOut": "The sun’s disc is drawn larger than life. The moon, clouds, trees and houses are left out.",
+    "hourWords": {
+      "10": {
+        "name": "10 o’clock",
+        "at": "at 10 o’clock",
+        "itIs": "It is 10 o’clock"
+      },
+      "11": {
+        "name": "11 o’clock",
+        "at": "at 11 o’clock",
+        "itIs": "It is 11 o’clock"
+      },
+      "12": {
+        "name": "midday",
+        "at": "at midday",
+        "itIs": "It is midday"
+      },
+      "14": {
+        "name": "2 in the afternoon",
+        "at": "at 2 in the afternoon",
+        "itIs": "It is 2 in the afternoon"
+      },
+      "15": {
+        "name": "3 in the afternoon",
+        "at": "at 3 in the afternoon",
+        "itIs": "It is 3 in the afternoon"
+      }
+    },
+    "peaksInSentence": {
+      "vda-01160": "Mont Emilius",
+      "vda-00156": "Becca di Nona",
+      "vda-00124": "Barbeston",
+      "vda-00174": "Grivola",
+      "vda-01152": "Mont de Nona"
+    },
+    "view": {
+      "label": "The mountains in real proportions. Drag, or use the arrow keys, to look around.",
+      "east": "Look further east",
+      "west": "Look further west",
+      "backToSun": "Back to the sun",
+      "underName": "{hour}, {height} m",
+      "compass": {
+        "northEast": "north-east",
+        "east": "east",
+        "southEast": "south-east",
+        "south": "south",
+        "southWest": "south-west",
+        "west": "west",
+        "northWest": "north-west"
+      }
+    },
+    "places": {
+      "label": "Where you look from",
+      "names": {
+        "aosta": "Aosta",
+        "chatillon": "Châtillon",
+        "saint-vincent": "Saint-Vincent",
+        "saint-pierre": "Saint-Pierre",
+        "pallusieux": "Pallusieux"
+      },
+      "failed": "The mountains did not load. Check your connection.",
+      "tryAgain": "Try again"
+    },
+    "times": {
+      "clock": "clock",
+      "sun": "sun time",
+      "abovePeak": "The sun is over {peak}.",
+      "behindPeak": "The sun passes behind {peak}.",
+      "asNamed": "{itIs}, as the name says.",
+      "night": "It is night.",
+      "beforeSunrise": "The sun has not risen yet.",
+      "afterSunset": "The sun has set.",
+      "onPlace": "The sun shines here.",
+      "behindMountain": "The sun is behind the mountain.",
+      "light": "Sun from {from} to {to}.",
+      "lightWithGaps": "Sun from {from} to {to}, with breaks.",
+      "noLight": "On this day, the sun does not reach here."
+    },
+    "hourPeaks": {
+      "label": "Go to the moment the sun lines up with the peak",
+      "name": "Name: {hour}.",
+      "sun": "Sun: {time}.",
+      "sunBehind": "Sun: {time}, behind."
+    },
+    "days": {
+      "label": "Day",
+      "december": "December",
+      "equinox": "Equinox",
+      "june": "June",
+      "other": "Another day"
+    },
+    "slider": {
+      "label": "Time of day",
+      "value": "{clock}, sun time {sun}"
+    },
+    "play": {
+      "start": "Play",
+      "stop": "Stop",
+      "step": "Forward one hour"
+    },
+    "note": {
+      "close": "Close",
+      "goOn": "Continue",
+      "exact": "On this day the name is exact: the sun passes over the peak {at}, sun time.",
+      "above": "On this day the sun passes over it at {time}, sun time.",
+      "behind": "On this day the sun passes at {time}, sun time, hidden behind the mountain.",
+      "card": "The card in Names and origins"
+    },
+    "notes": {
+      "aosta": {
+        "vda-01160": "Mont Emilius used to be called Pic de Dix Heures, as it marked ten o’clock for people looking from Aosta. It later took its current name in honour of Émilie Argentier, the first woman to climb it, in 1839.",
+        "vda-00156": "In Aosta, Becca di Nona was also known as Pic de Onze Heures. The name stood for eleven o’clock, the hour this peak marked for people looking from the town."
+      },
+      "chatillon": {
+        "vda-00124": "In Châtillon, Barbeston was called Pointe de Douze Heures, because from there it marked midday. Seen from Saint-Vincent, the same peak marked two in the afternoon and was known as Pointe de Deux Heures."
+      },
+      "saint-vincent": {
+        "vda-00124": "In Saint-Vincent, Barbeston was known as Pointe de Deux Heures, the peak that marked two in the afternoon. The hour of a mountain depends on where you look from: in Châtillon, Barbeston was called Pointe de Douze Heures."
+      },
+      "saint-pierre": {
+        "vda-00174": "In Saint-Pierre, Grivola is also called Becca de None. “None” is “nona”, the old ninth hour, which in this name means midday. Seen from Saint-Pierre, the peak stands to the south, and because of its position it has this name."
+      },
+      "pallusieux": {
+        "vda-01152": "In Mont de Nona, the word “nona” means the old ninth hour, around three in the afternoon. The peak probably marked that time of day for the people of Pallusieux."
+      }
+    },
+    "today": {
+      "button": "Today",
+      "wayOut": "Go to the sun at {peak}"
     }
   },
   "themes": {
@@ -365,13 +499,13 @@
     "licence": "Licence",
     "termsOfUse": "Terms of use",
     "modified": "Data modified",
-    "namesFile": "The map uses a shorter version of this data, with heights added and names that come from the same word grouped. The files of this version are also under the ODbL, for example {file}",
+    "namesFile": "The map uses a shorter version of this data, with heights added and names that come from the same word grouped. The files of this version (for example {file}) and those of the page “The hour on the mountains”, which are an extract of the original data, are also under the ODbL.",
     "corrections": "To report a mistake, write to {email}.",
     "uses": {
-      "placeNames": "Names, explanations and positions of places",
+      "placeNames": "Names, explanations and positions of places; for “The hour on the mountains”, names and positions of the peaks on the skylines, positions of the five places and facts for the notes on the peaks",
       "openStreetMap": "Positions of places and castles",
       "igmSintesi": "Positions of places",
-      "terrain": "Relief on the home page and on the map",
+      "terrain": "Relief on the home page and on the map; for “The hour on the mountains”, mountain skylines, angles and heights of the peaks, and ground and light of the opening flight",
       "regionOpenData": "Place names, watercourses, lakes, glaciers and pastures",
       "igmToponyms": "Names and positions",
       "geoNames": "Names and positions",
@@ -381,19 +515,23 @@
       "henry": "Some explanations, retold from the 1929 book",
       "citedWorks": "Works that explain the names: each card cites its own",
       "webPages": "Some positions, from web pages: Aosta Valley Place Names cites each one",
+      "stars": "Stars of the night sky on the page “The hour on the mountains”",
       "font": "Typeface of the site",
       "legends": "Names and municipalities of 19 legends on the home page",
       "devilsBridge": "Municipality of the legend “The devil’s bridge” on the home page"
     },
     "changes": {
-      "terrain": "Heights reduced to a coarser grid, relief exaggerated; river, valleys, Roman road and sight lines calculated",
+      "terrain": "Heights reduced to a coarser grid, relief exaggerated; river, valleys, Roman road, sight lines, skylines, angles and lights calculated",
       "placeData": "Data matched to the names; points chosen and extents calculated where possible",
-      "summits": "Four summits chosen; positions converted to the units of the map"
+      "summits": "Four summits chosen; positions converted to the units of the map",
+      "stars": "Stars filtered to magnitude 4.6 and declination above -46 degrees; component stars merged, positions rounded to 0.1 degree and other columns removed"
     },
     "ownWork": {
       "licence": "The code, texts and design of this site may be used for noncommercial purposes under the {licence} licence.",
       "commercial": "Commercial use needs an agreement: write to {email}.",
-      "notCovered": "This does not cover the place names and their explanations, the positions, the relief or the typeface: they keep the licences listed above."
+      "notCovered": "This does not cover the place names and their explanations, the positions, the relief, the star positions file or the typeface: they keep the licences listed above.",
+      "otherCode": "The site also contains open-source code by others: {licences}.",
+      "otherLicences": "their licences"
     }
   },
   "notFound": {

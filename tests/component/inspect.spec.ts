@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { createServer, type IncomingHttpHeaders } from 'node:http';
+import { createServer, get, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { expect, test as base } from '@playwright/test';
@@ -19,6 +19,7 @@ interface Picture {
   width: number;
   height: number;
   content: string;
+  data: Buffer;
   /** 1 when the service sees this very picture for the first time. */
   look: number;
   /** Its place among the pictures of its page that the service has seen, from 0. */
@@ -174,7 +175,7 @@ async function picturesIn(body: any): Promise<Sent[]> {
     if (data.length > 7_500_000 || Math.max(width, height) > largest) throw new Error('image: too large');
     const [, number, page] = /(\d+)[^/]*\/((?:it|fr|en)\/[\w/-]*)/.exec(label) ?? [];
     if (!page) throw new Error('the text before an image does not give its number and then its page, such as /it/credits/');
-    pictures.push({ page, number: Number(number), width, height, content: createHash('sha256').update(data).digest('hex') });
+    pictures.push({ page, number: Number(number), width, height, content: createHash('sha256').update(data).digest('hex'), data });
     // Each picture has a text of its own.
     label = '';
   }
@@ -297,61 +298,105 @@ const test = base.extend<{
   },
 });
 
-test.describe.configure({ timeout: 60_000 });
+// One test runs the script five times, one after the other: they share the folder of the checkout.
+test.describe.configure({ timeout: 180_000 });
 test.afterAll(removeCheckout);
 
 const credits: (editor: Editor) => void = ({ reword }) => reword('credits.intro');
-// Short pages, for the tests in which only the answer matters.
+// Short pages, for the steps in which only the answer matters.
 const notFound: (editor: Editor) => void = ({ reword }) => reword('notFound.text');
+const hours: (editor: Editor) => void = ({ reword }) => reword('hours.title');
 const noFaults: Service = (_, answer) => answer(() => undefined);
+
+/** The site at `address`, where the data of the place with which the hours open comes late. */
+async function withLatePlace(address: string) {
+  const server = createServer((request, response) => {
+    const pass = () =>
+      get(new URL(request.url!, address), { headers: { ...request.headers, host: new URL(address).host } }, (answer) => {
+        response.writeHead(answer.statusCode!, answer.headers);
+        answer.pipe(response);
+      });
+    setTimeout(pass, request.url === '/data/hours/aosta.json' ? 2000 : 0);
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return {
+    address: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () => void (server.closeAllConnections(), server.close()),
+  };
+}
+
+/** How much the grey varies across the middle of a picture: 0 on the empty sky of a page without its mountains. */
+async function varietyInMiddle({ data, width, height }: Picture) {
+  const middle = { left: 0, top: Math.round(height * 0.55), width, height: Math.round(height * 0.1) };
+  // Through a new picture: `stats` alone would measure the whole one.
+  const cut = await sharp(data).extract(middle).greyscale().png().toBuffer();
+  return (await sharp(cut).stats()).channels[0]!.stdev;
+}
 
 /** A line that GitHub shows on the page of the run, and that does not make it red. */
 const notice = (text = '') => new RegExp(`^::(notice|warning)\\b.*${text}`, 'm');
 const failure = (text = '') => new RegExp(`^::error\\b.*${text}`, 'm');
 
-test('a fault that both looks report fails the change, and the message says where and what', async ({ inspect }) => {
-  const { status, printed } = await inspect(credits, (_, answer) =>
-    answer(({ page, place }) => (page === 'it/credits/' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
-  );
+test('the inspection fails a change for a confirmed fault or a dead page, and else passes with a notice', async ({ inspect, baseURL }) => {
+  await test.step('a fault that both looks report fails the change, and the message says where and what', async () => {
+    const { status, printed } = await inspect(credits, (_, answer) =>
+      answer(({ page, place }) => (page === 'it/credits/' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
+    );
 
-  expect({ status, printed }).toEqual({ status: 1, printed: expect.stringMatching(failure('/it/credits/')) });
-  expect(printed).toMatch(failure('The title is cut off\\.'));
+    expect.soft({ status, printed }).toEqual({ status: 1, printed: expect.stringMatching(failure('/it/credits/')) });
+    expect.soft(printed).toMatch(failure('The title is cut off\\.'));
+  });
+
+  await test.step('what the second look does not confirm passes with a notice, also another kind or the same kind elsewhere', async () => {
+    const { status, printed, seen } = await inspect(credits, (_, answer) =>
+      answer(({ page, place, look }) => {
+        if (place !== 0) return;
+        // GitHub reads each line on its own, so the second one must not become a message of the run.
+        if (look === 1 && page === 'it/credits/') return { kind: 0, description: 'The title is cut off.\n::error::So is the text.' };
+        if (look === 1 && page === 'fr/credits/') return { kind: 1, description: 'The menu lies on the title.' };
+        if (look === 2 && page === 'it/credits/') return { kind: 1, description: 'The links lie on the text.' };
+      }),
+    );
+
+    expect.soft({ status, printed }).toEqual({ status: 0, printed: expect.not.stringMatching(failure()) });
+    for (const doubtful of ['The title is cut off', 'The menu lies on the title', 'The links lie on the text']) {
+      expect.soft(printed).toMatch(notice(doubtful));
+    }
+    // Only the suspicious pictures are looked at, and paid, again.
+    expect.soft(seen.filter(({ look }) => look > 1)).toMatchObject([
+      { page: 'it/credits/', place: 0, look: 2 },
+      { page: 'fr/credits/', place: 0, look: 2 },
+    ]);
+  });
+
+  await test.step('a spent monthly limit does not block the change, and the notice says when it ends', async () => {
+    const { status, printed } = await inspect(notFound, () => spentLimit);
+
+    expect.soft({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('2027-01-01')) });
+    expect.soft(printed).not.toMatch(failure());
+  });
+
+  // Not the service failed but the tested build, and nobody has seen the page.
+  await test.step('a page that does not open fails the change, and the message says which', async () => {
+    const { status, printed, requests } = await inspect(notFound, noFaults, { SITE_URL: 'http://127.0.0.1:1' });
+
+    expect.soft({ status, requests }).toEqual({ status: 1, requests: 0 });
+    expect.soft(printed).toMatch(/127\.0\.0\.1:1\/\w\w\/404/);
+  });
+
+  // The data comes after all that the page itself loads. An empty sky would count as a fault and take the site back.
+  await test.step('a page of the hours is photographed with its mountains, also when its place comes late', async () => {
+    const site = await withLatePlace(baseURL!);
+    const { status, seen } = await inspect(hours, noFaults, { SITE_URL: site.address });
+    site.close();
+
+    expect.soft(status).toBe(0);
+    const pictures = seen.filter(({ page }) => page.endsWith('/heure-sur-les-montagnes/'));
+    // On two screens in three languages.
+    expect.soft(pictures).toHaveLength(6);
+    for (const picture of pictures) {
+      expect.soft(await varietyInMiddle(picture), `${picture.page}, ${picture.width} wide`).toBeGreaterThan(5);
+    }
+  });
 });
-
-test('what the second look does not confirm passes with a notice, also another kind or the same kind elsewhere', async ({ inspect }) => {
-  const { status, printed, seen } = await inspect(credits, (_, answer) =>
-    answer(({ page, place, look }) => {
-      if (place !== 0) return;
-      // GitHub reads each line on its own, so the second one must not become a message of the run.
-      if (look === 1 && page === 'it/credits/') return { kind: 0, description: 'The title is cut off.\n::error::So is the text.' };
-      if (look === 1 && page === 'fr/credits/') return { kind: 1, description: 'The menu lies on the title.' };
-      if (look === 2 && page === 'it/credits/') return { kind: 1, description: 'The links lie on the text.' };
-    }),
-  );
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.not.stringMatching(failure()) });
-  for (const doubtful of ['The title is cut off', 'The menu lies on the title', 'The links lie on the text']) {
-    expect(printed).toMatch(notice(doubtful));
-  }
-  // Only the suspicious pictures are looked at, and paid, again.
-  expect(seen.filter(({ look }) => look > 1)).toMatchObject([
-    { page: 'it/credits/', place: 0, look: 2 },
-    { page: 'fr/credits/', place: 0, look: 2 },
-  ]);
-});
-
-test('a spent monthly limit does not block the change, and the notice says when it ends', async ({ inspect }) => {
-  const { status, printed } = await inspect(notFound, () => spentLimit);
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('2027-01-01')) });
-  expect(printed).not.toMatch(failure());
-});
-
-// Not the service failed but the tested build, and nobody has seen the page.
-test('a page that does not open fails the change, and the message says which', async ({ inspect }) => {
-  const { status, printed, requests } = await inspect(notFound, noFaults, { SITE_URL: 'http://127.0.0.1:1' });
-
-  expect({ status, requests }).toEqual({ status: 1, requests: 0 });
-  expect(printed).toMatch(/127\.0\.0\.1:1\/\w\w\/404/);
-});
-

@@ -11,7 +11,7 @@ npm run data
 npm run build
 ```
 
-`npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build, `npm test`, `npm run test:component` and `npm run test:e2e` stop without it. Run it again after a change in `data/`, `pictures/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
+`npm run data` downloads the newest dataset and writes `public/data/`, which is not in git; the build, `npm test`, `npm run test:component` and `npm run test:e2e` stop without it. Run it again after a change in `data/`, `pictures/`, `src/pictures/hours/` or `src/texts/`; `npm run data -- --dataset toponyms.json` uses a local file in place of the download.
 
 The site has four levels of tests:
 
@@ -24,7 +24,7 @@ The site has four levels of tests:
 
 `npm test` fails when one of the two suites has more tests than that: a new test takes the place of one that matters less. Each of them runs once, on a desktop screen in Chromium or, with the tag `@phone`, on a phone screen in WebKit. `npm run test:component:swapped` changes the two browsers over, as every night, so a component test has to pass in both. More options for Playwright go after `--`, such as `npm run test:component -- -g credits` for the tests with that word in their name.
 
-`npm run test:e2e` also fails when the home page or the names page downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
+`npm run test:e2e` also fails when the home page, the names page or the page on the hours downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
 
 ## What runs when
 
@@ -38,7 +38,7 @@ GitHub switches the night run off after 60 days without activity in the reposito
 
 ## The look at the changed pages
 
-When a new version has passed the end-to-end tests on histoire.vda.it, `scripts/inspect.ts` takes pictures of the pages that changed since the version before, on a desktop and a phone, and asks Claude Sonnet for visible faults: cut text, a missing part, an overlap, unreadable text. A change to shared code touches every page; a new dataset release alone touches none.
+When a new version has passed the end-to-end tests on histoire.vda.it, `scripts/inspect.ts` takes pictures of the pages that changed since the version before, on a desktop and a phone, and asks Claude Sonnet for visible faults: cut text, a missing part, an overlap, unreadable text. A change to code that all pages share touches every page; a new dataset release alone touches none.
 
 No key is stored for this. The script shows Claude a token in which GitHub states the repository and the branch, and gets access for a few minutes ([Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions)). In the [Claude Console](https://platform.claude.com) this needs an issuer for GitHub Actions, a service account, a workspace of its own with a monthly spend limit, and a federation rule that accepts only the branch `main` of this repository (`repo:Tsadoq@28503469/histoire.vda.it@1514181075:ref:refs/heads/main`), with the audience `https://api.anthropic.com` and the scope `workspace:inference`, which allows calls to the models and nothing else. The rule must be for that one workspace: with a rule for all, the workflow could choose another, where the limit does not hold. Four repository variables, which are not secret, name them:
 
@@ -51,13 +51,13 @@ No key is stored for this. The script shows Claude a token in which GitHub state
 
 A branch that is not merged cannot spend money on Claude, because the sign-in accepts only `main`. The code on `main` can, up to the limit of the workspace, and so can the code of every npm package that the job `look` installs, because GitHub gives the right to sign in to a whole job, not to one step.
 
-A look at every page sends 90 pictures and costs about 35 cents. When it finds faults, the second look costs again, so a run can reach about 95 cents. These prices are calculated, not measured.
+A look at every page sends 99 pictures and costs about 40 cents. When it finds faults, the second look costs again, so a run can reach about 1 dollar. These prices are calculated, not measured.
 
 - Red: two looks found the same kind of fault in the same picture, or a page did not open. The message names the page, and the version before comes back. Correct the fault; if there is none, use "Re-run all jobs".
 - A notice: only one look found the fault. The version stays online; open the page and see for yourself.
 - A warning: the look did not take place or did not finish, for example because the sign-in failed, the monthly limit is spent or the service failed. The version stays online, and the message says why.
 
-When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel, is not in the pictures until the script opens it. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
+When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel or the flight to the page on the hours, is not in the pictures until the script opens it. Nor does it scroll inside a page that fills the screen: the last line of the page on the hours is in no picture. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
 
 ## The still picture of the map
 
@@ -70,6 +70,21 @@ npm run still
 ```
 
 If the empty part at the top of the picture has changed, correct `--empty` in `src/names/App.css`.
+
+## The page on the hours
+
+`/it/heure-sur-les-montagnes/`, with the same path in `fr` and `en`, shows the mountains as one sees them from five places and the sun over them on any day, to compare the hour in a peak's name with the time at which the sun is over it. The browser calculates the sun (`src/hours/sun.ts`). `#lieu=saint-pierre` at the end of the address opens another place than Aosta.
+
+| Files | Made by |
+| --- | --- |
+| `src/pictures/hours/`: the picture and the horizon of each place | `uv run python pictures/skyline.py`, from the terrain; the places are listed in it |
+| `public/data/hours/`: the peaks of each place, from the dataset | `npm run data`; `data/hours.py` lists the peaks, and stops when a peak named after an hour is not on its skyline |
+| `src/hours/stars.json`: the stars of the night | `uv run data/stars.py` |
+| `src/flight/ground.bin`, `light.avif`, `meta.json`: the ground of the flight | the commands in [`pictures/README.md`](pictures/README.md) |
+
+All but `public/data/` are in git. `uv run pytest pictures` draws the skylines again and compares them with the committed ones, and their horizons with `pictures/accepted/`.
+
+From the home page the view flies from the model of the valley down to Aosta. Only this way loads the files of the flight. There is no flight with reduced motion or without WebGL2, or when it cannot start within 2.5 seconds; a tap, a key or a new width of the window ends it.
 
 ## Put it online
 
@@ -121,8 +136,13 @@ The licence does not cover these files, which keep their own:
 | Files | Licence |
 | --- | --- |
 | `public/data/names.json`, `public/data/explanations/`, `public/data/families.json`, `data/tests/accepted-positions.json`, `data/tests/accepted-families.json`: place names, their positions, heights and explanations, and groups of names that come from the same word | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
+| `public/data/hours/`: an extract of the dataset for the page on the hours, with the peaks on the skylines and their horizons | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); the angles and horizons come from the terrain ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) |
+| `src/hours/stars.json`: positions and magnitudes of stars | [CC BY-SA 4.0](src/hours/stars.LICENSE.md) |
+| `src/flight/ground.bin`, `src/flight/light.avif`, `src/flight/meta.json`: ground heights, the light on them and where the eye stands, for the flight from the home page | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `public/data/heights.bin`, `tests/component/heights.png`: ground heights | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `pictures/input/`, `pictures/accepted/`, `src/pictures/`: relief, lines, castles, summits and places | ODbL 1.0, CC BY 4.0 and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), file by file in [`pictures/README.md`](pictures/README.md); the legend places have no recorded licence |
 | `src/fonts/`, `public/data/geologica.woff2`: Geologica | [SIL Open Font License 1.1](src/fonts/OFL.txt) |
 
 The credits page of the site names the source of each.
+
+The built code also holds packages by others. The build writes their licences to `/licences.txt`, which the credits page links to.

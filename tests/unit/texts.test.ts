@@ -106,6 +106,61 @@ test('every value of the dataset has its texts', () => {
   expect(own.noPoint).toEqual(same(statesWithoutPoint, aText));
 });
 
+// From each place, the hour peaks that have a note.
+const notesByPlace = {
+  aosta: ['vda-01160', 'vda-00156'],
+  chatillon: ['vda-00124'],
+  'saint-vincent': ['vda-00124'],
+  'saint-pierre': ['vda-00174'],
+  pallusieux: ['vda-01152'],
+};
+
+// Here too, the test of the placeholders shows that the other languages have the same texts.
+test('every hour and every hour peak of the page on the hours has its texts', () => {
+  const { hourWords, peaksInSentence, notes } = read('it').hours;
+  const peaks = [...new Set(Object.values(notesByPlace).flat())];
+
+  expect(hourWords).toEqual(same(['10', '11', '12', '14', '15'], { name: aText, at: aText, itIs: aText }));
+  expect(peaksInSentence).toEqual(same(peaks, aText));
+  expect(notes).toEqual(
+    Object.fromEntries(Object.entries(notesByPlace).map(([place, ids]) => [place, same(ids, aText)])),
+  );
+});
+
+test('the page on the hours has one title in each language, on the home page too', () => {
+  for (const language of languages) {
+    const own = read(language);
+    expect(own.home.pages.time.title, language).toBe(own.hours.title);
+  }
+  expect(read('it').hours.title).toBe('L’ora sulle montagne');
+});
+
+/** Midday and the hours other than eleven, in digits and in words. Two and three also count things, so only as an hour. */
+const otherHours = {
+  it: 'mezzogiorno|mezzodì|ora nona|(?:le|alle|delle|dalle|ore) (?:due|tre)|dieci|dodici|quattordici|quindici',
+  fr: 'midi|neuvième heure|(?:deux|trois) heures|dix|douze|quatorze|quinze',
+  en: 'midday|noon|ninth hour|(?:two|three) (?:o[’\']clock|in the afternoon)|at (?:two|three)(?![\\s-]*\\p{L})|ten|twelve|fourteen|fifteen',
+};
+
+// The peak has other hours in other sources; the page gives eleven, from its old name. Bare `nona` is in the peak's name.
+test.each(Object.entries(otherHours))('the note on the Becca di Nona in %s names eleven and no other hour', (language, words) => {
+  const note = read(language).hours.notes.aosta['vda-00156'];
+
+  expect(note).toMatch(/undici|onze|eleven/i);
+  expect(note).not.toMatch(new RegExp(`(?<![\\p{L}\\d])(${words}|2|3|10|12|14|15)(?![\\p{L}\\d])`, 'iu'));
+});
+
+// The star file has a licence of its own, which asks to say what was changed.
+test('the credit of the stars gives the cut, and the star file is named apart from the licence of the site', () => {
+  for (const language of languages) {
+    const { changes, ownWork } = read(language).credits;
+    for (const number of [/4[.,]6/, /46/, /0[.,]1/]) expect(changes.stars, language).toMatch(number);
+    expect(ownWork.notCovered, language).toMatch(/stelle|étoiles|\bstars?\b/i);
+  }
+  const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+  expect(readme).toMatch(/^\| `src\/hours\/stars\.json`.*CC BY-SA 4\.0/m);
+});
+
 test.each(languages)('no text in %s is empty', (language) => {
   expect(allTexts(read(language)).filter(([, text]) => !text.trim())).toEqual([]);
 });
@@ -128,14 +183,33 @@ test.each(languages)('no two values of a filter have the same name in %s', (lang
   }
 });
 
+/** Places of the hours page that have one name in every language, and the line under a peak's name: an hour and a height. */
+const sameOnHours = [
+  ...['chatillon', 'saint-vincent', 'saint-pierre', 'pallusieux'].map((id) => `hours.places.names.${id}`),
+  'hours.view.underName',
+];
+
 // The last list of each row: the texts that are rightly the same in both languages.
 test.each([
-  ['fr', 'it', []],
-  ['en', 'it', ['home.drawing.aosta', 'home.drawing.granParadiso']],
+  [
+    'fr',
+    'it',
+    [
+      ...sameOnHours,
+      'hours.view.compass.northEast',
+      'hours.view.compass.east',
+      'hours.view.compass.southEast',
+      'hours.view.compass.south',
+      'hours.peaksInSentence.vda-00156',
+      'hours.peaksInSentence.vda-00174',
+    ],
+  ],
+  ['en', 'it', [...sameOnHours, 'home.drawing.aosta', 'home.drawing.granParadiso', 'hours.places.names.aosta']],
   [
     'en',
     'fr',
     [
+      ...sameOnHours,
       'home.scenes',
       'home.drawing.montBlanc',
       'names.card.source',

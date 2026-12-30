@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { Place, PlaceId } from '../../src/hours/types';
 import type { Language } from '../../src/languages';
 import type { Explanation } from '../../src/names/explanations';
 import type it from '../../src/texts/it.json';
@@ -24,6 +25,8 @@ async function served<File>(page: Page, file: string): Promise<File> {
 }
 
 export const servedNames = (page: Page) => served<Names>(page, 'names.json');
+
+export const servedPlace = (page: Page, id: PlaceId) => served<Place>(page, `hours/${id}.json`);
 
 /** The explanations of all names in the file that holds those of `id`. */
 export const servedExplanations = (page: Page, id: string, language: Language) =>

@@ -8,7 +8,9 @@ import it from '../../src/texts/it.json' with { type: 'json' };
 const texts = { it, fr, en };
 type Scene = keyof typeof it.home.pages;
 const scenes = Object.keys(it.home.pages) as Scene[];
-const unbuilt = scenes.filter((scene) => scene !== 'names');
+/** The scenes with a page, and its address. */
+const built: Partial<Record<Scene, string>> = { names: '/it/noms-et-origines/', time: '/it/heure-sur-les-montagnes/' };
+const unbuilt = scenes.filter((scene) => !(scene in built));
 
 const separator = { it: '\\.', fr: '\\s', en: ',' };
 /** Fits 2365 as `2.365`, `2 365` or `2,365`. */
@@ -220,13 +222,17 @@ test('the eight pages stand one below the other, and the first shows at once', {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 });
 
-test('only names and origins opens, and seven buttons look dead, do nothing and say that their page is in preparation', async ({ page }) => {
+test('names and origins and the hours open, and six buttons look dead, do nothing and say that their page is in preparation', async ({ page }) => {
   await openPlain(page, 'it');
 
   // Links to a place on this page are no pages.
-  const link = page.getByRole('main').locator('a[href]:not([href^="#"])');
-  await expect(link).toHaveCount(1);
-  await expect(sceneOf(page, 'it', 'names').getByRole('button')).toHaveCount(0);
+  const links = page.getByRole('main').locator('a[href]:not([href^="#"])');
+  await expect(links).toHaveCount(Object.keys(built).length);
+  for (const [scene, address] of Object.entries(built) as [Scene, string][]) {
+    const link = sceneOf(page, 'it', scene).getByRole('link', { name: home.pages[scene].button, exact: true });
+    await expect(link, scene).toHaveAttribute('href', address);
+    await expect(deadButton(page, 'it', scene), scene).toHaveCount(0);
+  }
   await expect(page.getByRole('main').getByRole('button')).toHaveCount(unbuilt.length);
 
   const live = await sceneOf(page, 'it', 'names')

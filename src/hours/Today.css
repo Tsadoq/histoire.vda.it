@@ -1,0 +1,30 @@
+/* Takes the focus from its button, which goes away, and shows no ring for it. */
+.way-out {
+  outline: none;
+}
+
+/* White with dark letters, whatever the colour of the text over the sky. */
+.way-out button {
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--lifted);
+  color: var(--ink);
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+/* Parts the ring from the night sky. */
+.way-out button:focus-visible {
+  box-shadow:
+    0 0 0 2px #fff,
+    var(--lifted);
+}
+
+@media (max-width: 760px) {
+  .way-out button {
+    margin-top: 6px;
+  }
+}
