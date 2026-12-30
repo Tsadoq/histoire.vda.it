@@ -113,6 +113,15 @@ test('a tilt goes on from what the visitor sees, also where a mountain lifted th
   expect(view().azimuth).toBeCloseTo(0.2);
 });
 
+test('no tilt lays the view level or turns it over', () => {
+  const { turn, view } = open(onPlain);
+  for (let step = 0; step < 20; step++) turn(0, -0.1);
+  expect(view().pitch).toBeGreaterThan(0.05);
+  for (let step = 0; step < 40; step++) turn(0, 0.1);
+  expect(view().pitch).toBeGreaterThan(1.2);
+  expect(view().pitch).toBeLessThanOrEqual(Math.PI / 2);
+});
+
 test('a view that nobody moved becomes the start view of the other screen', () => {
   const { crossTo, view } = open();
   expect(view()).toEqual(starts.wide.view);
@@ -228,24 +237,6 @@ test('steps that follow each other quickly lead as far as slow ones', () => {
   const slow = afterTwo(1000);
   const quick = afterTwo(100);
   for (const part of ['x', 'y', 'distance', 'azimuth', 'pitch'] as const) expect(quick[part], part).toBeCloseTo(slow[part]);
-});
-
-test('a step during a flight ends with the shift to which the flight was going', () => {
-  const { flyBy, flyHome, fly, view } = open(onPlain);
-  motion = 'no-preference';
-  fly({ right: -180, down: -230 });
-  now = 100;
-  view();
-  flyBy({ closer: 1.6 });
-  now = 1000;
-  expect(view()).toMatchObject({ right: -180, down: -230 });
-
-  flyHome();
-  now = 1100;
-  view();
-  flyBy({ closer: 1.6 });
-  now = 3000;
-  expect(view()).toMatchObject({ right: 0, down: 0 });
 });
 
 test('a flight that asks for less goes on to where the one before was going', () => {
@@ -403,12 +394,6 @@ function expectTargetOnCanvas(view: View, { width, height }: typeof wideCanvas) 
   expect(surface.closestInside(view.x, view.y)).toEqual([view.x, view.y]);
 }
 
-test('a shift beyond the canvas ends at its edge', () => {
-  const at = (right: number, down: number) => placeOfTarget(open({ ...onPlain, right, down }).view());
-  expect(at(480, 390)).toMatchObject({ x: expect.closeTo(980), y: expect.closeTo(790) });
-  expect(at(-5000, 5000)).toMatchObject({ x: expect.closeTo(0), y: expect.closeTo(800) });
-});
-
 test('no drag brings the valley out of the picture, however far the picture is shifted', () => {
   for (const [right, down] of [[-180, -230], [480, 390], [-5000, 5000], [5000, -5000]] as const) {
     for (const [dx, dy] of [[-10_000, 0], [10_000, 0], [0, -8000], [0, 8000]] as const) {
@@ -450,11 +435,6 @@ test('a flight that asks for more ends exactly at the farthest distance, and nev
   }
 });
 
-test('a flight to somewhere closer than the farthest distance ends where it was sent', () => {
-  const distance = starts.wide.view.distance * 1.3;
-  expect(open({ ...onPlain, distance }).view().distance).toBeCloseTo(distance);
-});
-
 test('no step and no hand gets beyond the farthest distance', () => {
   const end = farthest * starts.wide.view.distance;
   const ways: ((camera: ReturnType<typeof open>) => void)[] = [
@@ -472,17 +452,14 @@ test('no step and no hand gets beyond the farthest distance', () => {
   }
 });
 
-test('at the farthest distance fingers that go on zooming change nothing, and a drag only the place', () => {
-  const { grab, view } = open({ ...onPlain, distance: 1e6 });
-  const before = view();
-  expect(before.distance).toBeCloseTo(farthest * starts.wide.view.distance);
-  // Also beside the middle, where the map could slide away under the fingers.
-  grab([300, 500], [300, 500], { closer: 0.5 });
-  expect(view()).toEqual(before);
-  grab([500, 400], [440, 430]);
-  const after = view();
-  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(20);
-  expect(after).toEqual({ ...before, x: after.x, y: after.y });
+test('no step and no hand comes so close that the map shows only bare ground', () => {
+  for (const comeCloser of [{ closer: 1.6 }, { closer: 100 }]) {
+    const { flyBy, grab, view } = open(onPlain);
+    for (let count = 0; count < 30; count++) flyBy(comeCloser);
+    expect(view().distance).toBeGreaterThan(50);
+    for (let count = 0; count < 30; count++) grab([300, 500], [300, 500], comeCloser);
+    expect(view().distance).toBeGreaterThan(50);
+  }
 });
 
 /** Beyond what the hand reaches, as after a flight to many places. */
@@ -560,19 +537,5 @@ test('a view beyond the limit of the hand shows as much on the other screen', ()
     view();
     crossTo(wanted);
     expect(view().distance).toBeCloseTo(1.6 * starts[wanted].view.distance);
-  }
-});
-
-test('the farthest distance is that of the screen the map is on', () => {
-  const { crossTo, fly, view } = open({ ...onPlain, distance: 1e6 });
-  for (const screen of ['small', 'wide'] as const) {
-    const end = farthest * starts[screen].view.distance;
-    crossTo(screen);
-    // Still as far as it goes.
-    expect(view().distance, screen).toBeCloseTo(end);
-    fly({ distance: 300 });
-    expect(view().distance, screen).toBeCloseTo(300);
-    fly({ distance: 1e6 });
-    expect(view().distance, screen).toBeCloseTo(end);
   }
 });

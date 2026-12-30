@@ -47,7 +47,7 @@ export function rowText(place: number, language: Language = 'it', { name, commun
   return plain([name[place]!, ...inCommunes, texts[language].kinds[words.kind[kind[place]!]!].name].join(' '));
 }
 
-/** Made-up places, whose order and rows no release of the dataset changes. The first eight are about animals, one of them about a plant. */
+/** Made-up places, whose order and rows no release of the dataset changes. The first eight are about animals. */
 export const madeUp = (() => {
   const communes = ['Sasso', 'Monte', 'Valbella', 'Lagonero', 'Pietrafitta', 'Roccia'];
   const places: [string, string[], keyof typeof it.kinds][] = [
@@ -66,7 +66,7 @@ export const madeUp = (() => {
     id: places.map((_, place) => `made-up-${place}`),
     name: places.map(([name]) => name),
     kind: places.map(([, , word]) => kind.indexOf(word)),
-    themes: places.map((_, place) => (place === 1 ? [0, 1] : place < 8 ? [0] : [])),
+    themes: places.map((_, place) => (place < 8 ? [0] : [])),
     languages: places.map((): number[] => []),
     communes: places.map(([, words]) => words.map((word) => communes.indexOf(word))),
     otherNames: places.map((): string[] => []),
@@ -77,7 +77,7 @@ export const madeUp = (() => {
     status: places.map(() => 0),
     words: {
       kind,
-      themes: ['animal', 'plant', 'water'],
+      themes: ['animal', 'water'],
       languages: ['latin'],
       communes,
       exactKind: ['hamlet'],

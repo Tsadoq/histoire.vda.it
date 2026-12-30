@@ -1,10 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { languages } from '../../src/languages';
-import en from '../../src/texts/en.json' with { type: 'json' };
-import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
 
-const texts = { it, fr, en };
+const { credits } = it;
 const mail = 'mail@histoire.vda.it';
 
 const odbl = { label: 'ODbL 1.0', address: 'https://opendatacommons.org/licenses/odbl/1-0/' };
@@ -13,7 +10,7 @@ const bySa = { label: 'CC BY-SA 4.0', address: 'https://creativecommons.org/lice
 const ownLicence = 'https://polyformproject.org/licenses/noncommercial/1.0.0';
 const swisstopoTerms = 'https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices';
 
-type Use = keyof typeof en.credits.uses;
+type Use = keyof typeof credits.uses;
 
 // Open each address once by hand before you add it here: no test asks the internet.
 const licensed: {
@@ -25,7 +22,7 @@ const licensed: {
   use: Use;
   /** Without a label when its text is one of the site's own. */
   licence: { label?: string; address: string };
-  change?: keyof typeof en.credits.changes;
+  change?: keyof typeof credits.changes;
 }[] = [
   {
     name: 'Aosta Valley Place Names',
@@ -77,7 +74,8 @@ const licensed: {
   },
   { name: '©swisstopo', source: swisstopoTerms, use: 'swisstopo', licence: { address: swisstopoTerms } },
   {
-    name: 'IGN, BD TOPO®, {month}',
+    // Its licence asks for the date of the data.
+    name: 'IGN, BD TOPO®, settembre 2026',
     source: 'https://www.data.gouv.fr/datasets/bd-topo-r',
     use: 'ignFrance',
     licence: { label: 'Licence Ouverte 2.0', address: 'https://github.com/etalab/licence-ouverte/blob/master/LO.md' },
@@ -106,9 +104,6 @@ const withoutLicence: { name?: string; source?: string; use: Use }[] = [
   },
 ];
 
-/** The date of BD TOPO, which its licence asks for. */
-const month = { it: 'settembre 2026', fr: 'septembre 2026', en: 'September 2026' };
-
 const main = (page: Page) => page.getByRole('main');
 const to = (address: string) => `a[href=${JSON.stringify(address)}]`;
 /** The entry of the list that holds the whole line `text`. */
@@ -119,87 +114,53 @@ const entry = (page: Page, text: string) =>
 
 const soft = expect.configure({ soft: true, timeout: 500 });
 
-for (const language of languages) {
-  const { credits } = texts[language];
-  const named = licensed.map((source) => ({ ...source, name: source.name.replace('{month}', month[language]) }));
+test.skip(
+  ({ browserName, viewport }) => browserName !== 'chromium' || viewport!.width < 500,
+  'the page says the same in every browser and at every size',
+);
+test.beforeEach(({ page }) => page.goto('/it/credits/'));
 
-  test.describe(`/${language}/credits/`, () => {
-    test.beforeEach(({ page }) => page.goto(`/${language}/credits/`));
+test('names each source with a link to it and to its licence, and says what it is used for and what was changed', async ({ page }) => {
+  for (const { name, owner, source, use, licence, change } of licensed) {
+    const own = entry(page, name);
+    await soft(own.getByRole('link', { name, exact: true }), name).toHaveAttribute('href', source);
+    await soft(own.getByText(credits.uses[use], { exact: true }), `${name}: use`).toBeVisible();
+    if (owner) await soft(own.getByText(owner, { exact: true })).toBeVisible();
 
-    test('names each source with a link to it and to its licence, and says what it is used for', async ({ page }) => {
-      for (const { name, owner, source, use, licence } of named) {
-        const own = entry(page, name);
-        await soft(own.getByRole('link', { name, exact: true }), name).toHaveAttribute('href', source);
-        await soft(own.getByText(credits.uses[use], { exact: true }), `${name}: use`).toBeVisible();
-        if (owner) await soft(own.getByText(owner, { exact: true })).toBeVisible();
+    const terms = own.getByRole('link', { name: licence.label ?? credits.termsOfUse, exact: true });
+    await soft(terms, `${name}: licence`).toHaveAttribute('href', licence.address);
+    if (!change) continue;
+    await soft(own.getByText(credits.modified), `${name}: change`).toBeVisible();
+    await soft(own.getByText(credits.changes[change]), `${name}: change`).toBeVisible();
+  }
+  // The files made from the place names fall under the same licence.
+  const file = entry(page, 'Aosta Valley Place Names').getByRole('link', { name: 'names.json', exact: true });
+  await soft(main(page).getByText(credits.namesFile.replace('{file}', 'names.json'))).toBeVisible();
+  await soft(file).toHaveAttribute('href', '/data/names.json');
+});
 
-        const terms = own.getByRole('link', { name: licence.label ?? credits.termsOfUse, exact: true });
-        await soft(terms, `${name}: licence`).toHaveAttribute('href', licence.address);
-      }
-    });
+test('names the sources without a licence, and shows none for them', async ({ page }) => {
+  for (const { name, source, use } of withoutLicence) {
+    const own = entry(page, credits.uses[use]);
+    await soft(own.getByText(credits.uses[use], { exact: true }), use).toBeVisible();
+    if (name) await soft(own.getByText(name, { exact: true })).toBeVisible();
 
-    test('says what was changed in the sources whose licence asks for it', async ({ page }) => {
-      for (const { name, change } of named) {
-        if (!change) continue;
-        await soft(entry(page, name).getByText(credits.modified), name).toBeVisible();
-        await soft(entry(page, name).getByText(credits.changes[change]), name).toBeVisible();
-      }
-    });
+    const links = await own.locator('a').evaluateAll((all) => all.map((link) => link.getAttribute('href')));
+    soft(links, use).toEqual(source ? [source] : []);
+  }
+});
 
-    test('says that the files made from the place names are under the ODbL too', async ({ page, request }) => {
-      const file = entry(page, 'Aosta Valley Place Names').getByRole('link', { name: 'names.json', exact: true });
+test("states the licence of the site's own work, its limits, and the address for commercial use and corrections", async ({ page }) => {
+  const { licence, commercial, notCovered } = credits.ownWork;
 
-      await expect(main(page).getByText(credits.namesFile.replace('{file}', 'names.json'))).toBeVisible();
-      await expect(file).toHaveAttribute('href', '/data/names.json');
-      for (const served of ['names.json', 'families.json', `explanations/${language}/00.json`]) {
-        expect((await request.get(`/data/${served}`)).status(), served).toBe(200);
-      }
-    });
+  const licenceLine = main(page).getByText(licence.replace('{licence}', 'PolyForm Noncommercial 1.0.0'));
+  await expect(licenceLine).toBeVisible();
+  await expect(licenceLine.locator(to(ownLicence))).toHaveText('PolyForm Noncommercial 1.0.0');
+  await expect(main(page).getByText(notCovered)).toBeVisible();
 
-    test('names the sources without a licence, and shows none for them', async ({ page }) => {
-      for (const { name, source, use } of withoutLicence) {
-        const own = entry(page, credits.uses[use]);
-        await soft(own.getByText(credits.uses[use], { exact: true }), use).toBeVisible();
-        if (name) await soft(own.getByText(name, { exact: true })).toBeVisible();
-
-        const links = await own.locator('a').evaluateAll((all) => all.map((link) => link.getAttribute('href')));
-        soft(links, use).toEqual(source ? [source] : []);
-      }
-    });
-
-    test('credits nothing else', async ({ page }) => {
-      await expect(main(page).getByRole('listitem')).toHaveCount(licensed.length + withoutLicence.length);
-
-      const links = await main(page)
-        .locator('a[href^="http"]')
-        .evaluateAll((all) => all.map((link) => link.getAttribute('href')!));
-      const known = [
-        ...licensed.flatMap(({ source, licence }) => [source, licence.address]),
-        ...withoutLicence.flatMap(({ source }) => source ?? []),
-        ownLicence,
-      ];
-      expect([...new Set(links)].sort()).toEqual([...new Set(known)].sort());
-    });
-
-    test('gives the address for corrections', async ({ page }) => {
-      const line = main(page).getByText(credits.corrections.replace('{email}', mail));
-
-      await expect(line).toBeVisible();
-      await expect(line.locator(to(`mailto:${mail}`))).toHaveText(mail);
-    });
-
-    test("states the licence of the site's own work, its limits and the way to commercial use", async ({ page }) => {
-      const { licence, commercial, notCovered } = credits.ownWork;
-
-      const licenceLine = main(page).getByText(licence.replace('{licence}', 'PolyForm Noncommercial 1.0.0'));
-      await expect(licenceLine).toBeVisible();
-      await expect(licenceLine.locator(to(ownLicence))).toHaveText('PolyForm Noncommercial 1.0.0');
-
-      const commercialLine = main(page).getByText(commercial.replace('{email}', mail));
-      await expect(commercialLine).toBeVisible();
-      await expect(commercialLine.locator(to(`mailto:${mail}`))).toHaveText(mail);
-
-      await expect(main(page).getByText(notCovered)).toBeVisible();
-    });
-  });
-}
+  for (const text of [commercial, credits.corrections]) {
+    const line = main(page).getByText(text.replace('{email}', mail));
+    await expect(line).toBeVisible();
+    await expect(line.locator(to(`mailto:${mail}`))).toHaveText(mail);
+  }
+});

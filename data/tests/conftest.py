@@ -1,5 +1,4 @@
 import threading
-import time
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -36,14 +35,12 @@ class LocalServer:
     def __init__(self) -> None:
         self.answers: dict[str, tuple[int, bytes]] = {}
         self.redirects: dict[str, str] = {}
-        self.delays: dict[str, float] = {}
         self.asked: list[str] = []
         local = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
                 local.asked.append(self.path)
-                time.sleep(local.delays.get(self.path, 0))
                 if self.path in local.redirects:
                     self.send_response(302)
                     self.send_header("Location", local.url + local.redirects[self.path])

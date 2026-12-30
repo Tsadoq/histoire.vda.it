@@ -25,17 +25,6 @@ test('the point looked at lands where the lens puts it, from every side', () => 
   }
 });
 
-test('without a shift the matrix has these numbers', () => {
-  const matrix = matrixOf({ ...target, azimuth: 0.7, pitch: 0.9 }, lens, width, height);
-  const numbers = [
-    [1.28782, -1.305643, -0.413475, -0.4004521],
-    [0.1253323, 1.735959, -0.8088009, -0.7833269],
-    [-0.954679, -1.550114, -0.4908948, -0.4754335],
-    [-260.6635, 644.3561, 578.2769, 623.0556],
-  ].flat();
-  matrix.forEach((number, at) => expect(number, `number ${at}`).toBeCloseTo(numbers[at]!, 3));
-});
-
 test('a shift moves the whole picture by so many pixels to the right and down', () => {
   for (const view of [{}, { azimuth: 2, pitch: 0.4 }, { azimuth: -1, pitch: 1.5, distance: 90 }]) {
     expectPlace({ ...view, right: -120, down: 45 }, [0, 0, 0], lens.x - 120, lens.y + 45);

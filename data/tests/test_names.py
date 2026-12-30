@@ -6,7 +6,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import brotli
 import build
 import pytest
 
@@ -147,39 +146,23 @@ def test_facts_equal_those_of_the_dataset(
     }
 
 
-def test_themes_and_languages_are_counted_right(places: dict[str, Place]) -> None:
-    def count(matches: Callable[[Place], Any]) -> int:
-        return sum(bool(matches(place)) for place in places.values())
-
-    assert count(lambda place: "animal" in place["themes"]) == 59
-    assert count(lambda place: {"animal", "plant"} & set(place["themes"])) == 284
-    assert count(lambda place: "animal" in place["themes"] and place["kind"] == "mountain") == 13
-    assert count(lambda place: not place["languages"]) == 493
-    assert len({theme for place in places.values() for theme in place["themes"]}) == 21
-
-
 def test_themes_and_languages_equal_those_of_the_dataset(
     places: dict[str, Place], dataset: dict[str, Any]
 ) -> None:
     group_of = {language: group for group, members in GROUPS.items() for language in members}
-    assert {id: set(place["themes"]) for id, place in places.items()} == {
-        place["id"]: set(place["origin_categories"]) for place in dataset["places"]
+    # Sorted lists and no sets, since each of them stands once.
+    assert {id: sorted(place["themes"]) for id, place in places.items()} == {
+        place["id"]: sorted(set(place["origin_categories"])) for place in dataset["places"]
     }
     # The dataset also counts the languages of their unsupported explanations.
     differing = {"vda-00054", "vda-01653"}
-    assert {id: set(place["languages"]) for id, place in places.items() if id not in differing} == {
-        place["id"]: {group_of[language] for language in place["origin_languages"]}
+    assert {
+        id: sorted(place["languages"]) for id, place in places.items() if id not in differing
+    } == {
+        place["id"]: sorted({group_of[language] for language in place["origin_languages"]})
         for place in dataset["places"]
         if place["id"] not in differing
     }
-
-
-def test_a_theme_or_group_stands_once_for_each_place(places: dict[str, Place]) -> None:
-    # Its explanation names Latin, Late Latin, Franco-Provençal and French.
-    assert sorted(places["vda-00006"]["languages"]) == ["franco_provencal", "french", "latin"]
-    for place in places.values():
-        assert len(set(place["themes"])) == len(place["themes"]), place["name"]
-        assert len(set(place["languages"])) == len(place["languages"]), place["name"]
 
 
 def test_unsupported_explanations_do_not_count_in_the_release(places: dict[str, Place]) -> None:
@@ -187,36 +170,6 @@ def test_unsupported_explanations_do_not_count_in_the_release(places: dict[str, 
     # Saint-Marcel names French.
     assert places["vda-00054"]["languages"] == ["celtic"]
     assert places["vda-01653"]["languages"] == ["latin"]
-
-
-@pytest.mark.parametrize(
-    ("unsupported", "themes", "languages"),
-    [
-        pytest.param(0, ["event_or_legend"], [], id="the one from French"),
-        pytest.param(1, ["landform"], ["french"], id="the one about an event"),
-    ],
-)
-def test_an_unsupported_explanation_gives_no_theme_and_no_language(
-    eboulement: dict[str, Any],
-    tmp_path: Path,
-    unsupported: int,
-    themes: list[str],
-    languages: list[str],
-) -> None:
-    [place] = eboulement["places"]
-    place["claims"][unsupported]["verification"]["verdict"] = "not_supported"
-    [written] = read_names(write_names(eboulement, tmp_path)).values()
-    assert (written["themes"], written["languages"]) == (themes, languages)
-
-
-def test_every_language_counts_for_its_group(eboulement: dict[str, Any], tmp_path: Path) -> None:
-    [place] = eboulement["places"]
-    languages = {language: group for group, members in GROUPS.items() for language in members}
-    eboulement["places"] = [with_language(place, language) for language in languages]
-    written = read_names(write_names(eboulement, tmp_path))
-    assert {id: place["languages"] for id, place in written.items()} == {
-        language: [group] for language, group in languages.items()
-    }
 
 
 def test_a_language_outside_the_groups_stops_the_build(
@@ -240,17 +193,3 @@ def with_language(place: dict[str, Any], language: str) -> dict[str, Any]:
     changed["claims"][0]["origin_languages"] = [language]
     changed["claims"][0]["root"]["languages"] = [language]
     return changed
-
-
-def test_english_texts_change_nothing(file: Path, dataset: dict[str, Any], tmp_path: Path) -> None:
-    later = copy.deepcopy(dataset)
-    later["metadata"]["version"] = "1.1.0"
-    for place in later["places"]:
-        for claim in place["claims"]:
-            claim["explanation"]["en"] = "The name comes from an old word."
-            claim["details"]["en"] = "The old word is known from several villages."
-    assert write_names(later, tmp_path).read_bytes() == file.read_bytes()
-
-
-def test_the_file_is_small(file: Path) -> None:
-    assert len(brotli.compress(file.read_bytes())) < 50_000

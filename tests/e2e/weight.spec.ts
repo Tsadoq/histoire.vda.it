@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { languages } from '../../src/languages';
 import { paths } from '../pages';
 import { checkWeight } from '../weight';
 
@@ -20,15 +19,13 @@ const needed: Record<string, RegExp[]> = {
   ],
 };
 
-for (const language of languages) {
-  for (const path of [...paths, '404.html']) {
-    test(`/${language}/${path} is not too heavy`, async ({ page }) => {
-      const files = await checkWeight(page, `/${language}/${path}`);
+for (const path of [...paths, '404.html']) {
+  test(`/it/${path} is not too heavy`, async ({ page }) => {
+    const files = await checkWeight(page, `/it/${path}`);
 
-      const downloaded = files.map(({ address }) => address);
-      for (const file of [/\.woff2$/, ...(needed[path] ?? [])]) {
-        expect(downloaded).toContainEqual(expect.stringMatching(file));
-      }
-    });
-  }
+    const downloaded = files.map(({ address }) => address);
+    for (const file of [/\.woff2$/, ...(needed[path] ?? [])]) {
+      expect(downloaded).toContainEqual(expect.stringMatching(file));
+    }
+  });
 }

@@ -102,20 +102,3 @@ export async function sidesSeen(page: Page, place: Place, direction: number) {
     line: share(edges, isRed),
   };
 }
-
-/** How light the wall is, from 0 to 255, at the heights that are a multiple of 200 m, and halfway between them. */
-export async function heightLines(page: Page, place: Place, direction: number) {
-  const spots = profile.flatMap(({ right }) => {
-    const top = groundBeside(place, direction, right);
-    // The wall goes on for more than 300 m below its outline.
-    return Array.from({ length: 50 }, (_, at) => ({ right, height: at * 100 })).filter(
-      ({ height }) => height < top - 50 && height > top - 300,
-    );
-  });
-  const colours = await coloursAt(page, place, direction, spots);
-  const shades = (isLine: boolean) =>
-    colours.flatMap((colourAt, at) =>
-      (spots[at]!.height % 200 === 0) === isLine ? Math.min(colourAt(-1)[1], colourAt(0)[1], colourAt(1)[1]) : [],
-    );
-  return { on: shades(true), between: shades(false) };
-}

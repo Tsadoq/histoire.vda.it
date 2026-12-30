@@ -25,7 +25,7 @@ export interface MadeUp {
 const landslide: Explanation = {
   text: 'Il nome viene da frana.',
   details: 'La frana cadde in una notte di settembre.',
-  languages: ['french'],
+  languages: ['franco_provencal', 'latin'],
   theme: 'landform',
   links: ['https://example.org/frana'],
   source: 'Vocabolario dei nomi',
@@ -78,7 +78,6 @@ export const madeUp = {
         ...landslide,
         text: 'Il nome viene da peschiera.',
         details: 'Vicino alle case si trova uno stagno.',
-        languages: ['franco_provencal', 'latin'],
         note: 'partly_supported',
       },
     ],
@@ -172,7 +171,7 @@ export const nameOf = (id: string) => madeUpOf(id)?.name ?? names.name[names.id.
 export const fileOf = (id: string, language: Language) =>
   `explanations/${language}/${String(Number(id.slice(4)) % 64).padStart(2, '0')}.json`;
 
-export const explanationsOf = (id: string, language: Language): Explanation[] =>
+const explanationsOf = (id: string, language: Language): Explanation[] =>
   madeUpOf(id)?.explanations ?? data(fileOf(id, language))[id];
 
 export const explanationOf = (id: string, language: Language, number = 0) => explanationsOf(id, language)[number]!;
@@ -185,19 +184,12 @@ export const groupsOf = (id: string) => [
   ...Map.groupBy(explanationsOf(id, 'it').keys(), (number) => explanationOf(id, 'it', number).group).values(),
 ];
 
-const most = (ids: string[], count: (id: string) => number) =>
-  ids.reduce((one, other) => (count(other) > count(one) ? other : one));
-
-/** Of the places whose sources disagree, the one with the most groups and the one with the most explanations. */
-export function mostDisputed() {
-  // There may be places of which only one group is shown.
-  const ids = [...disputed].filter((id) => groupsOf(id).length > 1);
-  return { groups: most(ids, (id) => groupsOf(id).length), explanations: most(ids, (id) => explanationsOf(id, 'it').length) };
-}
-
-/** Of the places whose sources do not disagree, the one with the most explanations. */
-export const mostAgreed = () =>
-  most(names.id.filter((id) => !disputed.has(id)), (id) => explanationsOf(id, 'it').length);
+/** Of the places whose sources disagree, the one with the most explanations. */
+export const mostDisputed = () =>
+  [...disputed]
+    // There may be places of which only one group is shown.
+    .filter((id) => groupsOf(id).length > 1)
+    .reduce((one, other) => (explanationsOf(other, 'it').length > explanationsOf(one, 'it').length ? other : one));
 
 /** The explanation with the most text among those with a link, on a card of the usual width. */
 export function longestExplanation(language: Language) {

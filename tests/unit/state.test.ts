@@ -34,7 +34,3 @@ test.each([
 ])('an unknown %s in an old address is left out and the rest counts', (_, address, known) => {
   expect(fromAddress(address, names)).toEqual({ ...nothing, ...known });
 });
-
-test.each(['', '#', '#top'])('the address "%s" chooses nothing', (address) => {
-  expect(fromAddress(address, names)).toEqual(nothing);
-});

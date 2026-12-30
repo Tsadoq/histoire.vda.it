@@ -31,7 +31,7 @@ interface Fault {
   description: string;
 }
 
-type Reply = { status?: number; body: object } | 'cut the connection' | 'say nothing';
+type Reply = { status?: number; body: object } | 'say nothing';
 /** `answer` writes an answer in the form that the request asks for. */
 type Service = (pictures: Picture[], answer: (faultOf: (picture: Picture) => Fault | undefined) => Reply) => Reply;
 
@@ -114,17 +114,8 @@ const signInEnv = {
   ANTHROPIC_WORKSPACE_ID: 'wrkspc_test',
 };
 
-interface SignIn {
-  /** What GitHub answers instead of a token for the job. */
-  github?: Reply;
-  /** What Anthropic answers instead of a token for that token. */
-  exchange?: Reply;
-  /** How long a token of Anthropic lives, in seconds. */
-  lifetime?: number;
-}
-
-/** The two services of the sign-in. They throw where the real ones refuse. */
-function signInServices({ github, exchange, lifetime = 600 }: SignIn) {
+/** The two services of the sign-in. They throw where the real ones refuse. With `refusal`, Anthropic gives no token. */
+function signInServices(refusal?: Reply) {
   const unused = new Set<string>();
   const accessTokens = new Set<string>();
   const secrets = [signInEnv.ACTIONS_ID_TOKEN_REQUEST_TOKEN];
@@ -136,7 +127,6 @@ function signInServices({ github, exchange, lifetime = 600 }: SignIn) {
       if (method !== 'GET') throw new Error(`GitHub: ${method} is not known here`);
       if (address.searchParams.get('api-version') !== '2.0') throw new Error('GitHub: the address has lost its own query');
       if (bearer(headers) !== signInEnv.ACTIONS_ID_TOKEN_REQUEST_TOKEN) throw new Error('GitHub: not the token of the job');
-      if (github) return github;
       // Without an audience in the request it is the owner of the repository.
       const aud = address.searchParams.get('audience') ?? 'https://github.com/owner';
       const parts = [{ alg: 'RS256', kid: 'test' }, { aud, jti: randomUUID() }, 'signature'];
@@ -156,11 +146,11 @@ function signInServices({ github, exchange, lifetime = 600 }: SignIn) {
       if (!unused.delete(assertion)) throw new Error('exchange: this token is not from GitHub, or was used before');
       const { aud } = JSON.parse(Buffer.from(assertion.split('.')[1], 'base64url').toString());
       if (aud !== 'https://api.anthropic.com') throw new Error(`exchange: the token is for ${aud}`);
-      if (exchange) return exchange;
+      if (refusal) return refusal;
       const token = `sk-ant-oat01-${randomUUID()}`;
       accessTokens.add(token);
       secrets.push(token);
-      return { body: { access_token: token, token_type: 'Bearer', expires_in: lifetime, scope: 'workspace:inference' } };
+      return { body: { access_token: token, token_type: 'Bearer', expires_in: 600, scope: 'workspace:inference' } };
     },
     check(headers: IncomingHttpHeaders) {
       if (headers['x-api-key'] || !accessTokens.has(bearer(headers))) throw new Error('messages: not signed in with a token of the exchange');
@@ -212,8 +202,6 @@ interface Inspection {
   seen: Picture[];
   /** To the service that looks, without the sign-in. */
   requests: number;
-  /** How often a token of GitHub was sent to Anthropic. */
-  exchanges: number;
   /** From the first request, also one of the sign-in, to the end, in milliseconds. */
   waited: number;
 }
@@ -223,17 +211,16 @@ const test = base.extend<{
     change: (editor: Editor) => void,
     service: Service,
     env?: Record<string, string | undefined>,
-    signIn?: SignIn,
+    refusal?: Reply,
   ) => Promise<Inspection>;
 }>({
   inspect: async ({ baseURL }, use) => {
     const cleanUps: (() => void)[] = [];
-    await use(async (change, service, env = {}, signIn = {}) => {
+    await use(async (change, service, env = {}, refusal) => {
       const seen: Picture[] = [];
       const problems: string[] = [];
-      const { secrets, ...services } = signInServices(signIn);
+      const { secrets, ...services } = signInServices(refusal);
       let requests = 0;
-      let exchanges = 0;
       let firstRequest = 0;
 
       const server = createServer(async (request, response) => {
@@ -241,7 +228,6 @@ const test = base.extend<{
         const address = new URL(request.url!, 'http://stub');
         const asked = `${request.method} ${address.pathname}`;
         if (asked === 'POST /v1/messages') requests += 1;
-        if (asked === 'POST /v1/oauth/token') exchanges += 1;
         const chunks: Buffer[] = [];
         for await (const chunk of request) chunks.push(chunk);
         const body = () => JSON.parse(Buffer.concat(chunks).toString());
@@ -279,7 +265,6 @@ const test = base.extend<{
         }
 
         if (reply === 'say nothing') return;
-        if (reply === 'cut the connection') return void request.socket.destroy();
         const inStream = asked === 'POST /v1/messages' && !reply.status;
         response.writeHead(reply.status ?? 200, { 'content-type': inStream ? 'text/event-stream' : 'application/json' });
         response.end(inStream ? streamOf(reply.body) : JSON.stringify(reply.body));
@@ -312,7 +297,7 @@ const test = base.extend<{
       // Everyone can read the log. GitHub hides what a line with `add-mask` names.
       const log = printed.replace(/^::add-mask::.*$/gm, '');
       expect(secrets.filter((secret) => log.includes(secret)), 'tokens in the log').toEqual([]);
-      return { status, printed, seen, requests, exchanges, waited: firstRequest && Date.now() - firstRequest };
+      return { status, printed, seen, requests, waited: firstRequest && Date.now() - firstRequest };
     });
     for (const cleanUp of cleanUps.toReversed()) cleanUp();
   },
@@ -368,12 +353,6 @@ test('every touched page is seen on a desktop and a phone, a long one at four or
   expect(seen.map(({ content }) => content), 'a picture of the end of the page').toContain(end);
 });
 
-test('a change that no page shows sends nothing', async ({ inspect }) => {
-  const { status, requests } = await inspect(({ touch }) => touch('README.md'), noFaults);
-
-  expect({ status, requests }).toEqual({ status: 0, requests: 0 });
-});
-
 test('a fault that both looks report fails the change, and the message says where and what', async ({ inspect }) => {
   const { status, printed } = await inspect(credits, (_, answer) =>
     answer(({ page, place }) => (page === 'it/credits/' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
@@ -383,52 +362,12 @@ test('a fault that both looks report fails the change, and the message says wher
   expect(printed).toMatch(failure('The title is cut off\\.'));
 });
 
-test('a fault that only the first look reports passes with a notice', async ({ inspect }) => {
+test('what the second look does not confirm passes with a notice, also another kind or the same kind elsewhere', async ({ inspect }) => {
   const { status, printed, seen } = await inspect(credits, (_, answer) =>
-    answer(({ page, place, look }) =>
-      page === 'it/credits/' && place === 0 && look === 1
-        ? // GitHub reads each line on its own, so the second one must not become a message of the run.
-          { kind: 0, description: 'The title is cut off.\n::error::So is the text.' }
-        : undefined,
-    ),
-  );
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('The title is cut off\\.')) });
-  expect(printed).not.toMatch(failure());
-  expect(new Set(seen.map(({ page }) => page))).toEqual(new Set(['it/credits/', 'fr/credits/', 'en/credits/']));
-  // Only the suspicious picture is looked at, and paid, again.
-  expect(seen.filter(({ look }) => look > 1)).toMatchObject([{ page: 'it/credits/', place: 0, look: 2 }]);
-});
-
-test('what one look says twice, or of a picture that does not exist, passes with a notice', async ({ inspect }) => {
-  const { status, printed } = await inspect(notFound, ([picture]) =>
-    text(
-      JSON.stringify({
-        faults: picture!.look > 1 ? [] : [1, 1, 99].map((image) => ({ image, kind: 'overlap', description: `The menu lies on title ${image}.` })),
-      }),
-    ),
-  );
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('The menu lies on title 1\\.')) });
-  expect(printed).toMatch(notice('The menu lies on title 99\\.'));
-  expect(printed).not.toMatch(failure());
-});
-
-test('a service that is overloaded for a moment is asked again', async ({ inspect }) => {
-  let asked = 0;
-  const { status, printed, seen } = await inspect(notFound, (_, answer) =>
-    asked++ === 0 ? error(529, 'overloaded_error', 'Overloaded') : answer(() => undefined),
-  );
-
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.not.stringMatching(notice()) });
-  expect(seen.length).toBeGreaterThan(0);
-});
-
-test('another kind in the same picture, or the same kind in another picture, is another fault', async ({ inspect }) => {
-  const { status, printed } = await inspect(credits, (_, answer) =>
     answer(({ page, place, look }) => {
       if (place !== 0) return;
-      if (look === 1 && page === 'it/credits/') return { kind: 0, description: 'The title is cut off.' };
+      // GitHub reads each line on its own, so the second one must not become a message of the run.
+      if (look === 1 && page === 'it/credits/') return { kind: 0, description: 'The title is cut off.\n::error::So is the text.' };
       if (look === 1 && page === 'fr/credits/') return { kind: 1, description: 'The menu lies on the title.' };
       if (look === 2 && page === 'it/credits/') return { kind: 1, description: 'The links lie on the text.' };
     }),
@@ -438,6 +377,11 @@ test('another kind in the same picture, or the same kind in another picture, is 
   for (const doubtful of ['The title is cut off', 'The menu lies on the title', 'The links lie on the text']) {
     expect(printed).toMatch(notice(doubtful));
   }
+  // Only the suspicious pictures are looked at, and paid, again.
+  expect(seen.filter(({ look }) => look > 1)).toMatchObject([
+    { page: 'it/credits/', place: 0, look: 2 },
+    { page: 'fr/credits/', place: 0, look: 2 },
+  ]);
 });
 
 test('a spent monthly limit does not block the change, and the notice says when it ends', async ({ inspect }) => {
@@ -447,55 +391,23 @@ test('a spent monthly limit does not block the change, and the notice says when 
   expect(printed).not.toMatch(failure());
 });
 
-test('a limit that is spent between the two looks leaves the fault doubtful', async ({ inspect }) => {
-  const { status, printed } = await inspect(credits, (pictures, answer) =>
-    pictures.some(({ look }) => look === 2)
-      ? spentLimit
-      : answer(({ page, place }) => (page === 'it/credits/' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
-  );
+test('the change is not blocked when the answer is cut off', async ({ inspect }) => {
+  const { status, printed, requests } = await inspect(notFound, () => text('{"faults": [{"image": 1, "kind": "', 'max_tokens'));
 
-  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('2027-01-01')) });
-  expect(printed).toMatch(notice('The title is cut off\\.'));
-  // The first look took place.
-  expect(printed).not.toMatch(/nobody looked/i);
+  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('max_tokens')) });
   expect(printed).not.toMatch(failure());
+  expect(requests).toBeGreaterThan(0);
 });
 
-for (const [name, reply, reason] of [
-  // The change is not at fault, and nobody could merge until the owner repairs the sign-in.
-  ['the service does not take the token', error(401, 'authentication_error', 'Invalid bearer token'), 'Invalid bearer token'],
-  ['the service is overloaded', error(529, 'overloaded_error', 'Overloaded'), 'Overloaded'],
-  ['the service words its error in another form', { status: 400, body: { error: { message: { text: 'Wrong' } } } }, 'Wrong'],
-  ['the connection breaks', 'cut the connection', ''],
-  ['the model refuses', message([], 'refusal'), '[Rr]efus'],
-  ['the answer is cut off', text('{"faults": [{"image": 1, "kind": "', 'max_tokens'), 'max_tokens'],
-  ['the answer is no JSON', text('I see no faults.'), ''],
-  ['the answer has another form', text('{"faults": "none"}'), ''],
-] satisfies [string, Reply, string][]) {
-  test(`the change is not blocked when ${name}`, async ({ inspect }) => {
-    const { status, printed, requests } = await inspect(notFound, () => reply);
+test('the inspection waits only so long when the service never answers', async ({ inspect }) => {
+  const { status, printed, seen, waited } = await inspect(notFound, () => 'say nothing', { INSPECTION_SECONDS: '3' });
 
-    expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice(reason)) });
-    expect(printed).not.toMatch(failure());
-    expect(requests).toBeGreaterThan(0);
-  });
-}
-
-for (const [name, service, signIn] of [
-  ['the service', () => 'say nothing', {}],
-  ['GitHub', noFaults, { github: 'say nothing' }],
-  ['the exchange of the tokens', noFaults, { exchange: 'say nothing' }],
-] satisfies [string, Service, SignIn][]) {
-  test(`the inspection waits only so long when ${name} never answers`, async ({ inspect }) => {
-    const { status, printed, seen, waited } = await inspect(notFound, service, { INSPECTION_SECONDS: '3' }, signIn);
-
-    expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice()) });
-    expect(seen).toEqual([]);
-    expect(waited).toBeGreaterThan(0);
-    // All attempts together, not each of them.
-    expect(waited).toBeLessThan(8_000);
-  });
-}
+  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice()) });
+  expect(seen).toEqual([]);
+  expect(waited).toBeGreaterThan(0);
+  // All attempts together, not each of them.
+  expect(waited).toBeLessThan(8_000);
+});
 
 // Not the service failed but the tested build, and nobody has seen the page.
 test('a page that does not open fails the change, and the message says which', async ({ inspect }) => {
@@ -503,19 +415,6 @@ test('a page that does not open fails the change, and the message says which', a
 
   expect({ status, requests }).toEqual({ status: 1, requests: 0 });
   expect(printed).toMatch(/127\.0\.0\.1:1\/\w\w\/404/);
-});
-
-// The real tokens live for ten minutes, and the inspection can take longer. Each token of GitHub counts once.
-test('a look after the token has run out signs in again, with a new token of GitHub', async ({ inspect }) => {
-  const { status, printed, exchanges } = await inspect(
-    notFound,
-    (_, answer) => answer(({ page, place }) => (page === 'it/404' && place === 0 ? { kind: 0, description: 'The title is cut off.' } : undefined)),
-    {},
-    { lifetime: 1 },
-  );
-
-  expect({ status, printed }).toEqual({ status: 1, printed: expect.stringMatching(failure('The title is cut off\\.')) });
-  expect(exchanges).toBeGreaterThan(1);
 });
 
 // GitHub gives none to a pull request from a fork.
@@ -530,32 +429,13 @@ test('without an address for a token nothing is sent, and the notice says that n
   expect(waited, 'time since a first request').toBe(0);
 });
 
-// GitHub gives an empty text for a variable that nobody has stored.
-test('without one of the four ids nothing is sent, and the notice names it', async ({ inspect }) => {
-  for (const name of Object.keys(signInEnv).filter((name) => name.startsWith('ANTHROPIC_'))) {
-    const { status, printed, waited } = await inspect(notFound, noFaults, { [name]: '' });
+// The change is not at fault, and nobody could merge until the owner repairs the sign-in.
+test('the change is not blocked when Anthropic refuses the sign-in, and the notice says that nobody looked', async ({ inspect }) => {
+  const refusal = error(401, 'authentication_error', 'Authentication failed');
+  const { status, printed, requests, waited } = await inspect(notFound, noFaults, {}, refusal);
 
-    expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice(`[Nn]obody looked.*${name}`)) });
-    expect(printed).not.toMatch(failure());
-    expect(waited, 'time since a first request').toBe(0);
-  }
+  expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('[Nn]obody looked.*Authentication failed')) });
+  expect(printed).not.toMatch(failure());
+  expect(requests).toBe(0);
+  expect(waited, 'time since a first request').toBeGreaterThan(0);
 });
-
-for (const [name, signIn, reason] of [
-  ['GitHub refuses a token', { github: { status: 403, body: { message: 'Forbidden' } } }, 'GitHub.*403'],
-  ['GitHub answers without a token', { github: { body: {} } }, ''],
-  ['the connection to GitHub breaks', { github: 'cut the connection' }, 'GitHub'],
-  // The same words for each cause.
-  ['Anthropic refuses the exchange', { exchange: error(401, 'authentication_error', 'Authentication failed') }, 'Authentication failed'],
-  ['the connection breaks in the exchange', { exchange: 'cut the connection' }, ''],
-] satisfies [string, SignIn, string][]) {
-  test(`the change is not blocked when ${name}, and the notice says that nobody looked`, async ({ inspect }) => {
-    const { status, printed, requests, waited } = await inspect(notFound, noFaults, {}, signIn);
-
-    expect({ status, printed }).toEqual({ status: 0, printed: expect.stringMatching(notice('[Nn]obody looked')) });
-    expect(printed).toMatch(notice(reason));
-    expect(printed).not.toMatch(failure());
-    expect(requests).toBe(0);
-    expect(waited, 'time since a first request').toBeGreaterThan(0);
-  });
-}

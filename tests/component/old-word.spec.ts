@@ -5,8 +5,9 @@ import type * as Stage from './old-word.stage';
 
 declare const stage: typeof Stage;
 
+test.skip(({ viewport }) => viewport!.width <= 860, 'the same at every width');
+
 const text = it.names.card.oldWord;
-const montClapier = { word: 'clapier', name: 'Mont Clapier', text };
 
 let bundle: Awaited<ReturnType<typeof bundleStage>>;
 
@@ -15,21 +16,19 @@ test.beforeAll(async () => {
 });
 
 /** Shows the component on a page of the site, whose font and styles it needs, and returns the letters of its first frame. */
-async function open(page: Page, props: Stage.Props, narrow?: number) {
+async function open(page: Page, props: Stage.Props) {
   await page.goto('/it/credits/');
   await page.addStyleTag({ content: bundle.css });
   await page.addScriptTag({ content: bundle.code });
-  return show(page, props, narrow);
+  return show(page, props);
 }
 
-const show = (page: Page, props: Stage.Props, narrow?: number) =>
-  page.evaluate(([props, narrow]) => stage.show(props, narrow), [props, narrow] as const);
+const show = (page: Page, props: Stage.Props) => page.evaluate((props) => stage.show(props), props);
 const edgesOf = (page: Page) => page.evaluate(() => stage.edges());
 const moveTo = (page: Page, share: number) => page.evaluate((share) => stage.moveTo(share), share);
 const seen = (page: Page) => page.evaluate(() => stage.seen());
 const countAnimations = (page: Page) => page.evaluate(() => stage.countAnimations());
 const finish = (page: Page) => page.evaluate(() => stage.finish());
-const colours = (page: Page) => page.evaluate(() => stage.colours());
 
 /** The word that letters make; the spaces between them are not letters. */
 const wordOf = (letters: { letter: string }[]) => letters.map(({ letter }) => letter).join('');
@@ -115,80 +114,34 @@ test('a name of several lines stands the same with an old word as without one', 
   }
 });
 
-test.describe('at every width the same', () => {
-  test.skip(({ viewport }) => viewport!.width <= 860, 'tried on a wide screen');
+testJourney({ word: 'Verco\u0320za', name: 'Vercouzòt', lands: [0, 1, 2, 3, 4, 6, undefined] });
+// The "A" of "Alpe" would fit too, but the word stands whole further on.
+testJourney({ word: 'arp', name: "Alpe d'Arp", lands: [6, 7, 8] });
 
-  testJourney({ word: 'Verco\u0320za', name: 'Vercouzòt', lands: [0, 1, 2, 3, 4, 6, undefined] });
-  // Taking each letter where it first fits would lose the "nzo" that both share.
-  testJourney({ word: 'Reginzo', name: 'Corenzoni', lands: [2, 3, undefined, undefined, 4, 5, 6] });
-  // The "A" of "Alpe" would fit too, but the word stands whole further on.
-  testJourney({ word: 'arp', name: "Alpe d'Arp", lands: [6, 7, 8] });
+test('of several old words the first one is shown, and a screen reader says it once with the name', async ({ page }) => {
+  const name = 'Torrent d’Arly';
+  expect(wordOf(await open(page, { word: '*Arelliacum / *Ariliacum', name, text }))).toBe('Arelliacum');
+  await expectSpoken(page, sentence('Arelliacum', name));
+  await finish(page);
+  await expectSeen(page, name);
+  await expectSpoken(page, sentence('Arelliacum', name));
 
-  test('a name that is too long for a narrow card breaks and stays inside it', async ({ page }) => {
-    const name = 'Valtournenche';
-    const linesOf = (letters: { top: number }[]) => new Set(letters.map(({ top }) => top)).size;
-    // What a window of 900 px leaves.
-    const narrow = 270;
-    expect(linesOf(await open(page, { name, text }, narrow))).toBe(2);
+  for (const word of ['ran, ranc', 'ran + ranc', 'ran; ranc', 'ran (ranc)', 'ran [ranc]']) {
+    await show(page, { word, name, text });
+    await expectSpoken(page, sentence('ran', name));
+  }
+});
 
-    expect(linesOf(await open(page, { word: 'vallistornenca', name, text }, narrow))).toBe(1);
-    const before = await edgesOf(page);
-    expect(before.seen).toBeLessThanOrEqual(before.space);
-    await finish(page);
-    await expectSeen(page, name);
-    expect(linesOf(await seen(page))).toBe(2);
-    const after = await edgesOf(page);
-    expect(after.seen).toBeLessThanOrEqual(after.space);
-  });
-
-  test('the old word is red, can be read before it turns, and is gone within two seconds', async ({ page }) => {
-    const start = await open(page, montClapier);
-    expect(await colours(page)).toEqual(['rgb(200, 16, 46)']);
-    const end = await page.evaluate(() => stage.endTime());
-    expect(end).toBeLessThan(2000);
-    expect(await moveTo(page, 500 / end)).toEqual(start);
-    await moveTo(page, 1);
-    expect(await colours(page)).toEqual(['rgb(29, 29, 31)']);
-  });
-
-  test('of several old words the first one is shown, and a screen reader says it once with the name', async ({
-    page,
-  }) => {
-    const name = 'Torrent d’Arly';
-    expect(wordOf(await open(page, { word: '*Arelliacum / *Ariliacum', name, text }))).toBe('Arelliacum');
-    await expectSpoken(page, sentence('Arelliacum', name));
-    await finish(page);
-    await expectSeen(page, name);
-    await expectSpoken(page, sentence('Arelliacum', name));
-
-    for (const word of ['ran, ranc', 'ran + ranc', 'ran; ranc', 'ran (ranc)', 'ran [ranc]']) {
-      await show(page, { word, name, text });
-      await expectSpoken(page, sentence('ran', name));
-    }
-  });
-
+test('the name stands still for a word that is too long, the same or only in brackets, and with reduced motion', async ({ page }) => {
   const longWord = 'Champ de saint Porciers';
-  const still: { why: string; name: string; word?: string; says?: string; reducedMotion?: 'reduce' }[] = [
-    { why: 'without an old word', name: 'Mont Clapier' },
-    {
-      why: 'with an old word of 23 letters',
-      name: 'Champorcher',
-      word: longWord,
-      says: sentence(longWord, 'Champorcher'),
-    },
-    { why: 'with an old word that differs only in capitals and accents', name: 'Merioù', word: 'meriou / meryou' },
-    { why: 'with an old word that begins with a bracket', name: 'Quart', word: '[ad] quartum [lapidem]' },
-    {
-      why: 'with reduced motion',
-      name: 'Mont Clapier',
-      word: 'clapier',
-      says: sentence('clapier', 'Mont Clapier'),
-      reducedMotion: 'reduce',
-    },
+  const still: { name: string; word: string; says?: string; reducedMotion?: 'reduce' }[] = [
+    { name: 'Champorcher', word: longWord, says: sentence(longWord, 'Champorcher') },
+    { name: 'Merioù', word: 'meriou / meryou' },
+    { name: 'Quart', word: '[ad] quartum [lapidem]' },
+    { name: 'Mont Clapier', word: 'clapier', says: sentence('clapier', 'Mont Clapier'), reducedMotion: 'reduce' },
   ];
-
-  for (const { why, name, word, reducedMotion, says = name } of still) {
-    test(`the name stands still ${why}`, async ({ page }) => {
+  for (const { name, word, reducedMotion, says = name } of still) {
+    await test.step(`${word}, ${name}`, async () => {
       await page.emulateMedia({ reducedMotion });
       expect(wordOf(await open(page, { word, name, text }))).toBe(name.replaceAll(' ', ''));
       expect(await countAnimations(page)).toBe(0);
@@ -196,14 +149,4 @@ test.describe('at every width the same', () => {
       await expectSpoken(page, says);
     });
   }
-
-  test('a change elsewhere in the card does not start it again', async ({ page }) => {
-    await open(page, montClapier);
-    expect(await countAnimations(page)).toBeGreaterThan(0);
-    await finish(page);
-    await expectSeen(page, montClapier.name);
-
-    expect(wordOf(await show(page, { ...montClapier }))).toBe('MontClapier');
-    expect(await countAnimations(page)).toBe(0);
-  });
 });

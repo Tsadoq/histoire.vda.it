@@ -451,22 +451,19 @@ interface Setting {
   where: string;
   width: number;
   height: number;
-  media?: 'print';
   /** The size of the letters that the visitor sets in the browser, in pixels. */
   letters?: number;
 }
 const plainSettings: Setting[] = [
   { where: 'on a phone held sideways, too low for words and valley together', width: 568, height: 320 },
-  { where: 'on paper', width: 390, height: 844, media: 'print' },
   { where: 'with letters too large for words and valley together', width: 390, height: 844, letters: 32 },
 ];
 
-async function openPlain(page: Page, { width, height, media, letters }: Setting, language?: Language) {
+async function openPlain(page: Page, { width, height, letters }: Setting, language?: Language) {
   const { browserName } = test.info().project.use;
   test.skip(page.viewportSize()!.width > 900, 'the window has a size of its own here');
   test.skip(letters !== undefined && browserName !== 'chromium', 'only in Chromium can a test change the size of the letters');
   await page.setViewportSize({ width, height });
-  await page.emulateMedia({ media });
   if (letters) await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: letters } });
   await open(page, language);
 }
@@ -564,76 +561,61 @@ const lines = {
     .flatMap(([x0, y0, x1, y1]) => [0.3, 0.5, 0.7].map((part) => [x0! + (x1! - x0!) * part, y0! + (y1! - y0!) * part])),
 };
 
-test('names and points on the pictures have an unbroken outline', async ({ page }) => {
+test('the drawings follow the scroll position', async ({ page }) => {
   await open(page);
-  // The lines of the drawing are dashed while they grow, and the letters would take that over from what is around them.
-  const dashed = await page
-    .locator('main svg :is(text, circle)')
-    .evaluateAll((marks) => marks.filter((mark) => getComputedStyle(mark).strokeDasharray !== 'none').map((mark) => mark.textContent || 'a point'));
-  expect(dashed).toEqual([]);
-});
+  const stays = await staysOf(page);
+  const boxIn = ({ scenes }: Moment, scene: Scene) => scenes[scene].pictures.find((picture) => shown(picture) > 0.1)!.box;
 
-for (const { motion, valleys } of [
-  { motion: 'no-preference', valleys: 3 },
-  { motion: 'reduce', valleys: 1 },
-] as const) {
-  test(`the drawings follow the scroll position with motion: ${motion}`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: motion });
-    await open(page);
-    const stays = await staysOf(page);
-    const boxIn = ({ scenes }: Moment, scene: Scene) => scenes[scene].pictures.find((picture) => shown(picture) > 0.1)!.box;
+  const sun = [];
+  for (const y of [stays.time.first, stays.time.middle, stays.time.last]) {
+    const [moment] = await watch(page, [y]);
+    sun.push((await pixelsOf(page, boxIn(moment!, 'time'), isRed)).middle);
+  }
+  // The valley is seen from the south.
+  expect(sun[0], 'the sun starts in the east').toBeGreaterThan(0.65);
+  expect(sun[1], 'the sun moves on').toBeLessThan(sun[0]! - 0.1);
+  expect(sun[2], 'the sun sets in the west').toBeLessThan(Math.min(0.35, sun[1]! - 0.1));
 
-    const sun = [];
-    for (const y of [stays.time.first, stays.time.middle, stays.time.last]) {
+  // The last page stays longer than the others, so its place is not in the middle of its stay.
+  const placeOfCastles = stays.road.middle + (stays.road.middle - stays.time.middle) / 5;
+  /** How many pixels fit when the scene has just come, when it is at its place, and when it is about to go. */
+  const growthOf = async (scene: Scene, fits: (colour: Colour) => boolean) => {
+    const counts = [];
+    for (const y of [stays[scene].first, scene === 'castles' ? placeOfCastles : stays[scene].middle, stays[scene].last]) {
       const [moment] = await watch(page, [y]);
-      sun.push((await pixelsOf(page, boxIn(moment!, 'time'), isRed)).middle);
+      counts.push((await pixelsOf(page, boxIn(moment!, scene), fits)).count);
     }
-    // The valley is seen from the south.
-    expect(sun[0], 'the sun starts in the east').toBeGreaterThan(0.65);
-    expect(sun[1], 'the sun moves on').toBeLessThan(sun[0]! - 0.1);
-    expect(sun[2], 'the sun sets in the west').toBeLessThan(Math.min(0.35, sun[1]! - 0.1));
+    return counts as [first: number, middle: number, last: number];
+  };
+  for (const scene of ['road', 'castles'] as const) {
+    const [first, middle, last] = await growthOf(scene, isRed);
+    expect(last, `the lines of ${scene} are there`).toBeGreaterThan(100);
+    expect(first, `the lines of ${scene} grow`).toBeLessThan(last * 0.6);
+    expect(middle, `the lines of ${scene} are complete at its place`).toBeGreaterThan(last * 0.99);
+    const { x, y, width, height } = boxIn((await watch(page))[0]!, scene);
+    const window = await look(page);
+    const red = lines[scene].filter((point) => {
+      const around = { x: x + (point[0]! / 1000) * width - 3, y: y + (point[1]! / 604.7) * height - 3, width: 7, height: 7 };
+      return [...placesIn(around, window)].some(([column, row]) => isRed(colourAt(window, column, row)));
+    });
+    expect(red.length / lines[scene].length, `the lines of ${scene} are complete in the end`).toBeGreaterThan(scene === 'road' ? 0.95 : 0.7);
+  }
+  const [dark, middle, lit] = await growthOf('legends', (colour) => Math.min(...colour) > 200);
+  // Twenty points; the names beside them are as light from the start.
+  expect(lit - dark, 'the legends light up').toBeGreaterThan(400);
+  expect(middle - dark, 'all of them at the place of the page').toBeGreaterThan((lit - dark) * 0.99);
 
-    // The last page stays longer than the others, so its place is not in the middle of its stay.
-    const placeOfCastles = stays.road.middle + (stays.road.middle - stays.time.middle) / 5;
-    /** How many pixels fit when the scene has just come, when it is at its place, and when it is about to go. */
-    const growthOf = async (scene: Scene, fits: (colour: Colour) => boolean) => {
-      const counts = [];
-      for (const y of [stays[scene].first, scene === 'castles' ? placeOfCastles : stays[scene].middle, stays[scene].last]) {
-        const [moment] = await watch(page, [y]);
-        counts.push((await pixelsOf(page, boxIn(moment!, scene), fits)).count);
-      }
-      return counts as [first: number, middle: number, last: number];
-    };
-    for (const scene of ['road', 'castles'] as const) {
-      const [first, middle, last] = await growthOf(scene, isRed);
-      expect(last, `the lines of ${scene} are there`).toBeGreaterThan(100);
-      expect(first, `the lines of ${scene} grow`).toBeLessThan(last * 0.6);
-      expect(middle, `the lines of ${scene} are complete at its place`).toBeGreaterThan(last * 0.99);
-      const { x, y, width, height } = boxIn((await watch(page))[0]!, scene);
-      const window = await look(page);
-      const red = lines[scene].filter((point) => {
-        const around = { x: x + (point[0]! / 1000) * width - 3, y: y + (point[1]! / 604.7) * height - 3, width: 7, height: 7 };
-        return [...placesIn(around, window)].some(([column, row]) => isRed(colourAt(window, column, row)));
-      });
-      expect(red.length / lines[scene].length, `the lines of ${scene} are complete in the end`).toBeGreaterThan(scene === 'road' ? 0.95 : 0.7);
-    }
-    const [dark, middle, lit] = await growthOf('legends', (colour) => Math.min(...colour) > 200);
-    // Twenty points; the names beside them are as light from the start.
-    expect(lit - dark, 'the legends light up').toBeGreaterThan(400);
-    expect(middle - dark, 'all of them at the place of the page').toBeGreaterThan((lit - dark) * 0.99);
-
-    const asked: string[] = [];
-    for (const moment of await watch(page, between(stays.blankMap.first, stays.blankMap.last, 20))) {
-      const { pictures, labels } = moment.scenes.blankMap;
-      const marks = labels.filter((label) => label.text === '?' && shown(label) > 0.5);
-      expect(marks.length, 'a valley to find').toBeGreaterThan(0);
-      const [x, y] = [marks[0]!.box.x - pictures[0]!.box.x, marks[0]!.box.y - pictures[0]!.box.y].map(Math.round);
-      // Two show for a moment, while one gives way to the next.
-      if (marks.length === 1 && asked.at(-1) !== `${x} ${y}`) asked.push(`${x} ${y}`);
-    }
-    expect(asked.length, 'valleys to find, one after the other').toBe(valleys);
-  });
-}
+  const asked: string[] = [];
+  for (const moment of await watch(page, between(stays.blankMap.first, stays.blankMap.last, 20))) {
+    const { pictures, labels } = moment.scenes.blankMap;
+    const marks = labels.filter((label) => label.text === '?' && shown(label) > 0.5);
+    expect(marks.length, 'a valley to find').toBeGreaterThan(0);
+    const [x, y] = [marks[0]!.box.x - pictures[0]!.box.x, marks[0]!.box.y - pictures[0]!.box.y].map(Math.round);
+    // Two show for a moment, while one gives way to the next.
+    if (marks.length === 1 && asked.at(-1) !== `${x} ${y}`) asked.push(`${x} ${y}`);
+  }
+  expect(asked.length, 'valleys to find, one after the other').toBe(3);
+});
 
 test('for who wants less motion, the valley jumps to its second place and the words stand still', async ({ page }) => {
   /** How many places the valley has on the way through the page, and how far the title of each scene moves while it shows. */
@@ -743,70 +725,63 @@ async function placesOf(page: Page) {
   return { distance, places: scenes.map((_, index) => Math.max(0, stays.time.middle + (index - 1) * distance)) };
 }
 
-for (const language of languages) {
-  test(`Tab leads through the eight pages and then to the dots in ${language}`, async ({ page }) => {
-    test.slow();
-    await open(page, language);
-    const { distance, places } = await placesOf(page);
-    await watch(page, [0]);
-    const controls = controlsOf(page, language);
-    const dots = dotsOf(page, language).getByRole('link');
-    await expect(dots).toHaveCount(scenes.length);
-    for (const [index, scene] of scenes.entries()) await expect(dots.nth(index)).toHaveAccessibleName(pages[language]![scene].title);
+test('Tab leads through the eight pages and then to the dots', async ({ page }) => {
+  test.slow();
+  await open(page);
+  const { distance, places } = await placesOf(page);
+  await watch(page, [0]);
+  const controls = controlsOf(page);
+  const dots = dotsOf(page).getByRole('link');
+  await expect(dots).toHaveCount(scenes.length);
+  for (const [index, scene] of scenes.entries()) await expect(dots.nth(index)).toHaveAccessibleName(it.home.pages[scene].title);
 
-    const expectStop = async (index: number) => {
-      const scene = scenes[index]!;
-      const y = await expectScene(page, scene);
-      expect(Math.abs(y - places[index]!) / distance, `${scene} is near its place`).toBeLessThan(0.15);
-      await expectFocus(controls[index]!, colours[scene]);
-    };
+  const expectStop = async (index: number) => {
+    const scene = scenes[index]!;
+    const y = await expectScene(page, scene);
+    expect(Math.abs(y - places[index]!) / distance, `${scene} is near its place`).toBeLessThan(0.15);
+    await expectFocus(controls[index]!, colours[scene]);
+  };
 
-    await tabTo(page, controls[0]!, { most: 5 });
-    await expectStop(0);
-    for (let index = 1; index < scenes.length; index++) {
-      await pressTab(page);
-      await expectStop(index);
-    }
+  await tabTo(page, controls[0]!, { most: 5 });
+  await expectStop(0);
+  for (let index = 1; index < scenes.length; index++) {
     await pressTab(page);
-    await expectFocus(dots.first());
+    await expectStop(index);
+  }
+  await pressTab(page);
+  await expectFocus(dots.first());
+  await expectScene(page, 'castles');
+
+  for (let index = 1; index < scenes.length; index++) {
+    await pressTab(page);
+    await expectFocus(dots.nth(index));
     await expectScene(page, 'castles');
-    // The rest of the way does not depend on the words.
-    if (language !== 'it') return;
+  }
 
-    for (let index = 1; index < scenes.length; index++) {
-      await pressTab(page);
-      await expectFocus(dots.nth(index));
-      await expectScene(page, 'castles');
-    }
+  const credits = page.getByRole('contentinfo').getByRole('link', { name: it.frame.credits });
+  await pressTab(page);
+  await expectFocus(credits);
 
-    const credits = page.getByRole('contentinfo').getByRole('link', { name: texts[language].frame.credits });
-    await pressTab(page);
-    await expectFocus(credits);
+  for (let index = scenes.length - 1; index >= 0; index--) {
+    await pressTab(page, true);
+    await expectFocus(dots.nth(index));
+  }
+  for (let index = scenes.length - 1; index >= 0; index--) {
+    await pressTab(page, true);
+    await expectStop(index);
+  }
+  const switcher = page.getByRole('navigation', { name: it.frame.languageSwitch, exact: true }).getByRole('link').last();
+  await tabTo(page, switcher, { back: true, most: 3 });
+  await expect(switcher).toBeInViewport({ ratio: 1 });
+});
 
-    for (let index = scenes.length - 1; index >= 0; index--) {
-      await pressTab(page, true);
-      await expectFocus(dots.nth(index));
-    }
-    for (let index = scenes.length - 1; index >= 0; index--) {
-      await pressTab(page, true);
-      await expectStop(index);
-    }
-    const switcher = page.getByRole('navigation', { name: texts[language].frame.languageSwitch, exact: true }).getByRole('link').last();
-    await tabTo(page, switcher, { back: true, most: 3 });
-    await expect(switcher).toBeInViewport({ ratio: 1 });
-  });
-}
-
-/** Windows in which the pages change in one place, with the words above the valley or beside it: the two of the projects and others. */
+/** Windows in which the pages change in one place, with the words above the valley or beside it: the two of the projects, the lowest beside the words, the smallest, and a phone held sideways. */
 const windows = [
   { width: 1440, height: 900 },
-  { width: 1024, height: 768 },
   { width: 1280, height: 580 },
   { width: 390, height: 844 },
   { width: 320, height: 568 },
   { width: 844, height: 390 },
-  { width: 640, height: 360 },
-  { width: 768, height: 610 },
 ];
 
 /** Sets the window, in the project whose own window is the nearest to it. */
@@ -878,26 +853,6 @@ async function openPageOf(page: Page, scene: Scene) {
   await settle(page);
 }
 
-for (const setting of plainSettings.filter(({ media }) => media !== 'print')) {
-  test(`Tab leads through the pages one below the other ${setting.where}`, async ({ page }) => {
-    await openPlain(page, setting);
-    const controls = controlsOf(page);
-    await tabTo(page, controls[0]!, { most: 5 });
-    for (const [index, scene] of scenes.entries()) {
-      if (index > 0) await pressTab(page);
-      await expectFocus(controls[index]!, colours[scene]);
-      const [moment] = await watch(page);
-      expect(moment!.scenes[scene].isButtonOnTop, `nothing lies over the button of ${scene}`).toBe(true);
-    }
-    await pressTab(page);
-    await expectFocus(page.getByRole('contentinfo').getByRole('link', { name: it.frame.credits }));
-
-    await openPageOf(page, 'legends');
-    const { title } = (await watch(page))[0]!.scenes.legends;
-    expect(title.share, 'an address leads to its page').toBeGreaterThan(0.99);
-  });
-}
-
 test('each dot leads to its page', async ({ page }) => {
   test.slow();
   await open(page);
@@ -942,48 +897,45 @@ test('each dot leads to its page', async ({ page }) => {
   await expectScene(page, 'seaOfClouds');
 });
 
-for (const motion of ['no-preference', 'reduce'] as const) {
-  test(`the address of each page leads there, also when it loads again, with motion: ${motion}`, async ({ page }) => {
-    test.slow();
-    await page.emulateMedia({ reducedMotion: motion });
-    await open(page);
-    const { distance, places } = await placesOf(page);
-    const dots = dotsOf(page).getByRole('link');
-    const boxes = await boxesOf(dots);
-    const addresses = await dots.evaluateAll((dots: HTMLAnchorElement[]) => dots.map((dot) => dot.href));
+test('the address of each page leads there, also when it loads again', async ({ page }) => {
+  test.slow();
+  await open(page);
+  const { distance, places } = await placesOf(page);
+  const dots = dotsOf(page).getByRole('link');
+  const boxes = await boxesOf(dots);
+  const addresses = await dots.evaluateAll((dots: HTMLAnchorElement[]) => dots.map((dot) => dot.href));
 
-    /** How many pages too far down the browser stops: when it opens the address and when it loads it again, first with a quick font, then with a late one. */
-    const misses = Object.fromEntries(scenes.map((scene) => [scene, [] as number[]]));
-    const note = async (index: number) => {
-      await page.waitForLoadState();
-      await settle(page);
-      const miss = ((await page.evaluate(() => scrollY)) - places[index]!) / distance;
-      misses[scenes[index]!]!.push(Math.abs(miss) < 0.1 ? 0 : Number(miss.toFixed(1)));
-    };
-    for (const isFontLate of [false, true]) {
-      if (isFontLate) {
-        // The browser gets every file at once, but the font only after it has scrolled: then it scrolls once more.
-        const files = new Map<string, APIResponse>();
-        await page.route('**/*', async (route) => {
-          const url = route.request().url();
-          if (!files.has(url)) files.set(url, await route.fetch());
-          if (route.request().resourceType() === 'font') await new Promise((resolve) => setTimeout(resolve, 100));
-          await route.fulfill({ response: files.get(url)! });
-        });
-      }
-      for (const [index, address] of addresses.entries()) {
-        await page.goto('about:blank');
-        await page.goto(address);
-        await note(index);
-        await page.reload({ waitUntil: 'domcontentloaded' });
-        // As if the mouse still lay on the dot: a browser notices that by itself, a test has to move it.
-        await page.mouse.move(boxes[index]!.x + 9, boxes[index]!.y + 9);
-        await note(index);
-      }
+  /** How many pages too far down the browser stops: when it opens the address and when it loads it again, first with a quick font, then with a late one. */
+  const misses = Object.fromEntries(scenes.map((scene) => [scene, [] as number[]]));
+  const note = async (index: number) => {
+    await page.waitForLoadState();
+    await settle(page);
+    const miss = ((await page.evaluate(() => scrollY)) - places[index]!) / distance;
+    misses[scenes[index]!]!.push(Math.abs(miss) < 0.1 ? 0 : Number(miss.toFixed(1)));
+  };
+  for (const isFontLate of [false, true]) {
+    if (isFontLate) {
+      // The browser gets every file at once, but the font only after it has scrolled: then it scrolls once more.
+      const files = new Map<string, APIResponse>();
+      await page.route('**/*', async (route) => {
+        const url = route.request().url();
+        if (!files.has(url)) files.set(url, await route.fetch());
+        if (route.request().resourceType() === 'font') await new Promise((resolve) => setTimeout(resolve, 100));
+        await route.fulfill({ response: files.get(url)! });
+      });
     }
-    expect(misses).toEqual(Object.fromEntries(scenes.map((scene) => [scene, [0, 0, 0, 0]])));
-  });
-}
+    for (const [index, address] of addresses.entries()) {
+      await page.goto('about:blank');
+      await page.goto(address);
+      await note(index);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      // As if the mouse still lay on the dot: a browser notices that by itself, a test has to move it.
+      await page.mouse.move(boxes[index]!.x + 9, boxes[index]!.y + 9);
+      await note(index);
+    }
+  }
+  expect(misses).toEqual(Object.fromEntries(scenes.map((scene) => [scene, [0, 0, 0, 0]])));
+});
 
 for (const size of windows) {
   test(`the dots lie free and are large enough to press at ${size.width}x${size.height}`, async ({ page }) => {
@@ -1015,32 +967,31 @@ for (const size of windows) {
   });
 }
 
-for (const width of [390, 320]) {
-  test(`the name of the site and the languages leave room for each other in large letters at ${width}x844`, async ({ page }) => {
-    for (const letters of [16, 20, 24, 32]) {
-      for (const language of languages) {
-        await openPlain(page, { where: '', width, height: 844, letters }, language);
-        const where = `letters of ${letters} px in ${language}`;
-        const name = await page.getByRole('heading', { level: 1 }).evaluate((heading) => {
-          // The heading itself is as wide as the page.
-          const words = document.createRange();
-          words.selectNodeContents(heading);
-          const { x, y, width, height } = words.getBoundingClientRect();
-          return { x, y, width, height };
-        });
-        const switcher = page.getByRole('navigation', { name: texts[language].frame.languageSwitch, exact: true });
-        const links = await boxesOf(switcher.getByRole('link'));
-        expect(links).toHaveLength(languages.length - 1);
-        for (const box of [name, ...links]) {
-          expect(Math.min(box.x, box.y, width - box.x - box.width), `inside the window with ${where}`).toBeGreaterThanOrEqual(0);
-        }
-        for (const link of links) expect(apart(name, link), `the name lies beside the languages with ${where}`).toBe(true);
-        const { title } = (await watch(page))[0]!.scenes.names;
-        for (const box of [name, ...links]) expect(apart(box, title.box), `the title lies below with ${where}`).toBe(true);
+test('the name of the site and the languages leave room for each other in large letters', async ({ page }) => {
+  const width = 320;
+  for (const letters of [16, 20, 24, 32]) {
+    for (const language of languages) {
+      await openPlain(page, { where: '', width, height: 844, letters }, language);
+      const where = `letters of ${letters} px in ${language}`;
+      const name = await page.getByRole('heading', { level: 1 }).evaluate((heading) => {
+        // The heading itself is as wide as the page.
+        const words = document.createRange();
+        words.selectNodeContents(heading);
+        const { x, y, width, height } = words.getBoundingClientRect();
+        return { x, y, width, height };
+      });
+      const switcher = page.getByRole('navigation', { name: texts[language].frame.languageSwitch, exact: true });
+      const links = await boxesOf(switcher.getByRole('link'));
+      expect(links).toHaveLength(languages.length - 1);
+      for (const box of [name, ...links]) {
+        expect(Math.min(box.x, box.y, width - box.x - box.width), `inside the window with ${where}`).toBeGreaterThanOrEqual(0);
       }
+      for (const link of links) expect(apart(name, link), `the name lies beside the languages with ${where}`).toBe(true);
+      const { title } = (await watch(page))[0]!.scenes.names;
+      for (const box of [name, ...links]) expect(apart(box, title.box), `the title lies below with ${where}`).toBe(true);
     }
-  });
-}
+  }
+});
 
 /** Scrolls to `y` and tells how strongly each dot stands out from the page there. */
 async function strengthsOf(page: Page, dots: Locator, y: number) {

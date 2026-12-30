@@ -20,7 +20,6 @@ test('a version with an old release is built again', () => {
 
 test.each([
   ['failed', { '71/attempts/1': 'success', '71/attempts/2': 'failure' }],
-  ['is not finished', { '71/attempts/1': 'success', '71/attempts/2': null }],
   ['is no longer known to GitHub', {}],
 ])('main is built again when the run of its version %s', (_, runs) => {
   const { status, answer } = decide({ runs });

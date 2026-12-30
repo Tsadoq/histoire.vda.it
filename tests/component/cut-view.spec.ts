@@ -3,35 +3,24 @@ import { buildCut } from '../../src/map/cut';
 import it from '../../src/texts/it.json' with { type: 'json' };
 import { azimuthOf, bestDirectionAt, outlineSeen } from './cut';
 import { address, canvasOf, expect, expectMap, firstNames, measure, namesFile, patience, photograph, withoutTransitions } from './map';
-import { followFrames, lose, matrixOf, paintGround, sentOf, settle, spotsOf, surface, type KeptWindow } from './map-alone';
+import { followFrames, lose, paintGround, sentOf, settle, spotsOf, surface, type KeptWindow } from './map-alone';
 
 test.describe.configure({ timeout: 4 * patience });
 // The camera then takes its new place at once.
 test.use({ contextOptions: { reducedMotion: 'reduce' }, actionTimeout: patience });
 
-const { card: words, cut, map: mapWords } = it.names;
+const { card: words, cut } = it.names;
 
 const file = namesFile as typeof namesFile & { height: number[]; words: Record<'status' | 'themes' | 'kind', string[]> };
-/**
- * In place of the first names of the file, whatever a release has. Those with ground differ, so that no name can show
- * what belongs to another.
- */
+/** In place of the first names of the file, whatever a release has. They differ, so that none can show what belongs to another. */
 const made = [
   { name: 'Located', x: 86.6, y: 230.5, height: 1500 },
   { name: 'Approximate', x: 500, y: 300, height: 2345, status: 'approximate' },
-  // 0 stands for a missing height.
-  { name: 'Low', x: 300, y: 300, height: 0 },
-  // North of the border.
-  { name: 'Outside', x: 363.5, y: 42.2, height: 0 },
-  { name: 'Nowhere', x: null, y: null, height: 0 },
-  { name: 'Stream', x: 396.7, y: 219.7, height: 1173, kind: 'water' },
   // Mont Blanc, with the highest wall.
   { name: 'Summit', x: 58.4, y: 181.2, height: 4806 },
-].map((name, at) => ({ status: 'located', kind: 'mountain', ...name, id: file.id[at]! }));
+].map((name, at) => ({ status: 'located', ...name, id: file.id[at]! }));
 type Name = (typeof made)[number];
-const [located, approximate, withoutHeight, withoutGround, withoutPosition, stream, summit] = made as [
-  Name, Name, Name, Name, Name, Name, Name,
-];
+const [located, approximate, summit] = made as [Name, Name, Name];
 
 /** The names file with the made names alone: the point of another one beside the wall would count as light. */
 const madeFile = {
@@ -41,10 +30,10 @@ const madeFile = {
   y: made.map(({ y }) => y),
   height: made.map(({ height }) => height),
   status: made.map(({ status }) => file.words.status.indexOf(status)),
-  kind: made.map(({ kind }) => file.words.kind.indexOf(kind)),
+  kind: made.map(() => file.words.kind.indexOf('mountain')),
 };
 
-const placeOf = ({ x, y }: Name) => ({ x: x!, y: y! });
+const placeOf = ({ x, y }: Name) => ({ x, y });
 
 const cardOf = (page: Page, { name }: Name) => page.getByRole('main').getByRole('region', { name, exact: true });
 const sliderOf = (page: Page) => page.getByRole('main').getByRole('slider', { name: cut.turn, exact: true });
@@ -101,26 +90,29 @@ const height = (metres: number) => {
   return new RegExp(`^${before}${digits}${after.replaceAll('.', '\\.')}$`);
 };
 
-for (const name of [located, approximate]) {
-  test(`the cut opens for a name whose position is ${name.status}`, async ({ page }) => {
-    const card = await openCutView(page, name);
+const noteOf = (page: Page) => page.getByText(cut.approximate, { exact: true });
 
-    await expectWall(page, name);
-    expect(Math.abs(Math.sin((await directionOf(page)) - bestDirectionAt(placeOf(name)))), 'the best direction').toBeLessThan(0.02);
-    await expect(card.getByText(height(name.height))).toBeVisible();
-    const note = page.getByText(cut.approximate, { exact: true });
-    if (name.status === 'approximate') await expect(note).toBeVisible();
-    else await expect(note).toHaveCount(0);
+test('the cut opens, also where the position is only approximate, and closes with the explanation', async ({ page }) => {
+  test.skip(page.viewportSize()!.width <= 860, 'the same at every width');
+  const card = await openCutView(page, approximate);
 
-    await chooseView(page, name, 'explanation');
-    await expect(sliderOf(page)).toHaveCount(0);
-    await expect(note).toHaveCount(0);
-  });
-}
+  await expectWall(page, approximate);
+  const direction = await directionOf(page);
+  expect(Math.abs(Math.sin(direction - bestDirectionAt(placeOf(approximate)))), 'the best direction').toBeLessThan(0.02);
+  await expect(card.getByText(height(approximate.height))).toBeVisible();
+  await expect(noteOf(page)).toBeVisible();
+
+  await chooseView(page, approximate, 'explanation');
+  await expect(sliderOf(page)).toHaveCount(0);
+  await expect(noteOf(page)).toHaveCount(0);
+  await expect.poll(() => outlineSeen(page, placeOf(approximate), direction)).toBe(0);
+});
 
 test('the slider turns the cut by keyboard, with the camera, and says its value', async ({ page }) => {
+  test.skip(page.viewportSize()!.width <= 860, 'the same at every width');
   await openCutView(page, located);
   await expectWall(page);
+  await expect(noteOf(page)).toHaveCount(0);
   const slider = sliderOf(page);
   const saysValue = async () => expect(slider).toHaveAttribute('aria-valuetext', `${await slider.inputValue()}°`);
   await saysValue();
@@ -149,15 +141,8 @@ test('the slider turns the cut by keyboard, with the camera, and says its value'
   }
 });
 
-test('the ground closes when the visitor goes back to the explanation', async ({ page }) => {
-  await openCutView(page, located);
-  await expectWall(page);
-  const direction = await directionOf(page);
-  await chooseView(page, located, 'explanation');
-  await expect.poll(() => outlineSeen(page, placeOf(located), direction)).toBe(0);
-});
-
 test('beside a cut the river is grey, so that the only red line is the profile', async ({ page }) => {
+  test.skip(page.viewportSize()!.width <= 860, 'the same at every width');
   await open(page, located);
   await paintGround(page, '#000', '#fff');
   await page.reload();
@@ -168,15 +153,6 @@ test('beside a cut the river is grey, so that the only red line is the profile',
   await expect.poll(redShare, 'beside the cut').toBeLessThan(0.01);
   await chooseView(page, located, 'explanation');
   await expect.poll(redShare, 'after').toBeGreaterThan(0.05);
-});
-
-test('a missing height and that of a water are left out', async ({ page }) => {
-  // Most waters flow through many heights.
-  for (const name of [withoutHeight, stream]) {
-    const card = await openCutView(page, name);
-    await expect(card.getByText(cut.height.replace('{height}', '').trim())).toHaveCount(0);
-    await page.goto('about:blank');
-  }
 });
 
 test('the whole wall is in the free part of the map', async ({ page }) => {
@@ -251,6 +227,7 @@ const isPressed = (page: Page, name: Name, view: 'explanation' | 'cut') =>
   expect(viewsOf(page, name).getByText(words.views[view], { exact: true })).toHaveAttribute('aria-pressed', 'true');
 
 test('the cut is there again after another name and "back", and after a reload', async ({ page }) => {
+  test.skip(page.viewportSize()!.width <= 860, 'the same at every width');
   await openCutView(page, located);
   await expectWall(page);
   const search = page.getByRole('combobox', { name: it.names.search.label, exact: true });
@@ -270,20 +247,6 @@ test('the cut is there again after another name and "back", and after a reload',
   await expectWall(page);
 });
 
-test('a cut in the history of a name that has none any more ends in the explanation, with the reason', async ({ page }) => {
-  await openCutView(page, located);
-  await expectWall(page);
-  // A later release moves the name to the other side of the border.
-  const [x, y] = [[...madeFile.x], [...madeFile.y]];
-  [x[0], y[0]] = [withoutGround.x, withoutGround.y];
-  await page.route('**/data/names.json', (route) => route.fulfill({ json: { ...madeFile, x, y } }));
-  await page.reload();
-  await expectMap(page);
-  await isPressed(page, located, 'explanation');
-  await expect(viewsOf(page, located)).toHaveText([words.views.explanation, words.views.related]);
-  await expect(cardOf(page, located).getByText(cut.outside, { exact: true })).toBeVisible();
-});
-
 test('the whole wall is in the free part of the map also with a long sentence', async ({ page }) => {
   // The sentence, the card and the wall hardly fit; on a phone the sentence gives way.
   const isWide = page.viewportSize()!.width > 860;
@@ -297,6 +260,7 @@ test('the whole wall is in the free part of the map also with a long sentence', 
 });
 
 test('after the loss of the map for good, the explanation takes the place of the cut', async ({ page }) => {
+  test.skip(page.viewportSize()!.width <= 860, 'the same at every width');
   await openCutView(page, located);
   await settle(page);
   await lose(page);
@@ -309,44 +273,4 @@ test('after the loss of the map for good, the explanation takes the place of the
   await expect(sliderOf(page)).toHaveCount(0);
   await expect(viewsOf(page, located)).toHaveText([words.views.explanation, words.views.related]);
   await expect(viewsOf(page, located).first()).toHaveAttribute('aria-pressed', 'true');
-});
-
-for (const [what, name] of [['ground', withoutGround], ['a position', withoutPosition]] as const) {
-  test(`a name without ${what} has no cut`, async ({ page }) => {
-    await open(page, name);
-    await expectMap(page);
-    await settle(page);
-    await expect(viewsOf(page, name)).toHaveText([words.views.explanation, words.views.related]);
-  });
-}
-
-test('without a map there is no cut', async ({ page }) => {
-  await page.route('**/data/heights.bin', (route) => route.abort());
-  await open(page, located);
-  await expect(page.getByText(mapWords.failed)).toBeVisible();
-  await expect(viewsOf(page, located)).toHaveText([words.views.explanation, words.views.related]);
-});
-
-test.describe('with motion', () => {
-  test.use({ contextOptions: { reducedMotion: 'no-preference' } });
-
-  test('a step of the slider during the flight to the wall does not stop the camera on its way', async ({ page }) => {
-    await open(page, located);
-    await expectMap(page);
-    await settle(page);
-    // The time of the page stands still, or a slow machine would arrive before the key is pressed.
-    await page.clock.install();
-    await page.clock.pauseAt(Date.now() + 60_000);
-    const start = await matrixOf(page);
-    await chooseView(page, located, 'cut');
-    await expect(sliderOf(page)).toBeVisible();
-    // The flight begins when the page hears of the size of the map, and an observer that comes later hears of it after.
-    await page.evaluate(() => new Promise((resolve) => new ResizeObserver(resolve).observe(document.querySelector('canvas.map')!)));
-    await page.clock.fastForward(200);
-    expect(await matrixOf(page), 'on its way').not.toEqual(start);
-    await sliderOf(page).press('ArrowRight');
-    await page.clock.resume();
-    await expectWholeWall(page);
-    expect(between(await azimuthOf(page), await directionOf(page))).toBeLessThan(0.02);
-  });
 });

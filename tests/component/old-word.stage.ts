@@ -60,11 +60,8 @@ function stopClock() {
   }
 }
 
-/**
- * Shows the component, or gives the one on the page these props, and stops its clock at the first frame.
- * `narrow` is the width of the heading's space where it is not the usual one.
- */
-export async function show(props: Props, narrow?: number) {
+/** Shows the component, or gives the one on the page these props, and stops its clock at the first frame. */
+export async function show(props: Props) {
   if (!box) {
     const main = document.querySelector('main')!;
     // A letter is found where it stands even if it lets clicks through.
@@ -73,9 +70,8 @@ export async function show(props: Props, narrow?: number) {
     await document.fonts.ready;
   }
   // The sizes of a card, and the width that it leaves beside the button that closes it.
-  const isLong = props.name.length > 13;
-  const [width, size] = innerWidth > 860 ? [390, isLong ? 36 : 54] : [316, isLong ? 29 : 40];
-  box.style.cssText = `width: ${narrow ?? width}px; font: 600 ${size}px/1 var(--font-geologica); letter-spacing: -0.05em; text-wrap: balance; overflow-wrap: anywhere`;
+  const size = props.name.length > 13 ? 36 : 54;
+  box.style.cssText = `width: 390px; font: 600 ${size}px/1 var(--font-geologica); letter-spacing: -0.05em; text-wrap: balance; overflow-wrap: anywhere`;
 
   render(h(OldWord, props), box);
   // Before the first frame, which can take long to come.
@@ -86,7 +82,7 @@ export async function show(props: Props, narrow?: number) {
 }
 
 /** How long it takes until nothing moves any more, in milliseconds. */
-export const endTime = () =>
+const endTime = () =>
   Math.max(...animations().map(({ effect }) => Number(effect!.getComputedTiming().endTime)));
 
 /** Moves the clock to a share of the whole time and says where the letters of the first frame are then. */
@@ -95,11 +91,6 @@ export function moveTo(share: number) {
   for (const animation of animations()) animation.currentTime = time;
   return placesOf(first);
 }
-
-/** The colours that the letters of the first frame have now. */
-export const colours = () => [
-  ...new Set(first.map(({ startContainer }) => getComputedStyle(startContainer.parentElement!).color)),
-];
 
 export const finish = () => animations().forEach((animation) => animation.finish());
 

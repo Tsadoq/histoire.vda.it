@@ -23,7 +23,7 @@ async function difference(...photos: [string, string]) {
   return differs;
 }
 
-test('the keyboard chooses a theme, and the map keeps only its points', async ({ page, context }) => {
+test('the keyboard chooses a theme in the panel, which leaves the buttons of the map free, and the map keeps only its points', async ({ page, context }) => {
   const names = await namesOf(page);
   const { themes, kinds, languages } = choiceShowing(names, 0);
   const bare = await context.newPage();
@@ -44,6 +44,11 @@ test('the keyboard chooses a theme, and the map keeps only its points', async ({
   await tabTo(page, opener(page));
   await page.keyboard.press('Space');
   await expect(panel(page)).toBeVisible();
+  const { closer, farther, wholeValley } = it.names.map;
+  for (const name of [closer, farther, wholeValley]) {
+    // A trial does all the checks of a click, such as what lies on top, without the click.
+    await page.getByRole('button', { name, exact: true }).click({ trial: true, timeout: patience });
+  }
   const animals = panel(page).getByRole('button', { name: new RegExp(`^${it.themes.animal.name}\\W`) });
   await tabTo(page, animals);
   await page.keyboard.press('Space');
@@ -60,17 +65,4 @@ test('the keyboard chooses a theme, and the map keeps only its points', async ({
   // Few names are about an animal.
   await expect.poll(points).toBeLessThan(all / 3);
   expect(await points()).toBeGreaterThan(0);
-});
-
-test('the buttons of the map can be used beside the open panel', async ({ page }) => {
-  await page.goto(address);
-  await expectMap(page);
-  await opener(page).click();
-  await expect(panel(page)).toBeVisible();
-
-  const { closer, farther, wholeValley } = it.names.map;
-  for (const name of [closer, farther, wholeValley]) {
-    // A trial does all the checks of a click, such as what lies on top, without the click.
-    await page.getByRole('button', { name, exact: true }).click({ trial: true, timeout: patience });
-  }
 });

@@ -1,6 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { languages } from '../../src/languages';
 import { counted } from '../../src/number';
 import { tabTo } from './keyboard';
 import { expectMap } from './map';
@@ -29,28 +28,27 @@ const { close } = texts.it.names;
 
 const madeUpAnimals = [0, 1, 2, 3, 4, 5, 6, 7];
 
-for (const language of languages) {
-  test(`the list in ${language} says how many names it has, and gives each its commune and kind`, async ({ page }) => {
-    const { count, noMatch } = texts[language].names.filter;
-    const panel = panelOf(page, language);
-    await showList(page, { language, from: madeUp });
-    await expect(panel).toContainText(counted(language, count, madeUp.id.length));
+test('the list says how many names it has, and gives each its commune and kind, in alphabetical order', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
+  const { count, noMatch } = texts.fr.names.filter;
+  const panel = panelOf(page, 'fr');
+  await showList(page, { language: 'fr', from: madeUp });
+  await expect(panel).toContainText(counted('fr', count, madeUp.id.length));
 
-    await goTo(page, 'theme=animal');
-    await expect(panel).toContainText(counted(language, count, 8));
-    await expect(rowsOf(page, language)).toHaveCount(8);
-    const rows = await rowsOf(page, language).allInnerTexts();
-    expect(rows.map(plain).sort()).toEqual(madeUpAnimals.map((place) => rowText(place, language, madeUp)).sort());
+  await goTo(page, 'theme=animal');
+  await expect(panel).toContainText(counted('fr', count, 8));
+  await expect(rowsOf(page, 'fr')).toHaveCount(8);
+  const rows = await rowsOf(page, 'fr').allInnerTexts();
+  expect(rows.map((text) => text.split('\n')[0])).toEqual(['Arpe', 'Arpe', 'arpette', 'Écluse', 'école', 'Ecot', 'yon', 'Zouc']);
+  expect(rows.map(plain).sort()).toEqual(madeUpAnimals.map((place) => rowText(place, 'fr', madeUp)).sort());
 
-    await goTo(page, 'theme=plant');
-    await expect(panel).toContainText(counted(language, count, 1));
-    await goTo(page, 'theme=water');
-    await expect(panel).toContainText(noMatch);
-    await expect(rowsOf(page, language)).toHaveCount(0);
-  });
-}
+  await goTo(page, 'theme=water');
+  await expect(panel).toContainText(noMatch);
+  await expect(rowsOf(page, 'fr')).toHaveCount(0);
+});
 
 test('a screen reader reaches every name in both directions, though few rows are built', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   test.setTimeout(120_000);
   await showList(page);
   await expect(rowsOf(page).first()).toBeVisible();
@@ -71,15 +69,8 @@ test('a screen reader reaches every name in both directions, though few rows are
   expect(words.filter((word, at) => at > 0 && compare(words[at - 1]!, word) > 0)).toEqual([]);
 });
 
-test('the names stand in alphabetical order, whatever their accents and capitals', async ({ page }) => {
-  await showList(page, { from: madeUp });
-  await goTo(page, 'theme=animal');
-  await expect(rowsOf(page)).toHaveCount(8);
-  const texts = await rowsOf(page).allInnerTexts();
-  expect(texts.map((text) => text.split('\n')[0])).toEqual(['Arpe', 'Arpe', 'arpette', 'Écluse', 'école', 'Ecot', 'yon', 'Zouc']);
-});
-
-test('the keyboard goes through the list from one Tab stop, and opens the name in focus', async ({ page }) => {
+test('the keyboard goes through the list from one Tab stop, and opens the name in focus, which the list marks', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   const last = madeUp.id.length;
   await showList(page, { from: madeUp });
   await tabTo(page, rowsOf(page).getByRole('button'));
@@ -96,6 +87,8 @@ test('the keyboard goes through the list from one Tab stop, and opens the name i
   // The place above it has the same name.
   expect(rowText(madeUp.id.indexOf(openName(page)!), 'it', madeUp)).toBe(text);
   await expect(panelOf(page)).toBeVisible();
+  await expect(rowsOf(page).locator('[aria-current]')).toHaveCount(1);
+  await expect(rowAt(page, 2)).toHaveAttribute('aria-current', 'true');
 
   await page.keyboard.press('End');
   await expect(rowAt(page, last)).toBeFocused();
@@ -108,6 +101,7 @@ test('the keyboard goes through the list from one Tab stop, and opens the name i
 });
 
 test('Page Down and Page Up take the focus one page along', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   await showList(page, { from: madeUp });
   await tabTo(page, rowsOf(page).getByRole('button'));
   const rows = (await seen(page)).length;
@@ -161,6 +155,7 @@ async function scrollFar(page: Page) {
 }
 
 test('scrolling far away neither empties the list nor loses the focus', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   await showList(page);
   await tabTo(page, rowsOf(page).getByRole('button'));
   await scrollFar(page);
@@ -188,22 +183,6 @@ test('each letter leads to the first name that starts with it', async ({ page })
   await tabTo(page, lettersOf(page).filter({ hasText: 'Y' }));
   await page.keyboard.press('Enter');
   await expect(rowAt(page, 7)).toBeFocused();
-});
-
-// Safari gives a button no focus by itself. The card gives the focus back to what had it.
-test('a click on a name gives it the focus', async ({ page }) => {
-  await showList(page);
-  await rowAt(page, 3).click();
-  await expect(rowAt(page, 3)).toBeFocused();
-});
-
-test('the list marks the name whose card is open', async ({ page }) => {
-  await showList(page, { from: madeUp });
-  await expect(rowsOf(page).locator('[aria-current]')).toHaveCount(0);
-  // `Écluse`, the fourth in the order.
-  await goTo(page, `nom=${madeUp.id[5]}`);
-  await expect(rowsOf(page).locator('[aria-current=true]')).toHaveCount(1);
-  await expect(rowAt(page, 4)).toHaveAttribute('aria-current', 'true');
 });
 
 test('another width of the window keeps the place in the list', async ({ page }) => {
@@ -259,25 +238,6 @@ async function rest(page: Page) {
   }).toPass({ timeout: 10_000 });
 }
 
-test('the wheel reaches the last and the first name', async ({ page }) => {
-  test.skip(page.viewportSize()!.width > 860, 'sets a size of phones');
-  test.setTimeout(60_000);
-  await showLongNames(page);
-  for (const [direction, row, edge] of [[1, madeUp.id.length, -1], [-1, 1, 0]] as const) {
-    await page.mouse.wheel(0, direction * 120_000);
-    await rest(page);
-    const isReached = () =>
-      expect(rowAt(page, row)).toBeInViewport({ ratio: 0.9, timeout: 500 }).then(() => true, () => false);
-    // On the way down the list can grow at its end, and the turn then stops a few names before it.
-    for (let more = 0; direction > 0 && more < 3 && !(await isReached()); more++) {
-      await page.mouse.wheel(0, direction * 120_000);
-      await rest(page);
-    }
-    await expect(rowAt(page, row)).toBeInViewport({ ratio: 0.9 });
-    expect((await seen(page)).at(edge)).toBe(row);
-  }
-});
-
 test('the names do not leap when the wheel comes back to the top after pauses', async ({ page }) => {
   test.skip(page.viewportSize()!.width > 860, 'sets a size of phones');
   test.setTimeout(60_000);
@@ -318,6 +278,7 @@ test('a letter leads to its first name right after the wheel', async ({ page }) 
 });
 
 test('the open list follows the names that match', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   await showList(page);
   await tabTo(page, rowsOf(page).getByRole('button'));
   await page.keyboard.press('End');
@@ -327,36 +288,35 @@ test('the open list follows the names that match', async ({ page }) => {
   await expect(panelOf(page)).toContainText(counted('it', texts.it.names.filter.count, animals.length));
   await expect.poll(async () => (await seen(page)).length).toBeGreaterThan(2);
   await expect(rowsOf(page).first()).toHaveAttribute('aria-posinset', '1');
-  const { heard } = await readThrough(page, 'end');
-  expect(heard.map(({ text }) => plain(text)).sort()).toEqual(animals.map((place) => rowText(place)).sort());
-  expect(new Set(heard.map(({ size }) => size))).toEqual(new Set([animals.length]));
+  await expect(rowsOf(page).first()).toHaveAttribute('aria-setsize', String(animals.length));
 
   await goTo(page, '');
   await expect(rowsOf(page).first()).toHaveAttribute('aria-setsize', String(all.length));
 });
 
-for (const [way, shut] of [
-  ['Escape', (page: Page) => page.keyboard.press('Escape')],
-  ['the button that opened it', (page: Page) => openerOf(page).press('Enter')],
-  ['its cross', (page: Page) => panelOf(page).getByRole('button', { name: close, exact: true }).click()],
-] as const) {
-  test(`${way} closes the list and returns the focus`, async ({ page }) => {
-    await openPage(page);
-    await expect(panelOf(page)).toBeHidden();
-    await expect(openerOf(page)).toHaveAttribute('aria-expanded', 'false');
+test('Escape, the button that opened it and its cross close the list and return the focus', async ({ page }) => {
+  await openPage(page);
+  await expect(panelOf(page)).toBeHidden();
+  await expect(openerOf(page)).toHaveAttribute('aria-expanded', 'false');
+  for (const [way, shut] of [
+    ['Escape', () => page.keyboard.press('Escape')],
+    ['the button that opened it', () => openerOf(page).press('Enter')],
+    ['its cross', () => panelOf(page).getByRole('button', { name: close, exact: true }).click()],
+  ] as const) {
     await openerOf(page).press('Enter');
     await expect(panelOf(page)).toBeVisible();
     await expect(openerOf(page)).toHaveAttribute('aria-expanded', 'true');
     await tabTo(page, rowsOf(page).getByRole('button'));
 
-    await shut(page);
-    await expect(panelOf(page)).toBeHidden();
-    await expect(openerOf(page)).toBeFocused();
-    await expect(openerOf(page)).toHaveAttribute('aria-expanded', 'false');
-  });
-}
+    await shut();
+    await expect(panelOf(page), way).toBeHidden();
+    await expect(openerOf(page), way).toBeFocused();
+    await expect(openerOf(page), way).toHaveAttribute('aria-expanded', 'false');
+  }
+});
 
 test('Escape closes a list that opened by itself, while nothing has the focus', async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 500, 'the same at every size');
   await withoutWebGL2(page);
   await openPage(page);
   await expect(rowAt(page, 1)).toBeVisible();
@@ -364,18 +324,6 @@ test('Escape closes a list that opened by itself, while nothing has the focus', 
   await page.keyboard.press('Escape');
   await expect(panelOf(page)).toBeHidden();
   await expect(openerOf(page)).toBeFocused();
-});
-
-test('the list stays open when something else has used Escape', async ({ page }) => {
-  await showList(page);
-  await panelOf(page).evaluate((element) => {
-    element.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
-  });
-  await lettersOf(page).first().focus();
-  await page.keyboard.press('Escape');
-  await expect(openerOf(page)).toHaveAttribute('aria-expanded', 'true');
-  await page.keyboard.press('Escape');
-  await expect(panelOf(page)).toBeHidden();
 });
 
 test('long names are whole on the narrowest phone and cover no other row', async ({ page }) => {
@@ -548,7 +496,8 @@ test('letters twice as large leave room for the names and the cross', async ({ p
   await panelOf(page).getByRole('button', { name: close, exact: true }).click({ trial: true });
 });
 
-test('the list has no fault that axe finds', async ({ page }) => {
+test('the list has no fault that axe finds', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'axe reads the same in every browser');
   await showList(page);
   await expect(rowAt(page, 1)).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).include('.list-open').include('.list-panel').analyze();

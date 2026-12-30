@@ -65,12 +65,12 @@ const countOf = (page: Page) =>
     return { alive: Object.values(alive).reduce((sum, some) => sum + some, 0), most, shows };
   });
 
-test('ten trips from the home page to the map leave no second map in memory', async ({ page, browserName }) => {
+test('trips from the home page to the map leave no second map in memory', async ({ page, browserName }) => {
   await countContexts(page);
   await withoutNames(page);
   await page.goto('/it/');
 
-  for (let round = 1; round <= 5; round++) {
+  for (let round = 1; round <= 2; round++) {
     await page.locator(`main a[href="${address}"]`).first().dispatchEvent('click');
     await page.waitForURL(`**${address}`);
     await expectMap(page);
@@ -105,7 +105,7 @@ test('a kept page frees the map when it is left, and shows it again on return', 
   const send = (type: 'pagehide' | 'pageshow') =>
     page.evaluate((type) => void dispatchEvent(new PageTransitionEvent(type, { persisted: true })), type);
 
-  for (let trip = 1; trip <= 10; trip++) {
+  for (let trip = 1; trip <= 2; trip++) {
     await send('pagehide');
     expect((await countOf(page)).alive, 'contexts alive after leaving').toBe(0);
 

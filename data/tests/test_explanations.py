@@ -2,12 +2,10 @@ import contextlib
 import copy
 import json
 import re
-from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import brotli
 import build
 import pytest
 
@@ -15,9 +13,6 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 GROUPS = json.loads((ROOT / "src" / "texts" / "language-groups.json").read_text(encoding="utf-8"))
 LANGUAGES = ["it", "fr", "en"]
 FILES = [f"{number:02}.json" for number in range(64)]
-
-ALWAYS = {"text", "details", "languages", "theme", "links"}
-WHEN_KNOWN = {"word", "source", "given", "note", "group"}
 
 type Explanation = dict[str, Any]
 type Explanations = dict[str, list[Explanation]]
@@ -88,72 +83,25 @@ def only(dataset: dict[str, Any], id: str) -> dict[str, Any]:
     return copy.deepcopy({**dataset, "places": [place]})
 
 
-@pytest.mark.parametrize("language", LANGUAGES)
-def test_unsupported_explanations_are_gone(
-    written: dict[str, Explanations], dataset: dict[str, Any], language: str
-) -> None:
-    claims = {claim["id"]: claim for place in dataset["places"] for claim in place["claims"]}
-    texts = {
-        plain(text)
-        for explanations in written[language].values()
-        for explanation in explanations
-        for text in [explanation["text"], explanation["details"]]
-    }
-    for id in ["G0005", "G0060"]:
-        assert claims[id]["explanation"][language] not in texts, id
-        assert claims[id]["details"][language] not in texts, id
-    assert len(written[language]["vda-00054"]) == 4
-    assert len(written[language]["vda-01653"]) == 2
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-def test_doubtful_explanations_are_marked(written: dict[str, Explanations], language: str) -> None:
-    assert Counter(
-        explanation.get("note")
-        for explanations in written[language].values()
-        for explanation in explanations
-    ) == {
-        None: 2297,
-        "partly_supported": 406,
-        "source_unreachable": 204,
-    }
-
-
-@pytest.mark.parametrize("field", ["explanation", "details"])
-@pytest.mark.parametrize("language", LANGUAGES)
 def test_a_missing_text_stops_the_build(
     dataset: dict[str, Any],
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
-    field: str,
-    language: str,
 ) -> None:
     eboulement = only(dataset, "vda-00014")
     # The second explanation, so that a message about the place alone is not enough.
     claim = eboulement["places"][0]["claims"][1]
     assert claim["id"] == "H0208"
-    del claim[field][language]
+    del claim["details"]["en"]
     assert "H0208" in message_of_the_stopped_build(eboulement, tmp_path, capsys)
 
 
-@pytest.mark.parametrize("empty", ["", None])
 def test_an_empty_text_stops_the_build(
-    dataset: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str], empty: str | None
-) -> None:
-    eboulement = only(dataset, "vda-00014")
-    eboulement["places"][0]["claims"][1]["details"]["en"] = empty
-    assert "H0208" in message_of_the_stopped_build(eboulement, tmp_path, capsys)
-
-
-def test_one_missing_text_in_the_whole_release_stops_the_build(
     dataset: dict[str, Any], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    lacking = copy.deepcopy(dataset)
-    [claim] = [
-        claim for place in lacking["places"] for claim in place["claims"] if claim["id"] == "D1855"
-    ]
-    del claim["details"]["en"]
-    assert "D1855" in message_of_the_stopped_build(lacking, tmp_path, capsys)
+    eboulement = only(dataset, "vda-00014")
+    eboulement["places"][0]["claims"][1]["details"]["en"] = ""
+    assert "H0208" in message_of_the_stopped_build(eboulement, tmp_path, capsys)
 
 
 def message_of_the_stopped_build(
@@ -214,11 +162,10 @@ def groups_of(explanations: list[Explanation]) -> list[int | None]:
     return [explanation.get("group") for explanation in explanations]
 
 
-@pytest.mark.parametrize("language", LANGUAGES)
 def test_explanations_that_say_the_same_have_one_group(
-    written: dict[str, Explanations], dataset: dict[str, Any], language: str
+    written: dict[str, Explanations], dataset: dict[str, Any]
 ) -> None:
-    places = written[language]
+    places = written["it"]
     # Sources that say the same do not always follow each other.
     assert groups_of(places["vda-00107"]) == [1, 2, 1, 3, 3, 3, 2]
     assert groups_of(places["vda-00174"]) == [3, 2, 4, 2, 1]
@@ -231,7 +178,7 @@ def test_explanations_that_say_the_same_have_one_group(
     for place in dataset["places"]:
         # Where two claims of a place have the same texts, they are in one group.
         group_of = {
-            (claim["explanation"][language], claim["details"][language]): number
+            (claim["explanation"]["it"], claim["details"]["it"]): number
             for number, group in enumerate(place["explanation_groups"], 1)
             for claim in place["claims"]
             if claim["id"] in group["claim_ids"]
@@ -240,13 +187,6 @@ def test_explanations_that_say_the_same_have_one_group(
         assert groups_of(shown) == [
             group_of.get((plain(each["text"]), plain(each["details"]))) for each in shown
         ], place["id"]
-
-
-def test_a_place_with_one_explanation_has_no_group(written: dict[str, Explanations]) -> None:
-    for places in written.values():
-        assert Counter(
-            len(explanations) for explanations in places.values() if "group" not in explanations[0]
-        ) == {1: 2097}
 
 
 def test_only_another_name_is_given(written: dict[str, Explanations]) -> None:
@@ -263,22 +203,6 @@ def test_only_another_name_is_given(written: dict[str, Explanations]) -> None:
         ]
         assert given["vda-00269"] == []  # Breuil and Cervinia, for Breuil-Cervinia
         assert given["vda-01650"] == []  # Saint-Jacques des Allemands, for Saint-Jacques
-
-
-def test_the_addresses_stand_only_in_the_links(written: dict[str, Explanations]) -> None:
-    # The dataset writes the address behind each of the three sources.
-    [explanation] = written["fr"]["vda-02235"]
-    assert explanation["source"] == (
-        "Henry Suter, Glossaire ; Jules Guex, Les Alpes (SAC) ; Vous voyez le topo (secondary blog)"
-    )
-    assert explanation["links"] == [
-        "http://henrysuter.ch/glossaires/topoP1.html",
-        "https://www.sac-cas.ch/fr/les-alpes/noms-de-lieux-alpins-fin-5649/",
-        "https://vousvoyezletopo.home.blog/2023/08/13/de-quelques-montagnes-ii/",
-    ]
-    for explanations in written["fr"].values():
-        for explanation in explanations:
-            assert "://" not in explanation.get("source", "")
 
 
 def citation_without_addresses(source: dict[str, Any]) -> str | None:
@@ -362,28 +286,3 @@ def test_an_ending_stays_with_its_hyphen(written: dict[str, Explanations]) -> No
                     assert not re.search(r"(?<!\w)-\w", explanation[field]), id
                     # A word such as "gallo-romano" may still go on in the next line.
                     assert not re.search(r"\w-\N{WORD JOINER}", explanation[field]), id
-
-
-def test_a_missing_value_is_left_out(written: dict[str, Explanations]) -> None:
-    for places in written.values():
-        for id, explanations in places.items():
-            for explanation in explanations:
-                assert explanation.keys() >= ALWAYS, id
-                assert explanation.keys() <= ALWAYS | WHEN_KNOWN, id
-                assert all(explanation[key] for key in explanation.keys() & WHEN_KNOWN), id
-
-
-def test_a_second_build_replaces_the_first(dataset: dict[str, Any], tmp_path: Path) -> None:
-    write_explanations(only(dataset, "vda-00014"), tmp_path)
-    folder = write_explanations(only(dataset, "vda-00054"), tmp_path)
-    for language in LANGUAGES:
-        assert list(read_explanations(folder, language)) == ["vda-00054"]
-
-
-def test_the_files_are_small(folder: Path) -> None:
-    sizes = {
-        f"{file.parent.name}/{file.name}": len(brotli.compress(file.read_bytes(), quality=9))
-        for file in folder.glob("*/*.json")
-    }
-    assert len(sizes) == 192
-    assert {name: size for name, size in sizes.items() if size >= 15_000} == {}

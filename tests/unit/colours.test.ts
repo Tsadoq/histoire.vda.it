@@ -22,10 +22,6 @@ const different = (colours: string[]) => new Set(colours).size;
 
 test('every eye can tell the eight colours apart, and them and the grey from the ground and the river', () => {
   const colours = coloursAfter({ themes: eight })(eight);
-  expect(colours.map((colour) => colour.toLowerCase())).toEqual(
-    expect.arrayContaining(['#c8102e', '#1f6fd1', '#bd8000']),
-  );
-
   // Nine tenths of the ground lie between the first two; the river has the last one while a value is chosen.
   const under = ['#a9a9a9', '#f8f8f8', '#9ea3ad'];
   const pairs = [

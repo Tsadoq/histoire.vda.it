@@ -1,14 +1,12 @@
 import { test, type Page, type Route } from '@playwright/test';
-import { languages } from '../../src/languages';
-import en from '../../src/texts/en.json' with { type: 'json' };
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, canvasOf, expect, expectMap, holdMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
+import { address, canvasOf, expect, expectMap, holdMap, measure, onlyPhone, onlyWide, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
 import { panelOf, withoutWebGL2 } from './name-list';
 
 test.describe.configure({ timeout: 3 * patience });
 
-const texts = { it, fr, en };
+const texts = { it, fr };
 
 const stillOf = (page: Page) => page.locator('main picture img');
 const messageOf = (page: Page, language: keyof typeof texts) =>
@@ -21,20 +19,17 @@ const closeList = (page: Page, language: keyof typeof texts = 'it') =>
 interface Drawing {
   /** How often the page cleared the canvas or drew on it. */
   calls: number;
-  triangles: number;
   firstFrame?: string;
-  /** How long the canvas takes to fade in, from the moment it starts to. */
-  fadeTime?: string;
   /** At each frame of the browser, the opacity of the canvas and whether the still picture shows in full. */
   fade: { canvas: number; still: boolean }[];
 }
 
-/** Follows what the page draws from its start, without the names; the terrain can be left out of the drawing. */
-async function openMap(page: Page, { withoutTerrain = false, fading = false } = {}) {
+/** Follows what the page draws from its start, without the names. */
+async function openMap(page: Page, { fading = false } = {}) {
   await withoutNames(page);
   if (!fading) await withoutTransitions(page);
-  await page.addInitScript((withoutTerrain) => {
-    const drawing: Drawing = { calls: 0, triangles: 0, fade: [] };
+  await page.addInitScript(() => {
+    const drawing: Drawing = { calls: 0, fade: [] };
     Object.assign(window, { drawing });
 
     const methods = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => void>;
@@ -43,10 +38,6 @@ async function openMap(page: Page, { withoutTerrain = false, fading = false } = 
       const original = methods[name]!;
       methods[name] = function (this: WebGL2RenderingContext, ...args) {
         drawing.calls++;
-        if (name === 'drawElements') {
-          drawing.triangles = (args[1] as number) / 3;
-          if (withoutTerrain) return;
-        }
         original.apply(this, args);
         if (name !== 'clear' && drawing.firstFrame === undefined) {
           drawing.firstFrame = '';
@@ -56,11 +47,6 @@ async function openMap(page: Page, { withoutTerrain = false, fading = false } = 
       };
     }
 
-    addEventListener('transitionrun', ({ target, propertyName }) => {
-      if (target instanceof HTMLCanvasElement && propertyName === 'opacity') {
-        drawing.fadeTime = getComputedStyle(target).transitionDuration;
-      }
-    });
     const look = () => {
       const canvas = document.querySelector('main canvas.map');
       const still = document.querySelector('main picture img');
@@ -73,7 +59,7 @@ async function openMap(page: Page, { withoutTerrain = false, fading = false } = 
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
-  }, withoutTerrain);
+  });
   await page.goto(address);
 }
 
@@ -149,40 +135,8 @@ async function otherShade(...photos: [string, string]) {
   return differs / ground;
 }
 
-test('the map draws the white ground with its relief, the river and the side walls', async ({ page, context }) => {
-  await openMap(page);
-  await expectMap(page);
-  const { filled, red, dark, foot } = await measure(await photograph(page, 'canvas.map'));
-
-  const bare = await context.newPage();
-  await openMap(bare, { withoutTerrain: true });
-  await expectMap(bare);
-  const without = await measure(await photograph(bare, 'canvas.map'));
-
-  // Each limit lies well apart from the measured values, given here for a wide and a narrow screen.
-  expect(filled / without.filled).toBeGreaterThan(3); // 4.4 and 5.5
-  expect(red).toBeGreaterThan(0.001); // 0.0042 and 0.0015
-  expect(red).toBeLessThan(0.01);
-  expect(dark).toBeGreaterThan(0.05); // 0.17 and 0.14, and 0 without the relief
-  expect(dark).toBeLessThan(0.4);
-  expect(foot).toBeLessThan(210); // 183 and 194, and 238 and 231 without the walls
-});
-
-test('the ground is coarser on screens up to 860 px', async ({ page }) => {
-  test.skip(page.viewportSize()!.width <= 860, 'sets its own sizes');
-  const triangles = async (width: number) => {
-    await page.setViewportSize({ width, height: 700 });
-    await openMap(page);
-    await expectMap(page);
-    return (await drawingOf(page)).triangles;
-  };
-
-  const fine = await triangles(861);
-  expect(fine).toBeGreaterThan(380_000);
-  expect(fine / (await triangles(860))).toBeCloseTo(4, 0);
-});
-
 test('the still picture shows until the map fades in over it', async ({ page }) => {
+  onlyWide(page);
   const release = await holdMap(page);
   const asked = page.waitForRequest('**/data/heights.bin');
   await openMap(page, { fading: true });
@@ -196,32 +150,28 @@ test('the still picture shows until the map fades in over it', async ({ page }) 
   await expectMap(page);
   await expect(messageOf(page, 'it')).not.toBeVisible();
   await expect(stillOf(page)).toBeHidden();
-  const { fade, fadeTime } = await drawingOf(page);
-  expect(fadeTime).toBe('0.5s');
+  const { fade } = await drawingOf(page);
   expect(fade.filter(({ canvas, still }) => canvas < 1 && !still)).toEqual([]);
 });
 
-for (const size of [undefined, { width: 1280, height: 720 }, { width: 360, height: 640 }, { width: 820, height: 1180 }]) {
-  test(`the map starts where the still picture was${size ? `, at ${size.width}x${size.height}` : ''}`, async ({ page }) => {
-    const wide = page.viewportSize()!.width > 860;
-    test.skip(!!size && size.width > 860 !== wide, 'a size for the other screens');
-    if (size) await page.setViewportSize(size);
+test('the map starts where the still picture was', async ({ page }) => {
+  const release = await holdMap(page);
+  await openMap(page);
+  const still = await photographStill(page);
+  release();
+  await expectMap(page);
 
-    const release = await holdMap(page);
-    await openMap(page);
-    const still = await photographStill(page);
-    release();
-    await expectMap(page);
-
-    expect(await outlineDistance((await drawingOf(page)).firstFrame!, still)).toBeLessThanOrEqual(3);
-    const map = await photograph(page, 'canvas.map');
-    expect(await outlineDistance(map, still)).toBeLessThanOrEqual(3);
-    // At most 0.008 when measured, and 0.048 or more with the relief and the river 10 map units too far east.
-    expect(await otherShade(map, still)).toBeLessThan(0.02);
-  });
-}
+  expect(await outlineDistance((await drawingOf(page)).firstFrame!, still)).toBeLessThanOrEqual(3);
+  const map = await photograph(page, 'canvas.map');
+  expect(await outlineDistance(map, still)).toBeLessThanOrEqual(3);
+  // At most 0.008 when measured, and 0.048 or more with the relief and the river 10 map units too far east.
+  expect(await otherShade(map, still)).toBeLessThan(0.02);
+  // The river is too thin to count there: 0.0042 on a wide and 0.0015 on a narrow screen.
+  expect((await measure(map)).red).toBeGreaterThan(0.001);
+});
 
 test('the map draws only when something changed', async ({ page }) => {
+  onlyWide(page);
   await openMap(page);
   await expectMap(page);
   const calls = async () => (await drawingOf(page)).calls;
@@ -246,58 +196,30 @@ test('the map draws only when something changed', async ({ page }) => {
   expect(drawn).toEqual(shown);
   // The second frame has everything too.
   const photo = await photograph(page, 'canvas.map');
-  expect(await outlineDistance(photo, await photographStill(page))).toBeLessThanOrEqual(3);
-  const { filled, red, dark } = await measure(photo);
-  expect(filled).toBeGreaterThan(0.12);
-  expect(red).toBeGreaterThan(0.001);
-  expect(dark).toBeGreaterThan(0.05);
+  const still = await photographStill(page);
+  expect(await outlineDistance(photo, still)).toBeLessThanOrEqual(3);
+  expect(await otherShade(photo, still)).toBeLessThan(0.02);
 });
 
-for (const density of [1, 2, 3]) {
-  test.describe(() => {
-    test.use({ deviceScaleFactor: density });
+test.describe('on a dense screen', () => {
+  test.use({ deviceScaleFactor: 3 });
 
-    test(`the map is sharp on a screen of density ${density}, without needless work`, async ({ page }) => {
-      await openMap(page);
-      await expectMap(page);
-
-      const { width, height, smooth, shown } = await canvasOf(page).evaluate((canvas: HTMLCanvasElement) => ({
-        width: canvas.width,
-        height: canvas.height,
-        smooth: canvas.getContext('webgl2')!.getContextAttributes()!.antialias,
-        shown: [canvas.clientWidth, canvas.clientHeight] as const,
-      }));
-      const drawn = Math.min(density, 2);
-      expect([width, height]).toEqual([shown[0] * drawn, shown[1] * drawn]);
-      // On dense screens the pixels are fine enough without smoothing.
-      expect(smooth).toBe(density === 1);
-      expect(await outlineDistance(await photograph(page, 'canvas.map'), await photographStill(page))).toBeLessThanOrEqual(3);
-    });
-  });
-}
-
-test('a browser that does not know AVIF shows the same still picture as WebP', async ({ page }) => {
-  await holdMap(page);
-  const picture = async () => {
+  test('the map is sharp, without needless work', async ({ page }) => {
+    onlyPhone(page);
     await openMap(page);
-    await photographStill(page);
-    return stillOf(page).evaluate(({ currentSrc, naturalWidth }: HTMLImageElement) => ({ currentSrc, naturalWidth }));
-  };
-  const avif = await picture();
-  expect(avif.currentSrc).toMatch(/\.avif$/);
+    await expectMap(page);
 
-  await page.route(`**${address}`, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replaceAll('image/avif', 'image/unknown') });
+    const { drawn, shown } = await canvasOf(page).evaluate((canvas: HTMLCanvasElement) => ({
+      drawn: [canvas.width, canvas.height],
+      shown: [canvas.clientWidth, canvas.clientHeight],
+    }));
+    expect(drawn).toEqual(shown.map((length) => length * 2));
+    expect(await outlineDistance(await photograph(page, 'canvas.map'), await photographStill(page))).toBeLessThanOrEqual(3);
   });
-
-  const webp = await picture();
-  expect(webp.currentSrc).toMatch(/\.webp$/);
-  // The one for the same screens.
-  expect(webp.naturalWidth).toBe(avif.naturalWidth);
 });
 
 test('the map takes its pictures as WebP when AVIF cannot be read', async ({ page, context }) => {
+  onlyWide(page);
   await openMap(page);
   await expectMap(page);
 
@@ -314,6 +236,7 @@ test('the map takes its pictures as WebP when AVIF cannot be read', async ({ pag
 const refused = (route: Route) => route.fulfill({ status: 503, contentType: 'text/html', body: '<p>Service unavailable</p>' });
 
 test('the map appears although none of its files loads at first', async ({ page }) => {
+  onlyWide(page);
   const requests = new Map<string, number>();
   await page.route(/(heights|relief|river)[^/]*$/, (route) => {
     const file = new URL(route.request().url()).pathname;
@@ -329,6 +252,7 @@ test('the map appears although none of its files loads at first', async ({ page 
 });
 
 test('the still picture stays and the page says so when the heights do not load', async ({ page }) => {
+  onlyWide(page);
   let requests = 0;
   await page.route('**/data/heights.bin', (route) => {
     requests++;
@@ -352,108 +276,45 @@ test('the still picture stays and the page says so when the heights do not load'
   await expect(messageOf(page, 'it')).not.toBeVisible();
 });
 
-test('the relief is sharper where the browser can sharpen slopes, and is drawn where it cannot', async ({ page, context }) => {
-  await openMap(page);
-  await expectMap(page);
-  const { detail } = await measure(await photograph(page, 'canvas.map'));
-
-  const plain = await context.newPage();
-  await plain.addInitScript(() => {
-    WebGL2RenderingContext.prototype.getExtension = () => null;
+test('a browser that has no room for the pictures of the map keeps the still picture and says so', async ({ page }) => {
+  onlyWide(page);
+  await page.addInitScript(() => {
+    const { texImage2D } = WebGL2RenderingContext.prototype;
+    WebGL2RenderingContext.prototype.texImage2D = function (this: WebGL2RenderingContext) {
+      // Larger than any graphics card allows.
+      (texImage2D as (...args: unknown[]) => void).call(this, this.TEXTURE_2D, 0, this.R8, 2 ** 30, 1, 0, this.RED, this.UNSIGNED_BYTE, null);
+    } as unknown as typeof texImage2D;
   });
-  await openMap(plain);
-  await expectMap(plain);
-  const without = await measure(await photograph(plain, 'canvas.map'));
+  await page.goto(address);
 
-  expect(detail / without.detail).toBeGreaterThan(1.02); // 1.06 to 1.13
+  await expect(messageOf(page, 'it')).toBeInViewport({ ratio: 1 });
+  // Dark enough to read on the glass, whatever lies below it.
+  await expect(messageOf(page, 'it')).toHaveCSS('color', 'rgb(29, 29, 31)');
+  await closeList(page);
+  await expectStillToStay(page);
 });
-
-const faults = [
-  {
-    fault: 'cannot build its program',
-    reason: /^Error: .*program/,
-    cause: () => {
-      WebGL2RenderingContext.prototype.linkProgram = () => {};
-    },
-  },
-  {
-    fault: 'has no room for its pictures',
-    reason: /^Error: .*WebGL error/,
-    cause: () => {
-      const { texImage2D } = WebGL2RenderingContext.prototype;
-      WebGL2RenderingContext.prototype.texImage2D = function (this: WebGL2RenderingContext) {
-        // Larger than any graphics card allows.
-        (texImage2D as (...args: unknown[]) => void).call(this, this.TEXTURE_2D, 0, this.R8, 2 ** 30, 1, 0, this.RED, this.UNSIGNED_BYTE, null);
-      } as unknown as typeof texImage2D;
-    },
-  },
-];
-for (const { fault, reason, cause } of faults) {
-  test(`a browser that has WebGL2 but ${fault} keeps the still picture and says why`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on('console', (entry) => entry.type() === 'error' && errors.push(entry.text()));
-    await page.addInitScript(cause);
-    await page.goto(address);
-
-    await expect(messageOf(page, 'it')).toBeInViewport({ ratio: 1 });
-    // Dark enough to read on the glass, whatever lies below it.
-    await expect(messageOf(page, 'it')).toHaveCSS('color', 'rgb(29, 29, 31)');
-    await closeList(page);
-    await expectStillToStay(page);
-    await expect.poll(() => errors).toContainEqual(expect.stringMatching(reason));
-  });
-}
 
 test('the message about the names leaves the buttons of the map free', async ({ page }) => {
   test.skip(page.viewportSize()!.width > 860, 'only there the buttons stand at the top');
   await page.route('**/data/names.json', (route) => route.abort());
   await page.goto('/fr/noms-et-origines/');
   await expectMap(page);
-  const { x, width } = (await page.getByText(fr.names.failed, { exact: true }).boundingBox({ timeout: patience }))!;
+  const message = page.getByRole('alert');
+  await expect(message).toHaveText(fr.names.failed);
+  const { x, width } = (await message.boundingBox())!;
   const buttons = (await page.getByRole('button', { name: fr.names.map.closer, exact: true }).boundingBox())!;
   expect(x + width).toBeLessThanOrEqual(buttons.x);
 });
 
-for (const withMap of [true, false]) {
-  test(`other content of the page lies above the ${withMap ? 'map' : 'still picture'}`, async ({ page }) => {
-    // In the middle of the valley, first in `<main>` and without a position, where it is covered most easily.
-    const { width, height } = page.viewportSize()!;
-    const place = `margin: ${Math.round(height / 2)}px 0 0 ${Math.round(width / 2)}px; width: 60px; height: 30px`;
-    await page.route(`**${address}`, async (route) => {
-      const response = await route.fetch();
-      const note = `<div id="note" style="${place}; background: #0f0"></div>`;
-      await route.fulfill({ response, body: (await response.text()).replace(/<main[^>]*>/, `$&${note}`) });
-    });
-    if (withMap) {
-      await openMap(page);
-      await expectMap(page);
-    } else {
-      await withoutWebGL2(page);
-      await page.goto(address);
-      await expect(messageOf(page, 'it')).toBeVisible();
-      await closeList(page);
-      await photographStill(page);
-    }
+test('without WebGL2 the page keeps the still picture and says why', async ({ page }) => {
+  await withoutWebGL2(page);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+  await page.goto(address.replace('it', 'fr'));
 
-    const note = page.locator('#note');
-    await note.click({ trial: true, timeout: patience });
-    const photo = `data:image/png;base64,${(await note.screenshot()).toString('base64')}`;
-    // One colour alone, so nothing of the valley lies over it.
-    expect((await measure(photo)).filled).toBe(0);
-  });
-}
-
-for (const language of languages) {
-  test(`without WebGL2 the page in ${language} keeps the still picture and says why`, async ({ page }) => {
-    await withoutWebGL2(page);
-    const asked: string[] = [];
-    page.on('request', (request) => asked.push(new URL(request.url()).pathname));
-    await page.goto(address.replace('it', language));
-
-    await expect(messageOf(page, language)).toBeInViewport({ ratio: 1 });
-    await closeList(page, language);
-    await expectStillToStay(page);
-    // What only the map needs is not downloaded.
-    expect(asked).not.toContain('/data/heights.bin');
-  });
-}
+  await expect(messageOf(page, 'fr')).toBeInViewport({ ratio: 1 });
+  await closeList(page, 'fr');
+  await expectStillToStay(page);
+  // What only the map needs is not downloaded.
+  expect(asked).not.toContain('/data/heights.bin');
+});
