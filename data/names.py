@@ -23,20 +23,20 @@ GROUPS = ROOT / "src" / "texts" / "language-groups.json"
 type Place = dict[str, Any]
 
 
-def height_at(terrain: np.ndarray, x: float, y: float) -> int:
+def height_at(terrain: np.ndarray, x: float, y: float, cell: int = TERRAIN_CELL) -> float:
     """The highest ground around a point of the map in metres, or 0 outside the terrain."""
-    row, column = round(y * UNIT / TERRAIN_CELL), round(x * UNIT / TERRAIN_CELL)
+    row, column = round(y * UNIT / cell), round(x * UNIT / cell)
     # A negative end would count from the opposite edge.
     rows = slice(max(row - 1, 0), max(row + 2, 0))
     columns = slice(max(column - 1, 0), max(column + 2, 0))
-    return round(terrain[rows, columns].max(initial=0) / 10)
+    return terrain[rows, columns].max(initial=0) / 10
 
 
 def position(place: Place, terrain: np.ndarray) -> Place:
     if not place["coordinates"]:
         return {"x": None, "y": None, "height": None}
     x, y = map_point(place["coordinates"]["lon"], place["coordinates"]["lat"])
-    return {"x": round(x, 1), "y": round(y, 1), "height": height_at(terrain, x, y)}
+    return {"x": round(x, 1), "y": round(y, 1), "height": round(height_at(terrain, x, y))}
 
 
 def group_of_each_language() -> dict[str, str]:

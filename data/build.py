@@ -11,6 +11,7 @@ import families
 import fetch
 import font
 import heights
+import hours
 import names
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -22,6 +23,7 @@ STEPS: list[Callable[[dict[str, Any], Path], None]] = [
     names.write_names,
     explanations.write_explanations,
     families.write_families,
+    hours.write_hours,
 ]
 
 
