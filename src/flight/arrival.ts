@@ -5,6 +5,8 @@ export type End = 'landed' | 'tapped' | 'late' | 'resized' | 'lost' | 'failed';
 
 /** The way from the home page to the hours. */
 export interface Arrival {
+  /** The page asks for them at once, long before its program runs. */
+  files: Promise<FlightFiles>;
   /** The valley has grown and the page is on the screen. */
   shown: Promise<void>;
   isOver: boolean;
@@ -57,9 +59,9 @@ export function isFromHome({ referrer, origin, navigation, isRestored }: Visit) 
 /**
  * Shows the start picture on the way from the home page, until a flight has landed or something ends it.
  * It runs in the head, before anything is painted. The page writes it out there together with `isFromHome`, so both
- * use nothing else of this file.
+ * use nothing else of this file. `addresses` are those of the flight's files.
  */
-export function arrive(isFromHome: (visit: Visit) => boolean) {
+export function arrive(isFromHome: (visit: Visit) => boolean, addresses: Record<keyof FlightFiles, string>) {
   const root = document.documentElement;
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   const comesFromHome = (isRestored: boolean) =>
@@ -69,6 +71,22 @@ export function arrive(isFromHome: (visit: Visit) => boolean) {
     'WebGL2RenderingContext' in window &&
     'DecompressionStream' in window;
   if (!canFly || !comesFromHome(false)) return;
+
+  const loading = new AbortController();
+  const load = async (address: string) => {
+    const answer = await fetch(address, { signal: loading.signal });
+    if (!answer.ok) throw new Error(`${address} answers ${answer.status}.`);
+    return answer;
+  };
+  const loadGround = async () => {
+    const packed = await load(addresses.ground);
+    return new Response(packed.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  };
+  const loadLight = async () => createImageBitmap(await (await load(addresses.light)).blob());
+  const light = loadLight();
+  const files = Promise.all([loadGround(), light]).then(([ground, light]) => ({ ground, light }));
+  // Whoever waits for them later hears of a failure.
+  files.catch(() => {});
 
   /**
    * Puts the start picture where the home page had its valley, which depends on the words there. Only the browser
@@ -105,6 +123,7 @@ export function arrive(isFromHome: (visit: Visit) => boolean) {
   const listeners: (() => void)[] = [];
   const arrival: Arrival = {
     isOver: false,
+    files,
     // The program of the page can run before the change of page begins.
     shown: new Promise((resolve) => {
       if (!('onpagereveal' in window)) return document.addEventListener('DOMContentLoaded', () => resolve());
@@ -130,6 +149,9 @@ export function arrive(isFromHome: (visit: Visit) => boolean) {
       if (arrival.isOver) return;
       arrival.isOver = true;
       clearTimeout(late);
+      // What has not come yet would hold up the page, and the light is large.
+      loading.abort();
+      light.then((picture) => picture.close(), () => {});
       transition?.skipTransition();
       root.classList.replace('flying', how === 'tapped' || how === 'resized' ? 'cut' : 'landing');
       // The page has faded in, and the finger of a tap is up.

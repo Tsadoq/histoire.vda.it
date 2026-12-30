@@ -252,6 +252,8 @@ for (const [where, tag, language, press] of [
     }
     expect(start).toEqual({ isLoaded: true, file: valley.file });
 
+    // The flight has its own test, and takes long on a busy computer without a graphics card.
+    await page.keyboard.press('Shift');
     await expectWholePage(page);
     expect(await page.evaluate(() => window.hasShownStart)).toBe(true);
 

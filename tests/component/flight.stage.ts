@@ -83,6 +83,7 @@ export async function flyTo(view: View, { interruption, lower }: Asked = {}) {
   const ended = await new Promise<End>((resolve) => {
     const listeners: (() => void)[] = [];
     const arrival: Arrival = {
+      files: Promise.resolve(files),
       shown: Promise.resolve(),
       isOver: false,
       onEnd: (listener) => void listeners.push(listener),

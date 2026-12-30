@@ -1,6 +1,8 @@
 ---
 import Valley from '../../../components/Valley.astro';
 import { arrive, isFromHome } from '../../../flight/arrival';
+import ground from '../../../flight/ground.bin?url&no-inline';
+import light from '../../../flight/light.avif?url&no-inline';
 import App from '../../../hours/App';
 import Page from '../../../layouts/Page.astro';
 import { getStaticPaths } from '../../../languages';
@@ -15,7 +17,7 @@ const { hours } = texts[lang];
 ---
 
 <Page lang={lang} title={hours.title} fullScreen>
-  <script slot="head" is:inline set:html={`(${arrive})(${isFromHome});`} />
+  <script slot="head" is:inline set:html={`(${arrive})(${isFromHome}, ${JSON.stringify({ ground, light })});`} />
   {/* The valley changes into the start picture only if that is there when the page is first painted. */}
   <link slot="head" rel="expect" href="#start" blocking="render" />
   <App language={lang} texts={hours} client:load>
@@ -27,4 +29,17 @@ const { hours } = texts[lang];
     <canvas class="flight" aria-hidden="true"></canvas>
     <div class="shield"></div>
   </App>
+  <script>
+    const { arrival } = window;
+    // Any other visit loads nothing of the flight.
+    if (arrival) {
+      import('../../../flight/join')
+        .then(({ join }) => join(arrival))
+        .catch((error) => {
+          if (arrival.isOver) return;
+          console.error(error);
+          arrival.end('failed');
+        });
+    }
+  </script>
 </Page>
