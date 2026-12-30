@@ -33,9 +33,9 @@ const address = (language: Language) => new URL(`/${language}/${path}`, Astro.si
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="git-tree" content={tree} />
+    {/* Before the font and the styles, so that a script of the page waits for neither. */}
+    <slot name="head" />
     <Font cssVariable="--font-geologica" preload />
-    {/* The valley changes into the one on the new page only if that is there when the page is first painted. */}
-    {fullScreen && <link rel="expect" href="#still" blocking="render" />}
     <title>{title ? `${title} | ${frame.siteTitle}` : frame.siteTitle}</title>
     {languages.map((language) => (
       <link rel="alternate" hreflang={language} href={address(language)} />

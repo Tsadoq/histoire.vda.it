@@ -1,0 +1,15 @@
+---
+import App from '../../../hours/App';
+import Page from '../../../layouts/Page.astro';
+import { getStaticPaths } from '../../../languages';
+import { texts } from '../../../texts';
+
+export { getStaticPaths };
+
+const { lang } = Astro.params;
+const { hours } = texts[lang];
+---
+
+<Page lang={lang} title={hours.title} fullScreen>
+  <App language={lang} texts={hours} client:load />
+</Page>

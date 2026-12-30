@@ -34,8 +34,8 @@ test('each page exists in each language', () => {
 const all = languages.flatMap((language) => [...paths, '404.html'].map((path) => [language, path] as const));
 
 const titleOf = (language: (typeof languages)[number], path: string) => {
-  const { frame, home, notFound } = texts[language];
-  const own = { 'noms-et-origines/': home.pages.names.title, 'credits/': frame.credits, '404.html': notFound.title }[path];
+  const { frame, home, hours, notFound } = texts[language];
+  const own = { 'noms-et-origines/': home.pages.names.title, 'heure-sur-les-montagnes/': hours.title, 'credits/': frame.credits, '404.html': notFound.title }[path];
   return own ? `${own} | ${frame.siteTitle}` : frame.siteTitle;
 };
 
