@@ -238,6 +238,10 @@ class Valley:
             1,
         )
 
+    def evening_light(self) -> np.ndarray:
+        """The brightness of each cell of the map under the low sun of the evening."""
+        return self._sunlit(262, 13, 0.78)
+
     def _summits(self) -> np.ndarray:
         """Everything above 4,000 metres in red."""
         high = np.clip((blur(self.raw, 0.8) - 3990) / 25, 0, 1)[..., None]
@@ -277,7 +281,7 @@ class Valley:
         yield "day", self.render(tinted(self.day))
         yield "morning", self.render(tinted(self._sunlit(98, 13, 0.78)))
         yield "noon", self.render(tinted(self._sunlit(180, 38, 0.50)))
-        yield "evening", self.render(tinted(self._sunlit(262, 13, 0.78)))
+        yield "evening", self.render(tinted(self.evening_light()))
         yield "summits", self._summits()
         waves = cloud_waves()
         yield "clouds-low", self._clouds(1500, waves)

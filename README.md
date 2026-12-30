@@ -123,6 +123,7 @@ The licence does not cover these files, which keep their own:
 | `public/data/names.json`, `public/data/explanations/`, `public/data/families.json`, `data/tests/accepted-positions.json`, `data/tests/accepted-families.json`: place names, their positions, heights and explanations, and groups of names that come from the same word | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `public/data/hours/`: an extract of the dataset for the page on the hours, with the peaks on the skylines and their horizons | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); the angles and horizons come from the terrain ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) |
 | `src/hours/stars.json`: positions and magnitudes of stars | [CC BY-SA 4.0](src/hours/stars.LICENSE.md) |
+| `src/flight/ground.bin`, `src/flight/light.avif`, `src/flight/meta.json`: ground heights, the light on them and where the eye stands, for the flight from the home page | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `public/data/heights.bin`, `tests/component/heights.png`: ground heights | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `pictures/input/`, `pictures/accepted/`, `src/pictures/`: relief, lines, castles, summits and places | ODbL 1.0, CC BY 4.0 and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), file by file in [`pictures/README.md`](pictures/README.md); the legend places have no recorded licence |
 | `src/fonts/`, `public/data/geologica.woff2`: Geologica | [SIL Open Font License 1.1](src/fonts/OFL.txt) |

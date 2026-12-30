@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@astrojs/preact": "^6.1.7",
+    "delaunator": "^5.1.0",
     "preact": "^11.3.0"
   }
 }
