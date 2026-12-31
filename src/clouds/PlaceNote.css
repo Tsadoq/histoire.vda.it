@@ -1,0 +1,60 @@
+/* With the `section`, the offset of its ring wins over the one that `base.css` gives to all that has the focus. */
+section.place-note {
+  position: relative;
+  padding: 16px 18px 4px;
+  overflow-wrap: anywhere;
+  outline-offset: -3px;
+}
+
+.place-note h2 {
+  margin: 0;
+  /* Leaves room for the button that closes the note. */
+  padding-right: 40px;
+  font-weight: 600;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.place-note p {
+  margin: 8px 0 0;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.place-note a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+.place-note .close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-radius: 22px;
+  outline-offset: -3px;
+}
+
+@media (max-width: 860px) {
+  section.place-note {
+    padding: 12px 14px 2px;
+  }
+
+  .place-note h2 {
+    font-size: 1.5rem;
+  }
+
+  .place-note p {
+    margin-top: 4px;
+  }
+
+  .place-note .close {
+    top: 4px;
+    right: 4px;
+  }
+}

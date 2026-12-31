@@ -71,38 +71,43 @@ test.describe('with a finger', { tag: '@phone' }, () => {
   });
 });
 
-test('a text that no name holds shows how to go on, and Escape closes the results of another', async ({ page }) => {
-  const [name] = (await readNames(page)).name;
-  await page.goto(address);
-  await fieldOf(page).fill('xyzxyz');
-  await expect(page.getByText(search.noResult, { exact: true })).toBeVisible();
-  await expect(resultsOf(page)).toHaveCount(0);
+test('a text typed before the program has started is searched for then, one without a result shows how to go on, and Escape closes the results', async ({ page, context }) => {
+  // In a page of its own, and softly, so that a fault here does not hide those below.
+  await test.step('a text typed before the program has started is searched for then', async () => {
+    const tab = await context.newPage();
+    await makeUp(tab, ['Beauregard'], ['Verres']);
+    const program = /\.js$/;
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await tab.route(program, async (route) => {
+      await released;
+      await route.fallback();
+    });
+    const asked = tab.waitForRequest(program);
+    await tab.goto(address, { waitUntil: 'commit' });
+    await asked;
+    await fieldOf(tab).fill('beauregard');
 
-  await fieldOf(page).fill(name);
-  await expect(resultsOf(page).filter({ hasText: name }).first()).toBeVisible();
+    release();
 
-  await page.keyboard.press('Escape');
-
-  await expect(resultsOf(page)).toHaveCount(0);
-  await expect(fieldOf(page)).toBeFocused();
-  await expect(fieldOf(page)).toHaveValue(name);
-});
-
-test('a text typed before the program has started is searched for then', async ({ page }) => {
-  await makeUp(page, ['Beauregard'], ['Verres']);
-  const program = /\.js$/;
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  await page.route(program, async (route) => {
-    await released;
-    await route.fallback();
+    await expect.soft(resultsOf(tab)).toHaveCount(1);
+    await tab.close();
   });
-  const asked = page.waitForRequest(program);
-  await page.goto(address, { waitUntil: 'commit' });
-  await asked;
-  await fieldOf(page).fill('beauregard');
 
-  release();
+  await test.step('a text that no name holds shows how to go on, and Escape closes the results of another', async () => {
+    const [name] = (await readNames(page)).name;
+    await page.goto(address);
+    await fieldOf(page).fill('xyzxyz');
+    await expect(page.getByText(search.noResult, { exact: true })).toBeVisible();
+    await expect(resultsOf(page)).toHaveCount(0);
 
-  await expect(resultsOf(page)).toHaveCount(1);
+    await fieldOf(page).fill(name);
+    await expect(resultsOf(page).filter({ hasText: name }).first()).toBeVisible();
+
+    await page.keyboard.press('Escape');
+
+    await expect(resultsOf(page)).toHaveCount(0);
+    await expect(fieldOf(page)).toBeFocused();
+    await expect(fieldOf(page)).toHaveValue(name);
+  });
 });

@@ -32,6 +32,12 @@ test('names get the height of the ground, or of its closest edge, and the chosen
   expect(placeNames(names, 'beyond', island).map(({ id }) => id)).toEqual(['beyond', 'inside', 'outside']);
 });
 
+test('a place with a height of its own stands there, one without on the ground', () => {
+  const places = placed({ ...name('own', 500, 400), ownHeight: 2000 * metre }, name('bare', 500, 400));
+  expect(places[0]!.height).toBeCloseTo(2000 * metre, 3);
+  expect(places[1]!.height).toBeCloseTo(ground, 3);
+});
+
 test('related names come after the chosen one, and all others fade, also where no related one has a place', () => {
   const related = (id: string) => ({ ...name(id, 500, 400), isRelated: true });
   const others = [name('one', 100, 400), name('two', 200, 400)];
@@ -120,6 +126,9 @@ test('a mountain hides what lies behind it from a low camera', () => {
   expect(isSeen(behind, look({ ...flat, pitch: 1.03 }), land)).toBe(true);
   // On top of it.
   expect(isSeen(only(500, wallY), look(flat), land)).toBe(true);
+  // A wall of 9,000 m, higher than any in the Alps, whose top is at 163 units, where the line passes at some 121.
+  const higher = surfaceOf(Array.from({ length: rows }, (_, row) => (row === wallAt ? '9' : '1').repeat(columns)));
+  expect(isSeen(behind, look({ ...flat, pitch: 1.2 }), higher)).toBe(false);
 });
 
 test('only a mountain on the way to the camera hides a place, not one beside it', () => {

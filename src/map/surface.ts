@@ -15,6 +15,8 @@ export interface Place {
 export interface Surface {
   /** 0 outside the region, beyond the cells at its edge. */
   height(x: number, y: number): number;
+  /** Of the whole ground. */
+  highest: number;
   /** The height of the wider area, so that the camera does not follow every ridge. */
   broadHeight(x: number, y: number): number;
   /** The place itself, or the closest one on the edge of the region when it lies outside. */
@@ -58,6 +60,8 @@ export function createSurface({ columns, rows, metres }: Heights, walls: Ground[
   const inside = Uint8Array.from(metres, (height) => (height ? 1 : 0));
 
   return {
+    highest: metres.reduce((highest, height) => Math.max(highest, height)) * metre,
+
     height(x, y) {
       const [column, row] = [columnOf(x), rowOf(y)];
       // Many summits stand on the border, where cells outside, which have no height, must not pull them down.

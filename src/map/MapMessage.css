@@ -1,0 +1,7 @@
+.map-message {
+  margin: 0;
+  padding: 10px 16px;
+  overflow-y: auto;
+  border-radius: 16px;
+  font: var(--text-small) var(--font-geologica);
+}

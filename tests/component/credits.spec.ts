@@ -173,6 +173,13 @@ test("names each source with its link and licence, or none, and states the licen
   const file = entry(page, 'Aosta Valley Place Names').getByRole('link', { name: 'names.json', exact: true });
   await soft(main(page).getByText(credits.namesFile.replace('{file}', 'names.json'))).toBeVisible();
   await soft(file).toHaveAttribute('href', '/data/names.json');
+  const placeNames = entry(page, 'Aosta Valley Place Names');
+  const above = page.getByRole('link', { name: 'above.json', exact: true });
+  await soft(placeNames.locator(above)).toHaveAttribute('href', '/data/above.json');
+  await soft(placeNames.locator('p').filter({ has: above })).toContainText('ODbL');
+  // The heights of the terrain are also raised at the places.
+  const terrain = entry(page, licensed.find(({ use }) => use === 'terrain')!.name);
+  await soft(terrain).toContainText(/(alzat|sollevat)\p{L}*[^.;]*(luogh|località)|(luogh|località)[^.;]*(alzat|sollevat)/iu);
 
   for (const { name, source, use } of withoutLicence) {
     const own = entry(page, credits.uses[use]);

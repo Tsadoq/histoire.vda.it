@@ -1,6 +1,6 @@
 # Trial on a real iPhone
 
-The automated tests run in Playwright's WebKit, which is not Safari on a phone. These trials were done by hand, on https://histoire.vda.it where a section names no other place.
+The automated tests run in Playwright's WebKit, which is not Safari on a phone. The trials are done by hand, on https://histoire.vda.it where a section names no other place.
 
 iPhone 17, latest iOS version, Safari, 2026-12-29.
 
@@ -55,3 +55,23 @@ iPhone 17 Pro Max, latest iOS version, Safari, 2026-12-30.
 | Choose a day with the date wheel: the day shows | ok |
 | Turn the phone during the flight: the finished page is there at once | ok |
 | In Safari on the Mac, type a day and leave the field: the day shows | ok |
+
+## The finished page of the sea of clouds
+
+At `/it/mer-de-nuages/` on the test address of the pull request, which the job `upload` prints in its step “Upload the tested build”.
+
+| Trial | Result |
+| --- | --- |
+| Move the slider from end to end: the clouds follow the finger without a stutter, and the names and the sentence fit the cloud top | not tried |
+| Move the map with one finger, then zoom, turn and tilt it with two: it follows the fingers, and the clouds stay in place | not tried |
+| Leave the clouds moving for five minutes: they stay smooth, and the phone gets no more than warm | not tried |
+| Once in low power mode: the map still follows the finger and the slider, and looks sharp enough | not tried |
+| Pause the clouds and move them again: they stop at once, and go on from where they stopped | not tried |
+| Tap a name, then the link in its note: the note shows the height, and the link opens the card of that name | not tried |
+| With Safari's bars showing, move the map until a name stands just above the left half of the panel, and tap it; close the note, and do the same with two more names: only the note opens, and no new tab | not tried |
+| Set the cloud top high and turn the model: no ground shows through the white wall at its edge | not tried |
+| Turn the phone with the page open, and back: the valley is in sight, and after moving the map the button for the whole valley brings it back | not tried |
+| Go from the home page to the page: the valley grows evenly, without a stop or a jump | not tried |
+| Go back with the arrow at the top left: the same scene of the home page is there | not tried |
+| Leave Safari for a minute and return: the map and its clouds are still there, at the same height | not tried |
+| Read the page, a note and the text on the sea of clouds in Italian, French and English: no text is cut or lies on another | not tried |

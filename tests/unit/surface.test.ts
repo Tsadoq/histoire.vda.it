@@ -13,6 +13,7 @@ test('the height between the cells follows the ground', () => {
   expect(west.height(500, 646.505 / 4)).toBeCloseTo(4000 * metre);
   expect(west.height(250, 646.505)).toBeCloseTo(3000 * metre);
   expect(west.height(250, 646.505 / 4)).toBeCloseTo(2500 * metre);
+  expect(west.highest).toBeCloseTo(5000 * metre);
   // Between the last cell and the outside, which has no height.
   expect(west.height(600, 0)).toBeCloseTo(3000 * metre);
   expect(west.height(625, 646.505 / 4)).toBeCloseTo(4000 * metre);

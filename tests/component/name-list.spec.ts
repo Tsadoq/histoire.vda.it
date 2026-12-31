@@ -43,27 +43,6 @@ test('the list says how many names it has, and gives each its commune and kind, 
   await expect(rowsOf(page, 'fr')).toHaveCount(0);
 });
 
-test('a screen reader reaches every name in both directions, though few rows are built', async ({ page }) => {
-  test.setTimeout(120_000);
-  await showList(page);
-  await expect(rowsOf(page).first()).toBeVisible();
-
-  const { heard, mostBuilt } = await readThrough(page, 'end');
-  expect(heard.map(({ position }) => position)).toEqual(all.map((place) => place + 1));
-  expect(new Set(heard.map(({ size }) => size))).toEqual(new Set([all.length]));
-  expect(heard.map(({ text }) => plain(text)).sort()).toEqual(all.map((place) => rowText(place)).sort());
-  expect(mostBuilt).toBeLessThan(150);
-
-  const back = await readThrough(page, 'start');
-  expect(back.heard.reverse()).toEqual(heard);
-  expect(back.mostBuilt).toBeLessThan(150);
-
-  // How spaces and signs inside a name count is left open, so only the first words are compared.
-  const { compare } = new Intl.Collator('fr', { sensitivity: 'base' });
-  const words = heard.map(({ text }) => text.replace(/[^\p{L}\p{M}].*/su, ''));
-  expect(words.filter((word, at) => at > 0 && compare(words[at - 1]!, word) > 0)).toEqual([]);
-});
-
 test('the keyboard goes through the list from one Tab stop, and opens the name in focus, which the list marks', async ({ page }) => {
   const last = madeUp.id.length;
   await showList(page, { from: madeUp });
@@ -111,7 +90,7 @@ async function scrollFar(page: Page) {
   const box = (await rowAt(page, 1).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.wheel(0, 30_000);
-  await expect(async () => {
+  await expect.soft(async () => {
     const positions = await seen(page);
     expect(positions.length).toBeGreaterThan(2);
     expect(positions[0]).toBeGreaterThan(200);
@@ -122,15 +101,41 @@ async function scrollFar(page: Page) {
   }).toPass({ timeout: 10_000 });
 }
 
-test('scrolling far away neither empties the list nor loses the focus', async ({ page }) => {
-  await showList(page);
-  await tabTo(page, rowsOf(page).getByRole('button'));
-  await scrollFar(page);
+test('scrolling far away neither empties the list nor loses the focus, and a screen reader reaches every name in both directions', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  // In a page of its own, and softly, so that a fault here does not hide those below.
+  await test.step('scrolling far away neither empties the list nor loses the focus', async () => {
+    const tab = await context.newPage();
+    await showList(tab);
+    await tabTo(tab, rowsOf(tab).getByRole('button'));
+    await scrollFar(tab);
 
-  await expect(rowAt(page, 1)).toBeFocused();
-  await page.keyboard.press('ArrowDown');
-  await expect(rowAt(page, 2)).toBeFocused();
-  await expect(rowAt(page, 2)).toBeInViewport({ ratio: 0.9 });
+    await expect.soft(rowAt(tab, 1)).toBeFocused();
+    await tab.keyboard.press('ArrowDown');
+    await expect.soft(rowAt(tab, 2)).toBeFocused();
+    await expect.soft(rowAt(tab, 2)).toBeInViewport({ ratio: 0.9 });
+    await tab.close();
+  });
+
+  await test.step('a screen reader reaches every name in both directions, though few rows are built', async () => {
+    await showList(page);
+    await expect(rowsOf(page).first()).toBeVisible();
+
+    const { heard, mostBuilt } = await readThrough(page, 'end');
+    expect(heard.map(({ position }) => position)).toEqual(all.map((place) => place + 1));
+    expect(new Set(heard.map(({ size }) => size))).toEqual(new Set([all.length]));
+    expect(heard.map(({ text }) => plain(text)).sort()).toEqual(all.map((place) => rowText(place)).sort());
+    expect(mostBuilt).toBeLessThan(150);
+
+    const back = await readThrough(page, 'start');
+    expect(back.heard.reverse()).toEqual(heard);
+    expect(back.mostBuilt).toBeLessThan(150);
+
+    // How spaces and signs inside a name count is left open, so only the first words are compared.
+    const { compare } = new Intl.Collator('fr', { sensitivity: 'base' });
+    const words = heard.map(({ text }) => text.replace(/[^\p{L}\p{M}].*/su, ''));
+    expect(words.filter((word, at) => at > 0 && compare(words[at - 1]!, word) > 0)).toEqual([]);
+  });
 });
 
 test('each letter leads to the first name that starts with it', { tag: '@phone' }, async ({ page }) => {

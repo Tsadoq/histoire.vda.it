@@ -1,115 +1,10 @@
-/* Below everything else in `<main>`, whether it has a position or not. */
-.still,
-.map {
-  position: absolute;
-  left: 0;
-  z-index: -1;
-  width: 100%;
-}
-
-/*
- * As large as the room allows, without the empty part at the top of the picture. The picture of the home page has none,
- * and the browser lays one on the other when the page opens.
- */
-.still {
-  --empty: 0.08;
-  --rest: calc(1 - var(--empty));
-  inset: var(--top) 0 0;
-  width: min(100cqw, (100cqh - var(--top)) * var(--shape));
-  margin: auto;
-  aspect-ratio: calc(var(--shape) / var(--rest));
-  object-fit: cover;
-  object-position: bottom;
-  translate: 0 calc(50% * var(--empty) / var(--rest));
-}
-
-@media (max-width: 860px) {
-  .still {
-    --empty: 0.02;
-  }
-}
-
-/* Stays under the canvas until that covers it, or the background would shine through both. */
-.still.replaced {
-  visibility: hidden;
-  transition: visibility 0s 0.6s;
-}
-
-.map {
-  top: 0;
-  height: 100%;
-  opacity: 0;
-}
-
-.map.drawn {
-  /* Leaves every movement of the fingers to the map. */
-  touch-action: none;
-  cursor: grab;
-  opacity: 1;
-  transition: opacity 0.5s;
-}
-
-.map.drawn:active {
-  cursor: grabbing;
-}
-
-.map:focus-visible {
-  outline: none;
-}
-
-/* The ring of the map, apart from the canvas, which would cover the white line that parts it from dark ground and the river. */
-.map:focus-visible + .map-focus {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  outline: 3px solid var(--accent);
-  outline-offset: -3px;
-  box-shadow: inset 0 0 0 5px #fff;
-  pointer-events: none;
-}
-
-/* Below the buttons and panels; clicks and fingers go through it to the map. */
-.map-labels {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  /* Tells `labels.ts` when the visitor changes the size of letters; the names stand as if it were not there. */
-  padding-top: 1em;
-  contain: strict;
-  font: 500 0.8125rem var(--font-geologica);
-  pointer-events: none;
-  user-select: none;
-}
-
-.map-labels > * {
-  position: absolute;
-  top: 0;
-  left: 0;
-  white-space: nowrap;
-  -webkit-text-stroke: 4px #ffffffeb;
-  paint-order: stroke;
-  /* The map keeps its colours where the system sets those of the page. */
-  forced-color-adjust: none;
-  /* Moves with the map without being painted again. */
-  will-change: transform;
-}
+@import '../map/map.css';
 
 /* Above the credit. */
 .map-buttons {
   position: absolute;
   bottom: 40px;
   left: 24px;
-  display: flex;
-  border-radius: 14px;
-}
-
-.map-buttons button {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  outline-offset: -3px;
 }
 
 /* At the bottom, beside the place of an open panel. */
@@ -121,11 +16,6 @@
   width: fit-content;
   max-width: 34rem;
   max-height: calc(var(--message-room) - 36px);
-  margin: 0;
-  padding: 10px 16px;
-  overflow-y: auto;
-  border-radius: 16px;
-  font: var(--text-small) var(--font-geologica);
 }
 
 @media (max-height: 500px) {

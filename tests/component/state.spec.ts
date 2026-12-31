@@ -44,6 +44,8 @@ const hashOf = (page: Page) => new URL(page.url()).hash;
 /** What the address says, whatever the order of its parts. */
 const inAddress = (page: Page) => fromAddress(hashOf(page), names);
 
+const soft = expect.configure({ soft: true });
+
 const choice = { themes: ['plant', 'animal'], kinds: ['mountain'], name: 'vda-00014' };
 const link = '#nom=vda-00014&theme=plant&theme=animal&kind=mountain';
 
@@ -83,18 +85,40 @@ test('a link shows the same in another tab and in one that is open, where its ca
   expect(await get(other)).toMatchObject({ name: undefined, languages: ['latin'] });
 });
 
-test('a filter chosen beside an open card outlives the card', async ({ page }) => {
-  await open(page);
-  await set(page, { themes: ['plant'] });
-  await set(page, { name: 'vda-00014' });
-  await set(page, { themes: ['plant', 'animal'], kinds: ['mountain'] });
-  expect(inAddress(page)).toMatchObject(choice);
+test('a filter chosen beside a card outlives it, and closing the second card after a shared link does not leave the first one behind', async ({ page, context }) => {
+  test.slow();
+  // In a page of its own, and softly, so that a fault here does not hide those below.
+  await test.step('a filter chosen beside an open card outlives the card', async () => {
+    const tab = await context.newPage();
+    await open(tab);
+    await set(tab, { themes: ['plant'] });
+    await set(tab, { name: 'vda-00014' });
+    await set(tab, { themes: ['plant', 'animal'], kinds: ['mountain'] });
+    expect.soft(inAddress(tab)).toMatchObject(choice);
 
-  await page.goBack();
+    await tab.goBack();
 
-  const filters = { name: undefined, themes: ['plant', 'animal'], kinds: ['mountain'] };
-  await expect.poll(() => lastTold(page)).toMatchObject(filters);
-  expect(inAddress(page)).toMatchObject(filters);
+    const filters = { name: undefined, themes: ['plant', 'animal'], kinds: ['mountain'] };
+    await soft.poll(() => lastTold(tab)).toMatchObject(filters);
+    expect.soft(inAddress(tab)).toMatchObject(filters);
+    await tab.close();
+  });
+
+  await test.step('closing the second card after a shared link does not leave the first one behind, and keeps a filter chosen beside it', async () => {
+    await page.goto('/it/');
+    await open(page, '#nom=vda-00014&theme=plant');
+    await set(page, { name: 'vda-00015' });
+    await set(page, { themes: ['plant', 'animal'] });
+
+    await set(page, { name: undefined });
+    const filters = { name: undefined, themes: ['plant', 'animal'] };
+    await expect.poll(() => hashOf(page)).toBe('#theme=plant&theme=animal');
+    expect(await get(page)).toMatchObject(filters);
+    expect(await lastTold(page)).toMatchObject(filters);
+
+    await page.goBack();
+    await expect(page).toHaveURL('/it/');
+  });
 });
 
 const back = (page: Page) => page.evaluate(() => history.back());
@@ -121,22 +145,6 @@ test('another name opens with its first explanation, and back and forward show e
   await expectCard(page, 'vda-00015', 'related');
   await forward(page);
   await expectCard(page, 'vda-00016', 'explanation');
-});
-
-test('closing the second card after a shared link does not leave the first one behind, and keeps a filter chosen beside it', async ({ page }) => {
-  await page.goto('/it/');
-  await open(page, '#nom=vda-00014&theme=plant');
-  await set(page, { name: 'vda-00015' });
-  await set(page, { themes: ['plant', 'animal'] });
-
-  await set(page, { name: undefined });
-  const filters = { name: undefined, themes: ['plant', 'animal'] };
-  await expect.poll(() => hashOf(page)).toBe('#theme=plant&theme=animal');
-  expect(await get(page)).toMatchObject(filters);
-  expect(await lastTold(page)).toMatchObject(filters);
-
-  await page.goBack();
-  await expect(page).toHaveURL('/it/');
 });
 
 test('another group colours only when the one that did has no value left', async ({ page }) => {

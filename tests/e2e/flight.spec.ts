@@ -229,7 +229,7 @@ const watchWay = (page: Page) =>
 
 /** From the home page to the hours, as a visitor goes. */
 async function follow(page: Page) {
-  await page.getByRole('link', { name: it.home.pages.time.button, exact: true }).click();
+  await page.locator('.scene.time').getByRole('link', { name: it.home.pages.time.button, exact: true }).click();
   await page.waitForURL(`**${path}`);
 }
 

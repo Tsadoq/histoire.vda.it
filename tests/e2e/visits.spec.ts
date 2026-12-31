@@ -53,7 +53,26 @@ const isSeen = (page: Page, title: string) =>
       return opacity > 0.9 && top >= 0 && bottom <= innerHeight;
     });
 
-const openMap = (page: Page) => page.getByRole('main').getByRole('link', { name: home.pages.names.button, exact: true });
+/** The link of a scene of the home page; two of them have the same words. */
+const linkOf = (page: Page, { title, button }: { title: string; button: string }) =>
+  page.locator('.scene').filter({ hasText: title }).getByRole('link', { name: button, exact: true });
+
+const openMap = (page: Page) => linkOf(page, home.pages.names);
+
+/** The scenes of the home page in their order, each with its control. */
+const stopsOf = (page: Page) =>
+  Object.values(home.pages).map((scene) => {
+    const { title, button } = scene;
+    const isBuilt = [home.pages.names, home.pages.time, home.pages.seaOfClouds].includes(scene);
+    const control = isBuilt ? linkOf(page, scene) : page.getByRole('main').getByRole('button', { name: `${title} ${button}` });
+    return { title, control };
+  });
+
+async function stopAt(page: Page, { title, control }: ReturnType<typeof stopsOf>[number], backwards = false) {
+  await tabTo(page, control, backwards);
+  // Also before the next key: nobody presses two within one picture of the screen.
+  await expect.poll(() => isSeen(page, title), title).toBe(true);
+}
 
 /** The first of the names written on the map that nothing covers, with its middle. */
 const writtenName = (page: Page) =>
@@ -108,19 +127,9 @@ test('a visitor with only a keyboard goes through the home page and finds a name
   await expect(page).toHaveURL('/fr/');
 
   const main = page.getByRole('main');
-  const { names, time, ...unbuilt } = home.pages;
-  const stops = [
-    { title: names.title, control: openMap(page) },
-    { title: time.title, control: main.getByRole('link', { name: time.button, exact: true }) },
-    ...Object.values(unbuilt).map(({ title, button }) => ({ title, control: main.getByRole('button', { name: `${title} ${button}` }) })),
-  ];
-  const stopAt = async ({ title, control }: (typeof stops)[number], backwards = false) => {
-    await tabTo(page, control, backwards);
-    // Also before the next key: nobody presses two within one picture of the screen.
-    await expect.poll(() => isSeen(page, title), title).toBe(true);
-  };
-  for (const stop of stops) await stopAt(stop);
-  for (const stop of stops.slice(0, -1).reverse()) await stopAt(stop, true);
+  const stops = stopsOf(page);
+  for (const stop of stops) await stopAt(page, stop);
+  for (const stop of stops.slice(0, -1).reverse()) await stopAt(page, stop, true);
   await page.keyboard.press('Enter');
 
   await page.waitForURL(`**/fr/${path}`);
@@ -154,7 +163,7 @@ test('a visitor with only a keyboard goes from the home page to the card of a pe
 
   const main = page.getByRole('main');
   const { time } = home.pages;
-  await tabTo(page, main.getByRole('link', { name: time.button, exact: true }));
+  await tabTo(page, linkOf(page, time));
   await expect.poll(() => isSeen(page, time.title)).toBe(true);
   await page.keyboard.press('Enter');
   await page.waitForURL('**/fr/heure-sur-les-montagnes/');
@@ -195,6 +204,56 @@ test('a visitor with only a keyboard goes from the home page to the card of a pe
   await tabTo(page, note.getByRole('link', { name: hours.note.card, exact: true }), true);
   const [namesPage] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
   await expectEnd(namesPage, 'fr', peak!.id);
+});
+
+test('a visitor with only a keyboard goes from the home page over the clouds to the card of a place above them', async ({ page }) => {
+  // The clouds then stand still, or a computer without a graphics card would draw them all the time.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page).toHaveURL('/fr/');
+
+  const main = page.getByRole('main');
+  // Scene by scene down to that of the clouds.
+  const stops = stopsOf(page);
+  for (const stop of stops) {
+    await stopAt(page, stop);
+    if (stop.title === home.pages.seaOfClouds.title) break;
+  }
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/fr/mer-de-nuages/');
+
+  const { clouds } = texts.fr;
+  await expectMap(page);
+  const slider = main.getByRole('slider', { name: clouds.cloudTop.label, exact: true });
+  await tabTo(page, slider);
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveValue('1510');
+  await expect(page).toHaveURL(/#1510$/);
+  const written = main.locator('.map-labels').getByRole('button');
+  await expect(written.first()).toBeVisible();
+  // Also that axe has judged every text.
+  const expectAllJudged = async (where: string) => expect.soft(await expectNoFault(page, where), `${where}: not judged`).toEqual([]);
+  await expectAllJudged('the page of the sea of clouds');
+
+  await tabTo(page, written.first());
+  const name = await page.locator(':focus').innerText();
+  await page.keyboard.press('Enter');
+  const note = main.getByRole('region', { name, exact: true });
+  await expect(note).toBeFocused();
+  await expectAllJudged('the open note');
+
+  // The panel lies before the note.
+  const explain = main.getByRole('button', { name: clouds.explanation.button, exact: true });
+  await tabTo(page, explain, true);
+  await page.keyboard.press('Enter');
+  const explanation = main.getByText(clouds.explanation.text, { exact: true });
+  await expect(explanation).toBeVisible();
+  await expectAllJudged('the open explanation');
+
+  await tabTo(page, note.getByRole('link', { name: clouds.note.card, exact: true }));
+  const [namesPage] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
+  await expect(cardNamed(namesPage, name)).toBeVisible();
+  await expectEnd(namesPage, 'fr', openName(namesPage)!);
 });
 
 test('a visitor switches a shared link to another language and keeps its name and its filter', async ({ page }) => {

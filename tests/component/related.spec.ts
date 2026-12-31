@@ -83,14 +83,16 @@ const viewOf = (card: Locator, view: 'explanation' | 'related') =>
 /** The names that the card lists. */
 const listedIn = (card: Locator) => card.locator('.related-names').getByRole('listitem');
 
+const soft = expect.configure({ soft: true });
+
 const count = (number: number) => counted('it', related.count, number);
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Exactly these names in this order; those without a position say so. */
-async function expectListed(card: Locator, ids: string[]) {
+async function expectListed(card: Locator, ids: string[], check = expect) {
   const note = escaped(notOnMap);
-  await expect(listedIn(card)).toHaveText(
+  await check(listedIn(card)).toHaveText(
     ids.map((id) => new RegExp(`^${escaped(nameOf(id))}${placeOf(id) ? '' : `\\P{L}*${note}\\P{L}*`}$`, 'u')),
   );
 }
@@ -166,8 +168,8 @@ async function redPixelsAround(page: Page, ids: string[]) {
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 
 /** Waits until all these names are on the free part of the map, under nothing that the page lays over it. */
-async function expectInView(page: Page, ids: string[], room = 0) {
-  await expect(async () => {
+async function expectInView(page: Page, ids: string[], room = 0, check = expect) {
+  await check(async () => {
     await settle(page);
     const { x, y } = (await canvasOf(page).boundingBox())!;
     const spots = await spotsOf(page, ids.map((id) => placeOf(id)!));
@@ -249,28 +251,34 @@ test('the names from the same word light up in red, joined by arcs, all in view,
   await expect.poll(async () => (await redOf(await photo(page))).pixels.length, 'red pixels on the map').toBe(0);
 });
 
-test('all of the largest group are in view', { tag: '@phone' }, async ({ page }) => {
-  const [, ids] = families.reduce((one, other) => (other[1].length > one[1].length ? other : one));
-  const first = placed(ids)[0]!;
-  // All groups of its first name, because that is what the card shows.
-  const others = relativesOf(first);
-  const card = await open(page, first);
-  await viewOf(card, 'related').click();
-  await expect(listedIn(card)).toHaveCount(others.length);
-  await expectInView(page, [first, ...placed(others)]);
-});
+test('all of the largest group are in view, and a phone that is turned shows related names again', { tag: '@phone' }, async ({ page, context }) => {
+  test.slow();
+  // In a page of its own, and softly, so that a fault here does not hide those below.
+  await test.step('all of the largest group are in view', async () => {
+    const tab = await context.newPage();
+    const [, ids] = families.reduce((one, other) => (other[1].length > one[1].length ? other : one));
+    const first = placed(ids)[0]!;
+    // All groups of its first name, because that is what the card shows.
+    const others = relativesOf(first);
+    const card = await open(tab, first);
+    await viewOf(card, 'related').click();
+    await soft(listedIn(card)).toHaveCount(others.length);
+    await expectInView(tab, [first, ...placed(others)], 0, soft);
+    await tab.close();
+  });
 
-test('a phone that is turned shows the related names again', { tag: '@phone' }, async ({ page }) => {
-  const card = await open(page, montClapier);
-  await viewOf(card, 'related').click();
-  const all = [montClapier, ...placed(itsRelatives)];
-  await expectInView(page, all, 12);
-  for (const [width, height] of [[844, 390], [390, 844]] as const) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await canvasOf(page).boundingBox())!.width).toBe(width);
+  await test.step('a phone that is turned shows the related names again', async () => {
+    const card = await open(page, montClapier);
+    await viewOf(card, 'related').click();
+    const all = [montClapier, ...placed(itsRelatives)];
     await expectInView(page, all, 12);
-    await expect.poll(() => joinedTo(page, montClapier, all.slice(1))).toEqual(all.slice(1));
-  }
+    for (const [width, height] of [[844, 390], [390, 844]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await canvasOf(page).boundingBox())!.width).toBe(width);
+      await expectInView(page, all, 12);
+      await expect.poll(() => joinedTo(page, montClapier, all.slice(1))).toEqual(all.slice(1));
+    }
+  });
 });
 
 test('a press on a related name opens its card in the same view, and so do back and forward', async ({ page }) => {
@@ -301,49 +309,55 @@ test('a press on a related name opens its card in the same view, and so do back 
   }
 });
 
-test('a name alone has the nearest names of its theme, without arcs', async ({ page }) => {
-  // Where the seven stand well apart, so that their points do not touch.
-  const roomOf = (id: string) => {
-    const all = [id, ...nearestOfThemeOf(id)];
-    const ways = all.flatMap((one, at) => all.slice(0, at).map((other) => wayBetween(one, other)));
-    return Math.min(...ways) / Math.max(...ways);
-  };
-  const id = placed(alone)
-    .filter((each) => nearestOfThemeOf(each).length === 6)
-    .map((each) => ({ each, room: roomOf(each) }))
-    .reduce((one, other) => (other.room > one.room ? other : one)).each;
-  const nearest = nearestOfThemeOf(id);
-  const card = await open(page, id);
-  await viewOf(card, 'related').click();
+test('a related name without a position is listed without an arc, and a name alone has the nearest names of its theme', async ({ page, context }) => {
+  test.slow();
+  // In a page of its own, and softly, so that a fault here does not hide those below.
+  await test.step('a related name without a position is listed, and no arc leads to it', async () => {
+    const tab = await context.newPage();
+    const id = placed(mixedGroup)[0]!;
+    const others = relativesOf(id);
+    const card = await open(tab, id);
+    await viewOf(card, 'related').click();
+    await expectListed(card, others, soft);
+    await soft(listedIn(card).filter({ hasText: notOnMap })).toHaveCount(unplaced(others).length);
 
-  await expect(card.getByText(related.noneNearest, { exact: true })).toBeVisible();
-  await expectListed(card, nearest);
-  await expectInView(page, [id, ...nearest]);
-  expect(await expectNoArcs(page, [id, ...nearest]), 'names far enough away to tell').toBeGreaterThan(0);
-  const others = placed(names.id).filter((each) => each !== id && !nearest.includes(each));
-  const { width, height } = page.viewportSize()!;
-  const spots = await spotsOf(page, [...nearest, ...others].map((each) => placeOf(each)!));
-  const darkness = await darknessAt(await photo(page), spots);
-  const lit = Math.min(...darkness.slice(0, nearest.length));
-  expect(lit).toBeGreaterThan(120);
-  const faded = darkness.filter((_, at) => at >= nearest.length && spots[at]![0] > 0 && spots[at]![0] < width && spots[at]![1] > 0 && spots[at]![1] < height);
-  expect(median(faded) / lit, 'what the others have of that').toBeLessThan(0.7);
-});
+    const onMap = placed(others);
+    await expectInView(tab, [id, ...onMap], 0, soft);
+    await soft.poll(() => joinedTo(tab, id, onMap)).toEqual(onMap);
+    // The arcs stay between the names: none runs out of the picture.
+    const { pixels, width, height } = await redOf(await photo(tab));
+    soft(pixels.filter(([x, y]) => x < 2 || y < 2 || x > width - 3 || y > height - 3)).toEqual([]);
+    await tab.close();
+  });
 
-test('a related name without a position is listed, and no arc leads to it', async ({ page }) => {
-  const id = placed(mixedGroup)[0]!;
-  const others = relativesOf(id);
-  const card = await open(page, id);
-  await viewOf(card, 'related').click();
-  await expectListed(card, others);
-  await expect(listedIn(card).filter({ hasText: notOnMap })).toHaveCount(unplaced(others).length);
+  await test.step('a name alone has the nearest names of its theme, without arcs', async () => {
+    // Where the seven stand well apart, so that their points do not touch.
+    const roomOf = (id: string) => {
+      const all = [id, ...nearestOfThemeOf(id)];
+      const ways = all.flatMap((one, at) => all.slice(0, at).map((other) => wayBetween(one, other)));
+      return Math.min(...ways) / Math.max(...ways);
+    };
+    const id = placed(alone)
+      .filter((each) => nearestOfThemeOf(each).length === 6)
+      .map((each) => ({ each, room: roomOf(each) }))
+      .reduce((one, other) => (other.room > one.room ? other : one)).each;
+    const nearest = nearestOfThemeOf(id);
+    const card = await open(page, id);
+    await viewOf(card, 'related').click();
 
-  const onMap = placed(others);
-  await expectInView(page, [id, ...onMap]);
-  await expect.poll(() => joinedTo(page, id, onMap)).toEqual(onMap);
-  // The arcs stay between the names: none runs out of the picture.
-  const { pixels, width, height } = await redOf(await photo(page));
-  expect(pixels.filter(([x, y]) => x < 2 || y < 2 || x > width - 3 || y > height - 3)).toEqual([]);
+    await expect(card.getByText(related.noneNearest, { exact: true })).toBeVisible();
+    await expectListed(card, nearest);
+    await expectInView(page, [id, ...nearest]);
+    expect(await expectNoArcs(page, [id, ...nearest]), 'names far enough away to tell').toBeGreaterThan(0);
+    const others = placed(names.id).filter((each) => each !== id && !nearest.includes(each));
+    const { width, height } = page.viewportSize()!;
+    const spots = await spotsOf(page, [...nearest, ...others].map((each) => placeOf(each)!));
+    const darkness = await darknessAt(await photo(page), spots);
+    const lit = Math.min(...darkness.slice(0, nearest.length));
+    expect(lit).toBeGreaterThan(120);
+    const faded = darkness.filter((_, at) => at >= nearest.length && spots[at]![0] > 0 && spots[at]![0] < width && spots[at]![1] > 0 && spots[at]![1] < height);
+    expect(median(faded) / lit, 'what the others have of that').toBeLessThan(0.7);
+  });
 });
 
 test('when the related names do not load, the card does not call the name alone, and its button asks again', async ({ page }) => {

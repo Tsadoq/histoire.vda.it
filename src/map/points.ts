@@ -1,6 +1,6 @@
 import { groundOf, type Place, type Surface } from './surface';
 import { buildProgram } from './terrain';
-import { matrixOf, metre, type Lens, type View } from './view';
+import { matrixOf, type Lens, type View } from './view';
 
 /** The colour of the points while colours tell nothing. */
 export const grey = '#55555c';
@@ -13,6 +13,8 @@ export interface ShownName extends Place {
   approximate: boolean;
   /** As `#rrggbb`. */
   colour: string;
+  /** The known height in map units, in place of that of the ground. */
+  ownHeight?: number;
   /**
    * Only while the related names are open. The open name and those related to it are larger and show also where a
    * mountain stands before them; the others, with `false`, fade and are not written.
@@ -43,7 +45,8 @@ export function placeNames(names: readonly ShownName[], chosen: string | undefin
       const { at: ground, height } = groundOf(surface, name);
       const isChosen = name.id === chosen;
       const isInFront = isChosen || !!name.isRelated;
-      return { ...name, ground, height, isChosen, isInFront, isFaded: name.isRelated === false && !isChosen };
+      const isFaded = name.isRelated === false && !isChosen;
+      return { ...name, ground, height: name.ownHeight ?? height, isChosen, isInFront, isFaded };
     })
     .sort((a, b) => +b.isChosen - +a.isChosen || +b.isInFront - +a.isInFront);
 }
@@ -96,9 +99,6 @@ export function project(
   return isInside ? [right, down] : undefined;
 }
 
-/** Above the summit of Mont Blanc. */
-const highest = 4850 * metre;
-
 /** Whether no mountain hides a name from the camera. */
 export function isSeen({ x, y, height, isInFront }: PlacedName, { eye, free }: Sight, surface: Surface): boolean {
   if (isInFront) return true;
@@ -108,7 +108,7 @@ export function isSeen({ x, y, height, isInFront }: PlacedName, { eye, free }: S
   for (let way = free; way < whole; way += 1 + 0.03 * (way - free)) {
     const share = way / whole;
     const line = height + up * share;
-    if (line > highest) return true;
+    if (line > surface.highest) return true;
     if (surface.height(x + east * share, y + south * share) > line) return false;
   }
   return true;

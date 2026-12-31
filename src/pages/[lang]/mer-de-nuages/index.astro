@@ -1,0 +1,32 @@
+---
+import App from '../../../clouds/App';
+import { tops } from '../../../clouds/state';
+import { getStaticPaths } from '../../../languages';
+import Page from '../../../layouts/Page.astro';
+import { texts } from '../../../texts';
+import '../../../styles/transition.css';
+
+export { getStaticPaths };
+
+const { lang } = Astro.params;
+const { clouds } = texts[lang];
+/** Before the first paint, or a link with another cloud top would show the clouds of the still picture for a moment. */
+const compare = `document.documentElement.classList.toggle('other-clouds', !['', '#${tops.opening}'].includes(location.hash));`;
+
+/** In the head, because the program of the page can start before the change of page does, or after it. */
+function waitForChange() {
+  window.changed = new Promise<void>((resolve) => {
+    // A browser that changes no pages tells nothing, and a page that opens out of sight hears nothing until it shows.
+    if (!('onpagereveal' in window) || document.hidden) return resolve();
+    addEventListener('pagereveal', ({ viewTransition }) => (viewTransition ? viewTransition.finished.then(resolve, resolve) : resolve()), { once: true });
+  });
+}
+---
+
+<Page lang={lang} title={clouds.title} fullScreen>
+  <script slot="head" is:inline set:html={`${compare}(${waitForChange})();`} />
+  {/* The valley changes into the one on the new page only if that is there when the page is first painted. */}
+  <link slot="head" rel="expect" href="#still" blocking="render" />
+  <App language={lang} texts={clouds} client:load />
+  <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+</Page>

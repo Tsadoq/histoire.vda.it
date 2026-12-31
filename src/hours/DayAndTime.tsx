@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { goToPeak, useNow, type HoursState } from './state';
 import { clockText, dayOf, inSentence, isExact, isInLine, isLit, momentOf, readDay, sunAt, sunText } from './sun';
 import type { PartProps } from './types';
+import '../styles/slider.css';
 import './DayAndTime.css';
 
 const minuteLength = 60_000;

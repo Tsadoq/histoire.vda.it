@@ -84,8 +84,11 @@ export async function paintGround(page: Page, grey: '#fff' | '#000', river: '#ff
   });
 }
 
-/** Starts the map of `src/map/` alone in an empty page as large as the window, without a name on it. */
-export async function openMapAlone(page: Page) {
+/**
+ * Opens an empty page as large as the window, with a canvas and a layer for names, in which a test can start a map: it
+ * imports the files of `src/` from `/modules/`, without their ending.
+ */
+export async function openForMap(page: Page) {
   await withoutTransitions(page);
   await followFrames(page);
   // The browser gets the modules one by one, without their types; a picture comes as Astro's build hands it over.
@@ -108,13 +111,18 @@ export async function openMapAlone(page: Page) {
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <title>Map</title>
           <link rel="stylesheet" href="/modules/styles/base.css">
-          <link rel="stylesheet" href="/modules/names/App.css">
+          <link rel="stylesheet" href="/modules/map/map.css">
           <style>:root { --font-geologica: sans-serif } main { height: 100vh; contain: strict }</style>
           <main><canvas class="map drawn"></canvas><div class="map-labels"></div></main>
         </html>`,
     }),
   );
   await page.goto('/map-alone');
+}
+
+/** Starts the map of the names alone in such a page, without a name on it. */
+export async function openMapAlone(page: Page) {
+  await openForMap(page);
   await page.evaluate(async (module) => {
     const { kept } = window as unknown as KeptWindow;
     const { startMap: start } = (await import(module)) as { startMap: typeof startMap };

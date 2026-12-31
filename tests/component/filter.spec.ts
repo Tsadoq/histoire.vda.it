@@ -101,48 +101,54 @@ test('the row has some themes and every chosen value, which it can remove', { ta
   await expect(page.locator('body')).not.toBeFocused();
 });
 
-test('one button beside the number and one in the panel show all names again', async ({ page }) => {
-  const chosen = { themes: ['animal', 'plant'], kinds: ['mountain'], languages: ['latin'] };
-  const all = counted('it', filter.count, (await namesOf(page)).kind.length);
-  for (const inPanel of [false, true]) {
-    await (inPanel ? openPanel : open)(page, chosen);
-    await expect(line(page)).not.toHaveText(all);
-    const part = inPanel ? panel(page) : main(page);
-    await part.getByRole('button', { name: filter.showAll, exact: true }).press('Enter');
+test('a button beside the number and one in the panel show all names again, and Escape and three buttons close the panel', async ({ page, context }) => {
+  test.slow();
+  // In a page of its own, and softly, so that a fault here does not hide those below.
+  await test.step('one button beside the number and one in the panel show all names again', async () => {
+    const tab = await context.newPage();
+    const chosen = { themes: ['animal', 'plant'], kinds: ['mountain'], languages: ['latin'] };
+    const all = counted('it', filter.count, (await namesOf(tab)).kind.length);
+    for (const inPanel of [false, true]) {
+      await (inPanel ? openPanel : open)(tab, chosen);
+      await expect.soft(line(tab)).not.toHaveText(all);
+      const part = inPanel ? panel(tab) : main(tab);
+      await part.getByRole('button', { name: filter.showAll, exact: true }).press('Enter');
 
-    await expect(main(page).locator('button[aria-pressed=true]')).toHaveCount(0);
-    await expect(line(page)).toHaveText(all);
-    await expect(page.locator('body')).not.toBeFocused();
-  }
-});
-
-test('Escape, unless something else has used it, and three buttons close the panel and return the focus', async ({ page }) => {
-  await open(page);
-  const shows = counted('it', filter.show, (await namesOf(page)).kind.length);
-  for (const [way, close] of [
-    ['Escape', () => page.keyboard.press('Escape')],
-    ['the button that opened it', () => opener(page).click()],
-    ['its cross', () => panel(page).getByRole('button', { name: it.names.close, exact: true }).click()],
-    ['the button with the number of names', () => panel(page).getByRole('button', { name: shows, exact: true }).click()],
-  ] as const) {
-    await opener(page).press('Enter');
-    await expect(panel(page)).toBeVisible();
-    await expect(opener(page)).toHaveAttribute('aria-expanded', 'true');
-    // The next Tab then leads to the values, not through the rest of the row.
-    await expect.poll(() => panel(page).evaluate((element) => element.contains(document.activeElement))).toBe(true);
-
-    await close();
-    await expect(panel(page), way).toBeHidden();
-    await expect(opener(page), way).toBeFocused();
-    await expect(opener(page), way).toHaveAttribute('aria-expanded', 'false');
-  }
-
-  await opener(page).press('Enter');
-  await panel(page).evaluate((element) => {
-    element.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+      await expect.soft(main(tab).locator('button[aria-pressed=true]')).toHaveCount(0);
+      await expect.soft(line(tab)).toHaveText(all);
+      await expect.soft(tab.locator('body')).not.toBeFocused();
+    }
+    await tab.close();
   });
-  await page.keyboard.press('Escape');
-  await expect(panel(page), 'something else has used Escape').toBeVisible();
+
+  await test.step('Escape, unless something else has used it, and three buttons close the panel and return the focus', async () => {
+    await open(page);
+    const shows = counted('it', filter.show, (await namesOf(page)).kind.length);
+    for (const [way, close] of [
+      ['Escape', () => page.keyboard.press('Escape')],
+      ['the button that opened it', () => opener(page).click()],
+      ['its cross', () => panel(page).getByRole('button', { name: it.names.close, exact: true }).click()],
+      ['the button with the number of names', () => panel(page).getByRole('button', { name: shows, exact: true }).click()],
+    ] as const) {
+      await opener(page).press('Enter');
+      await expect(panel(page)).toBeVisible();
+      await expect(opener(page)).toHaveAttribute('aria-expanded', 'true');
+      // The next Tab then leads to the values, not through the rest of the row.
+      await expect.poll(() => panel(page).evaluate((element) => element.contains(document.activeElement))).toBe(true);
+
+      await close();
+      await expect(panel(page), way).toBeHidden();
+      await expect(opener(page), way).toBeFocused();
+      await expect(opener(page), way).toHaveAttribute('aria-expanded', 'false');
+    }
+
+    await opener(page).press('Enter');
+    await panel(page).evaluate((element) => {
+      element.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    });
+    await page.keyboard.press('Escape');
+    await expect(panel(page), 'something else has used Escape').toBeVisible();
+  });
 });
 
 test('the open panel leaves room for the map', { tag: '@phone' }, async ({ page }) => {

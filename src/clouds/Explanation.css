@@ -1,0 +1,38 @@
+/* The text opens above the button, which stays where it was pressed and comes first for a screen reader. */
+.explanation {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+}
+
+.explanation-open {
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  text-align: left;
+}
+
+.explanation-box {
+  display: flex;
+  align-self: stretch;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+/* Scrolls by itself, so that what is above it stays on the screen. A low screen gives it less. */
+.explanation p {
+  flex: 1;
+  max-height: clamp(6rem, 100svh - 29rem, 30svh);
+  margin: 0;
+  padding: 6px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  font-size: 0.9375rem;
+  outline-offset: -3px;
+}

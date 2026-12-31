@@ -24,7 +24,7 @@ The site has four levels of tests:
 
 `npm test` fails when one of the two suites has more tests than that: a new test takes the place of one that matters less. Each of them runs once, on a desktop screen in Chromium or, with the tag `@phone`, on a phone screen in WebKit. `npm run test:component:swapped` changes the two browsers over, as every night, so a component test has to pass in both. More options for Playwright go after `--`, such as `npm run test:component -- -g credits` for the tests with that word in their name.
 
-`npm run test:e2e` also fails when the home page, the names page or the page on the hours downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
+`npm run test:e2e` also fails when the home page, the names page, the page on the hours or the page on the sea of clouds downloads too much as it opens, and lists its files by size: make the largest smaller, or load it only when the visitor needs it.
 
 ## What runs when
 
@@ -51,17 +51,19 @@ No key is stored for this. The script shows Claude a token in which GitHub state
 
 A branch that is not merged cannot spend money on Claude, because the sign-in accepts only `main`. The code on `main` can, up to the limit of the workspace, and so can the code of every npm package that the job `look` installs, because GitHub gives the right to sign in to a whole job, not to one step.
 
-A look at every page sends 99 pictures and costs about 40 cents. When it finds faults, the second look costs again, so a run can reach about 1 dollar. These prices are calculated, not measured.
+A look at every page sends 105 pictures and costs about 42 cents. When it finds faults, the second look costs again, so a run can reach about 1 dollar. These prices are calculated, not measured.
 
 - Red: two looks found the same kind of fault in the same picture, or a page did not open. The message names the page, and the version before comes back. Correct the fault; if there is none, use "Re-run all jobs".
 - A notice: only one look found the fault. The version stays online; open the page and see for yourself.
 - A warning: the look did not take place or did not finish, for example because the sign-in failed, the monthly limit is spent or the service failed. The version stays online, and the message says why.
 
-When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel or the flight to the page on the hours, is not in the pictures until the script opens it. Nor does it scroll inside a page that fills the screen: the last line of the page on the hours is in no picture. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
+When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel, the note of a place or the text on how a sea of clouds forms, or the flight to the page on the hours, is not in the pictures until the script opens it. Nor does it scroll inside a page that fills the screen: the last line of the page on the hours is in no picture. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
 
-## The still picture of the map
+## The still pictures of the maps
 
-The names page shows a still picture until its 3D map is drawn. It is a photo of the map's own first frame without the names, so that nothing jumps when the map takes its place. After a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`), take it again and commit the four files `src/pictures/map-*`:
+The names page and the page on the sea of clouds show a still picture until their 3D map is drawn. It is a photo of the map's own first frame without the names, so that nothing jumps when the map takes its place.
+
+Take the pictures again after a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`). Those of the sea of clouds also need it after a change to its clouds or opening views (`src/clouds/`), to the raised heights (`data/clouds.py`) or to `src/pictures/clouds-high-1700.avif`: they are cut to have as much room around the valley as this picture of the home page. Commit the four files `src/pictures/map-*` and the seven `src/pictures/clouds-map*`:
 
 ```sh
 npx playwright install chromium   # once
@@ -69,7 +71,7 @@ npm run data                      # when public/data/ is missing or old
 npm run still
 ```
 
-If the empty part at the top of the picture has changed, correct `--empty` in `src/names/App.css`.
+If the empty part at the top of the picture of the names page has changed, correct `--empty` in `src/map/map.css`.
 
 ## The page on the hours
 
@@ -85,6 +87,20 @@ If the empty part at the top of the picture has changed, correct `--empty` in `s
 All but `public/data/` are in git. `uv run pytest pictures` draws the skylines again and compares them with the committed ones, and their horizons with `pictures/accepted/`.
 
 From the home page the view flies from the model of the valley down to Aosta. Only this way loads the files of the flight. There is no flight with reduced motion or without WebGL2, or when it cannot start within 2.5 seconds; a tap, a key or a new width of the window ends it.
+
+## The page on the sea of clouds
+
+`/it/mer-de-nuages/`, with the same path in `fr` and `en`, shows the model of the valley in a sea of clouds, and which peaks, towns and villages are above it. A slider sets the cloud top from 300 to 4,800 m; the page opens at 1,500 m, and `#2700` at the end of the address opens it at 2,700 m. The browser draws the clouds (`src/clouds/clouds.ts`).
+
+| Files | Made by |
+| --- | --- |
+| `public/data/above.json`: the peaks, towns and villages, and the share of land above each cloud top | `npm run data`, from the dataset and the terrain (`data/clouds.py`) |
+| `public/data/raised-heights.bin`: the ground of the model, raised or lowered at these places to their known height | the same, which prints the places that stay off their height |
+| `src/pictures/clouds-map*`: the still pictures of the map | `npm run still`, see [above](#the-still-pictures-of-the-maps) |
+
+All but `public/data/` are in git. [`docs/clouds-sources.md`](docs/clouds-sources.md) names the sources of the data and of the text on how a sea of clouds forms.
+
+From the home page the valley in the clouds grows into the model of this page: the browser moves the picture of the one onto the still picture of the other. It does not with reduced motion, or where the browser cannot do this.
 
 ## Put it online
 
@@ -137,6 +153,7 @@ The licence does not cover these files, which keep their own:
 | --- | --- |
 | `public/data/names.json`, `public/data/explanations/`, `public/data/families.json`, `data/tests/accepted-positions.json`, `data/tests/accepted-families.json`: place names, their positions, heights and explanations, and groups of names that come from the same word | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | `public/data/hours/`: an extract of the dataset for the page on the hours, with the peaks on the skylines and their horizons | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); the angles and horizons come from the terrain ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) |
+| `public/data/above.json`, `public/data/raised-heights.bin`: for Mare di nubi, the peaks, towns and villages with their positions and heights, the share of land above each cloud top, and ground heights raised or lowered at these places | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/); the heights and the shares of land come from the terrain ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) |
 | `src/hours/stars.json`: positions and magnitudes of stars | [CC BY-SA 4.0](src/hours/stars.LICENSE.md) |
 | `src/flight/ground.bin`, `src/flight/light.avif`, `src/flight/meta.json`: ground heights, the light on them and where the eye stands, for the flight from the home page | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `public/data/heights.bin`, `tests/component/heights.png`: ground heights | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |

@@ -189,6 +189,9 @@ const sameOnHours = [
   'hours.view.underName',
 ];
 
+/** A height in metres is written alike in every language. */
+const sameOnClouds = ['clouds.cloudTop.height', 'clouds.note.height'];
+
 // The last list of each row: the texts that are rightly the same in both languages.
 test.each([
   [
@@ -196,6 +199,7 @@ test.each([
     'it',
     [
       ...sameOnHours,
+      ...sameOnClouds,
       'hours.view.compass.northEast',
       'hours.view.compass.east',
       'hours.view.compass.southEast',
@@ -204,12 +208,13 @@ test.each([
       'hours.peaksInSentence.vda-00174',
     ],
   ],
-  ['en', 'it', [...sameOnHours, 'home.drawing.aosta', 'home.drawing.granParadiso', 'hours.places.names.aosta']],
+  ['en', 'it', [...sameOnHours, ...sameOnClouds, 'home.drawing.aosta', 'home.drawing.granParadiso', 'hours.places.names.aosta']],
   [
     'en',
     'fr',
     [
       ...sameOnHours,
+      ...sameOnClouds,
       'home.scenes',
       'home.drawing.montBlanc',
       'names.card.source',
@@ -225,6 +230,60 @@ test.each([
 
   const equal = allTexts(read(language)).filter(([path, text]) => others.get(path) === text);
   expect(equal.map(([path]) => path).sort()).toEqual(shared.sort());
+});
+
+/** What the page of the sea of clouds calls things in each language, and what it never says. */
+const cloudWords = {
+  it: {
+    cloudTop: /limite superiore delle nuvole/i,
+    above: /sopra le nuvole/i,
+    towns: /paesi e villaggi/i,
+    aTown: /paese.*villaggio/i,
+    oneTown: '{count} paese o villaggio',
+    onePeak: '{count} cima',
+    avoided: /(quota|altezza|livello) (delle (nuvole|nubi))|\bal sole\b|centr[oi] abitat[oi]/i,
+  },
+  fr: {
+    cloudTop: /limite supérieure des nuages/i,
+    above: /au-dessus des nuages/i,
+    towns: /villes et villages/i,
+    aTown: /ville.*village/i,
+    oneTown: '{count} ville ou village',
+    onePeak: '{count} sommet',
+    avoided: /(altitude|hauteur|niveau) des nuages|\bau soleil\b|ensoleill|agglomération|centres? habités?/i,
+  },
+  en: {
+    cloudTop: /cloud top/i,
+    above: /above the clouds/i,
+    towns: /towns and villages/i,
+    aTown: /town.*village/i,
+    oneTown: '{count} town or village',
+    onePeak: '{count} peak',
+    avoided: /cloud (height|level)|(height|level|altitude) of the clouds|\bin the sun(shine)?\b|\bsunny\b|\bsunlit\b|\bsettlements?\b/i,
+  },
+};
+
+test.each(Object.entries(cloudWords))('the page of the sea of clouds and its scene use the agreed words in %s', (language, words) => {
+  const { clouds, home, credits } = read(language);
+  const scene = home.pages.seaOfClouds;
+
+  expect(clouds.cloudTop.label).toMatch(words.cloudTop);
+  expect(scene.text).toMatch(words.cloudTop);
+  expect(clouds.cloudTop.sentence).toMatch(words.above);
+  expect(clouds.cloudTop.towns.other).toMatch(words.towns);
+  expect(clouds.cloudTop.towns.none).toMatch(words.aTown);
+  expect(clouds.cloudTop.towns.one).toBe(words.oneTown);
+  expect(clouds.cloudTop.peaks.one).toBe(words.onePeak);
+  // The licence of the place names, which the files of this page fall under.
+  expect(credits.aboveFile).toContain('ODbL');
+  const found = [...allTexts(clouds, 'clouds'), ...allTexts(scene, 'home.pages.seaOfClouds')].filter(([, text]) =>
+    words.avoided.test(text),
+  );
+  expect(found).toEqual([]);
+});
+
+test.each(languages)('no text in %s is still marked as to be translated', (language) => {
+  expect(allTexts(read(language)).filter(([, text]) => /\[(it|fr|en)\]/i.test(text))).toEqual([]);
 });
 
 /** The words for AI and for a translation by a machine, in the three languages. */

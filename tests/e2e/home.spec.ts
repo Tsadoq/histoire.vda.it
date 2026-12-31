@@ -289,39 +289,46 @@ async function placesOf(page: Page) {
   return { distance, places: scenes.map((_, index) => Math.max(0, stays.time.middle + (index - 1) * distance)) };
 }
 
-test('a screen reader finds the buttons of all pages from wherever the visitor has scrolled to', async ({ page }) => {
-  await open(page);
-  await watch(page, [await endOfScenes(page)]);
-  const main = page.getByRole('main');
-  const { names, time, ...unbuilt } = it.home.pages;
-  for (const { title, button } of [names, time]) {
-    await expect(main.getByRole('link', { name: button, exact: true }), title).toHaveCount(1);
-  }
-  for (const { title, button } of Object.values(unbuilt)) {
-    await expect(main.getByRole('button', { name: `${title} ${button}` }), title).toHaveCount(1);
-  }
-});
+test('a screen reader finds the buttons of all pages wherever the visitor has scrolled to, and each dot and its address lead to their page', async ({ page, context }) => {
+  test.slow();
+  // In a page of its own, and softly, so that a fault here does not hide those below.
+  await test.step('a screen reader finds the buttons of all pages from wherever the visitor has scrolled to', async () => {
+    const tab = await context.newPage();
+    await open(tab);
+    await watch(tab, [await endOfScenes(tab)]);
+    const main = tab.getByRole('main');
+    const { names, time, seaOfClouds, ...unbuilt } = it.home.pages;
+    for (const { title, button } of [names, time, seaOfClouds]) {
+      // Two of them have the same words.
+      await expect.soft(main.locator('.scene').filter({ hasText: title }).getByRole('link', { name: button, exact: true }), title).toHaveCount(1);
+    }
+    for (const { title, button } of Object.values(unbuilt)) {
+      await expect.soft(main.getByRole('button', { name: `${title} ${button}` }), title).toHaveCount(1);
+    }
+    await tab.close();
+  });
 
-test('each dot leads to its page, and so does its address', async ({ page }) => {
-  await open(page);
-  const { distance, places } = await placesOf(page);
-  await watch(page, [0]);
-  const dots = dotsOf(page).getByRole('link');
-  await expect(dots).toHaveCount(scenes.length);
+  await test.step('each dot leads to its page, and so does its address', async () => {
+    await open(page);
+    const { distance, places } = await placesOf(page);
+    await watch(page, [0]);
+    const dots = dotsOf(page).getByRole('link');
+    await expect(dots).toHaveCount(scenes.length);
 
-  const expectPlace = async (scene: Scene) => {
-    await settle(page);
-    const y = await expectScene(page, scene);
-    expect(Math.abs(y - places[scenes.indexOf(scene)]!) / distance, `${scene} is at its place`).toBeLessThan(0.1);
-  };
-  for (const scene of ['legends', 'names', 'castles', 'time', 'seaOfClouds', 'road', 'blankMap', 'fourThousanders'] as const) {
-    await dots.nth(scenes.indexOf(scene)).click();
-    await expectPlace(scene);
-  }
+    const expectPlace = async (scene: Scene) => {
+      await settle(page);
+      const y = await expectScene(page, scene);
+      expect(Math.abs(y - places[scenes.indexOf(scene)]!) / distance, `${scene} is at its place`).toBeLessThan(0.1);
+    };
+    for (const scene of ['legends', 'names', 'castles', 'time', 'seaOfClouds', 'road', 'blankMap', 'fourThousanders'] as const) {
+      await dots.nth(scenes.indexOf(scene)).click();
+      await expectPlace(scene);
+    }
 
-  // As a visitor who kept the address or got it from somebody.
-  const address = await dots.nth(scenes.indexOf('legends')).evaluate((dot: HTMLAnchorElement) => dot.href);
-  await page.goto('about:blank');
-  await page.goto(address);
-  await expectPlace('legends');
+    // As a visitor who kept the address or got it from somebody.
+    const address = await dots.nth(scenes.indexOf('legends')).evaluate((dot: HTMLAnchorElement) => dot.href);
+    await page.goto('about:blank');
+    await page.goto(address);
+    await expectPlace('legends');
+  });
 });

@@ -1,6 +1,7 @@
-import { useLayoutEffect, useState } from 'preact/hooks';
 import { dayOf, readDay } from './sun';
 import type { Place } from './types';
+
+export { useNow } from '../useNow';
 
 export interface State {
   place: Place;
@@ -42,19 +43,6 @@ export function openState(first: State) {
       return () => listeners.delete(listener);
     },
   };
-}
-
-/** Gives a component the state, and draws it again after each change. */
-export function useNow(state: HoursState): State;
-export function useNow(state?: HoursState): State | undefined;
-export function useNow(state?: HoursState) {
-  const [, draw] = useState(state?.get());
-  useLayoutEffect(() => {
-    // It may have changed since the component was drawn.
-    draw(state?.get());
-    return state?.subscribe(draw);
-  }, [state]);
-  return state?.get();
 }
 
 /** Puts the sun over an hour peak on the chosen day and opens its note, without a bar. */

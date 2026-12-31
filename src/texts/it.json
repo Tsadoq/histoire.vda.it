@@ -33,7 +33,7 @@
       },
       "seaOfClouds": {
         "title": "Mare di nubi",
-        "text": "Cambia la quota delle nuvole e vedi cosa resta sopra.",
+        "text": "Sposta il limite superiore delle nuvole e vedi cosa resta sopra.",
         "button": "Prova"
       },
       "legends": {
@@ -487,6 +487,45 @@
     "name": "Lingua non nota",
     "inSentence": "viene da una lingua non nota"
   },
+  "clouds": {
+    "title": "Mare di nubi",
+    "failed": "I luoghi non si sono caricati. Controlla la connessione.",
+    "map": {
+      "label": "Mappa in rilievo della Valle d’Aosta sotto un mare di nubi. Frecce per spostarsi, Maiusc con le frecce per ruotare e inclinare, più e meno per ingrandire. I nomi scritti sopra le nuvole sono pulsanti.",
+      "closer": "Ingrandisci",
+      "farther": "Riduci",
+      "wholeValley": "Vedi tutta la valle",
+      "failed": "La mappa non si è caricata. Controlla la connessione.",
+      "notAvailable": "Questo browser non può mostrare la mappa in 3D. Il cursore e i numeri funzionano comunque."
+    },
+    "cloudTop": {
+      "label": "Limite superiore delle nuvole",
+      "height": "{height} m",
+      "sentence": "Sopra le nuvole: {land}% del territorio, {peaks}, {towns}.",
+      "peaks": {
+        "none": "nessuna cima",
+        "one": "{count} cima",
+        "other": "{count} cime"
+      },
+      "towns": {
+        "none": "nessun paese o villaggio",
+        "one": "{count} paese o villaggio",
+        "other": "{count} paesi e villaggi"
+      },
+      "pause": "Ferma le nuvole",
+      "move": "Muovi le nuvole"
+    },
+    "note": {
+      "height": "{height} m",
+      "card": "La scheda in Nomi e origini",
+      "close": "Chiudi"
+    },
+    "explanation": {
+      "button": "Come si forma un mare di nubi",
+      "text": "Un mare di nubi è una distesa di nuvole basse, chiamate strati, che si può formare nelle valli, soprattutto d’inverno con l’alta pressione. L’aria fredda, più densa e pesante, scende sul fondovalle. È l’inversione termica: freddo sotto e caldo sopra, al contrario del solito. L’aria calda chiude la valle come il coperchio di una pentola: sotto, l’aria fresca e umida forma nuvole basse o nebbia. Spesso il sole invernale non riesce a sciogliere le nuvole, che possono durare giorni. In natura sono di solito ondulate in alto; qui sono piatte.",
+      "close": "Chiudi"
+    }
+  },
   "noPoint": {
     "not_found": "Questo luogo non è stato trovato su nessuna carta.",
     "several_places": "Questo nome appartiene a più luoghi, quindi non ha nessun punto sulla mappa.",
@@ -500,12 +539,13 @@
     "termsOfUse": "Condizioni d’uso",
     "modified": "Dati modificati",
     "namesFile": "La mappa usa una versione ridotta di questi dati, nella quale sono state aggiunte le quote e sono stati raggruppati i nomi che derivano dalla stessa parola. I file di questa versione (per esempio {file}) e quelli della pagina «L’ora sulle montagne», estratti dai dati originali, hanno anch’essi licenza ODbL.",
+    "aboveFile": "I file di «Mare di nubi» (per esempio {file}) hanno anch’essi licenza ODbL.",
     "corrections": "Per segnalare un errore, scrivi a {email}.",
     "uses": {
-      "placeNames": "Nomi, spiegazioni e posizioni dei luoghi; per «L’ora sulle montagne», nomi e posizioni delle cime sui profili, posizioni dei cinque luoghi e dati per le note sulle cime",
+      "placeNames": "Nomi, spiegazioni e posizioni dei luoghi; per «L’ora sulle montagne», nomi e posizioni delle cime sui profili, posizioni dei cinque luoghi e dati per le note sulle cime; per «Mare di nubi», nomi e posizioni di cime, paesi e villaggi",
       "openStreetMap": "Posizioni dei luoghi e dei castelli",
       "igmSintesi": "Posizioni dei luoghi",
-      "terrain": "Rilievo della pagina iniziale e della mappa; per «L’ora sulle montagne», profili delle montagne, angoli e altitudini delle cime, terreno e luce del volo d’apertura",
+      "terrain": "Rilievo della pagina iniziale e della mappa; per «L’ora sulle montagne», profili delle montagne, angoli e altitudini delle cime, terreno e luce del volo d’apertura; per «Mare di nubi», terreno della mappa 3D, altitudini dei luoghi e parte di territorio sopra le nuvole",
       "regionOpenData": "Nomi di luoghi, corsi d’acqua, laghi, ghiacciai e pascoli",
       "igmToponyms": "Nomi e posizioni",
       "geoNames": "Nomi e posizioni",
@@ -521,7 +561,7 @@
       "devilsBridge": "Comune della leggenda «Il ponte del diavolo» nella pagina iniziale"
     },
     "changes": {
-      "terrain": "Altitudini ridotte a una griglia a maglie più larghe, rilievo esagerato; fiume, valli, strada romana, linee di vista, profili, angoli e luci calcolati",
+      "terrain": "Altitudini ridotte a una griglia a maglie più larghe, rilievo esagerato; fiume, valli, strada romana, linee di vista, profili, angoli e luci calcolati; per «Mare di nubi», terreno alzato o abbassato nei luoghi fino alla loro altitudine e parte di territorio calcolata sopra ogni limite superiore delle nuvole",
       "placeData": "Dati abbinati ai nomi; punti scelti ed estensioni calcolate dove possibile",
       "summits": "Quattro cime scelte; posizioni convertite nelle unità della mappa",
       "stars": "Stelle filtrate fino alla magnitudine 4,6 e a declinazione sopra -46 gradi; componenti unite, posizioni arrotondate a 0,1 gradi e altre colonne rimosse"

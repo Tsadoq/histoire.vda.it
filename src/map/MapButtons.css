@@ -1,0 +1,13 @@
+.map-buttons {
+  display: flex;
+  border-radius: 14px;
+}
+
+.map-buttons button {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  outline-offset: -3px;
+}

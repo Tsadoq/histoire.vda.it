@@ -1,0 +1,87 @@
+.cloud-top {
+  margin-top: 8px;
+}
+
+.cloud-top-caption {
+  display: block;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+
+/* With large letters the button goes under the height. */
+.cloud-top-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cloud-top-head b {
+  /* The room of the widest height, so that the button does not move with the number. */
+  min-width: 3.8em;
+  font-weight: 600;
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+
+.cloud-top button {
+  min-height: 44px;
+  padding: 0 16px;
+  /* Forced colours paint it, and without it they leave no edge. */
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background: #e3e3e8;
+  font-weight: 500;
+  font-size: 0.9375rem;
+}
+
+@media (hover: hover) {
+  .cloud-top button:hover {
+    color: var(--accent);
+  }
+}
+
+.cloud-top.slider input {
+  /* Room for the focus ring. */
+  margin: 3px 0;
+  border-radius: 12px;
+  outline-offset: 0;
+  --track: #c6c6cd;
+}
+
+.cloud-top input[data-pressed] {
+  outline: none;
+}
+
+/* Keeps its two lines while the places load, so that the panel does not jump. */
+.cloud-top .cloud-top-sentence {
+  min-height: 2.7em;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+@media (max-width: 860px) {
+  .cloud-top {
+    margin-top: 4px;
+  }
+
+  .cloud-top .cloud-top-sentence {
+    font-size: 0.875rem;
+  }
+}
+
+/* The narrowest phones: the longest button stays beside the height. */
+@media (max-width: 360px) {
+  .cloud-top-head b {
+    font-size: 1.625rem;
+  }
+
+  .cloud-top button {
+    padding: 0 12px;
+    font-size: 0.875rem;
+  }
+}

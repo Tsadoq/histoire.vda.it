@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createCamera, farthestForAll, type Goal } from '../../src/map/camera';
-import { buildGround } from '../../src/map/ground';
+import { buildGround, mapSize } from '../../src/map/ground';
+import { readHeights } from '../../src/map/heights';
 import { createSurface } from '../../src/map/surface';
-import { matrixOf, metre, starts, type View } from '../../src/map/view';
+import { matrixOf, metre, startLens, starts, type View } from '../../src/map/view';
 import { onScreen } from './on-screen';
 
 /** A plain at 500 m with a mountain ridge, 3,000 m high, that crosses it aslant. */
@@ -139,6 +141,18 @@ test('a moved view keeps its place on the other screen, and shows as much of the
   for (const part of ['x', 'y', 'azimuth', 'pitch', 'distance'] as const) expect(moved[part], part).toBeCloseTo(expected[part]);
   // The whole valley is now the one of this screen.
   flyHome();
+  expect(view()).toEqual(starts.small.view);
+});
+
+test('a flight home during which the screen changes ends in the start view of the other screen', () => {
+  const { crossTo, flyHome, view } = open({ x: 300, y: 250, distance: starts.wide.view.distance / 4 });
+  motion = 'no-preference';
+  flyHome();
+  now += 300;
+  expect(view().x).not.toBe(starts.wide.view.x);
+  crossTo('small');
+  view();
+  now += 2000;
   expect(view()).toEqual(starts.small.view);
 });
 
@@ -538,4 +552,151 @@ test('a view beyond the limit of the hand shows as much on the other screen', ()
     crossTo(wanted);
     expect(view().distance).toBeCloseTo(1.6 * starts[wanted].view.distance);
   }
+});
+
+const valleyFile = readFileSync(new URL('../../public/data/heights.bin', import.meta.url));
+const valleyHeights = await readHeights(new Response(valleyFile));
+const valley = createSurface(valleyHeights, buildGround(valleyHeights, 1).walls);
+
+const screens = {
+  wide: { size: { width: 1440, height: 900 }, start: starts.wide },
+  upright: { size: { width: 390, height: 780 }, start: starts.small },
+};
+
+/** A map of the real valley, with clouds whose top `cloudTop` gives in metres. */
+function openValley(screen: keyof typeof screens, cloudTop?: () => number | undefined) {
+  const { size, start } = screens[screen];
+  const lens = startLens(start.picture, size.width, size.height);
+  const camera = createCamera({
+    surface: valley,
+    cloudTop:
+      cloudTop &&
+      (() => {
+        const top = cloudTop();
+        return top === undefined ? undefined : top * metre;
+      }),
+    home: () => start.view,
+    lens: () => lens,
+    size: () => size,
+    changed: () => {},
+  });
+  return {
+    ...camera,
+    view: () => camera.viewAt(now),
+    matrixOf: (view: View) => matrixOf(view, lens, size.width, size.height),
+  };
+}
+
+type Triple = [number, number, number];
+
+const cross = ([a, b, c]: Triple, [d, e, f]: Triple): Triple => [b * f - c * e, c * d - a * f, a * e - b * d];
+
+/** The heights of the four points that the matrix puts into the corners of the canvas, at the nearest depth it shows. */
+function nearCornerHeights(matrix: Float32Array) {
+  const row = (at: number) => [0, 1, 2, 3].map((column) => matrix[column * 4 + at]!);
+  const [across, up, depth, away] = [row(0), row(1), row(2), row(3)];
+  return [-1, 1].flatMap((right) =>
+    [-1, 1].map((top) => {
+      // A corner lies on three planes, each with `a * x + b * height + c * y + d = 0`.
+      const planes = [
+        across.map((value, i) => value - right * away[i]!),
+        up.map((value, i) => value - top * away[i]!),
+        depth.map((value, i) => value + away[i]!),
+      ];
+      const [first, second, third] = planes.map(([a, b, c]) => [a, b, c] as Triple) as [Triple, Triple, Triple];
+      const minors = [cross(second, third), cross(third, first), cross(first, second)];
+      const determinant = first.reduce((sum, value, i) => sum + value * minors[0]![i]!, 0);
+      return -planes.reduce((sum, plane, i) => sum + plane[3]! * minors[i]![1], 0) / determinant;
+    }),
+  );
+}
+
+/** Aosta, and places all over the valley. */
+const places = [{ x: 456.1, y: 310.8 }];
+for (let x = 30; x < mapSize.width; x += 110) {
+  for (let y = 30; y < mapSize.height; y += 110) if (valley.height(x, y)) places.push({ x, y });
+}
+
+/** How high the eye and the lowest near corner get at their lowest, over all places, turns, tilts and distances. */
+function lowestViews(cloudTop?: number) {
+  const lowest = { eye: Infinity, corner: Infinity };
+  for (const screen of ['wide', 'upright'] as const) {
+    const { fly, view, matrixOf } = openValley(screen, cloudTop === undefined ? undefined : () => cloudTop);
+    // A distance of 0 asks for the smallest, and the last for the farthest.
+    for (const distance of [0, 150, 300, 600, 900, 1e6]) {
+      for (const place of places) {
+        for (let azimuth = 0; azimuth < 6; azimuth += 1) {
+          for (const pitch of [0, 0.6, 1, 1.5]) {
+            fly({ ...place, azimuth, pitch, distance });
+            const seen = view();
+            lowest.eye = Math.min(lowest.eye, placeOnWay(seen).height);
+            lowest.corner = Math.min(lowest.corner, ...nearCornerHeights(matrixOf(seen)));
+          }
+        }
+      }
+    }
+  }
+  return lowest;
+}
+
+test('the eye and the near edge of the picture stay above the clouds, however close and flat the view', { timeout: 60_000 }, () => {
+  for (const top of [300, 1500, 2700, 4000, 4800]) {
+    const lowest = lowestViews(top);
+    expect(lowest.eye - top * metre, `the eye over clouds up to ${top} m`).toBeGreaterThanOrEqual(19);
+    expect(lowest.corner - top * metre, `the near edge over clouds up to ${top} m`).toBeGreaterThan(0);
+  }
+  // The same views go under the higher clouds where the camera does not know of them.
+  const without = lowestViews();
+  expect(without.eye).toBeLessThan(2700 * metre);
+  expect(without.corner).toBeLessThan(2700 * metre);
+});
+
+test('a rising cloud top lifts the eye without a jump', () => {
+  for (const pitch of [0, 0.6, 1, 1.5]) {
+    for (let azimuth = 0; azimuth < 6; azimuth += 0.5) {
+      let top = 300;
+      const { fly, view } = openValley('wide', () => top);
+      fly({ ...places[0]!, azimuth, pitch, distance: 0 });
+      let eye = placeOnWay(view());
+      let longest = 0;
+      // Two seconds of frames, in which the top eases towards 4,800 m with a time constant of 120 ms.
+      for (let frame = 0; frame < 120; frame++) {
+        top += (4800 - top) * (1 - Math.exp(-1000 / 60 / 120));
+        now += 1000 / 60;
+        const next = placeOnWay(view());
+        longest = Math.max(longest, Math.hypot(next.x - eye.x, next.y - eye.y, next.height - eye.height));
+        eye = next;
+      }
+      const from = `tilt ${pitch}, turn ${azimuth}`;
+      expect(eye.height - top * metre, from).toBeGreaterThanOrEqual(19);
+      expect(longest, from).toBeLessThanOrEqual(11);
+    }
+  }
+});
+
+test('over clouds the view looks at their top close by, unless the ground is higher, and from afar as without them', () => {
+  // Over Aosta, whose ground lies between the two cloud tops.
+  const viewFrom = (distance: number, top?: number) => {
+    const { fly, view } = openValley('wide', () => top);
+    fly({ ...places[0]!, azimuth: 1, pitch: 1, distance });
+    return view();
+  };
+  const level = 4000 * metre;
+  for (const distance of [0, 500]) {
+    expect(viewFrom(distance, 4000)).toEqual({ ...viewFrom(distance), height: expect.closeTo(level) });
+    expect(viewFrom(distance, 300)).toEqual(viewFrom(distance));
+  }
+  expect(viewFrom(800, 4000).height).toBeCloseTo((starts.wide.view.height + level) / 2);
+  expect(viewFrom(1100, 4000)).toEqual(viewFrom(1100));
+
+  // One camera that rests with a flat tilt while clouds come and go.
+  let top: number | undefined;
+  const { fly, view } = openValley('wide', () => top);
+  const asked = { ...places[0]!, azimuth: 1, pitch: 0.3, distance: 100 };
+  fly(asked);
+  const before = view();
+  top = 4800;
+  expect(view()).toMatchObject(asked);
+  // Clouds under the ground, and then none.
+  for (top of [300, undefined]) expect(view(), `clouds up to ${top} m`).toEqual(before);
 });

@@ -1,15 +1,30 @@
 import { test, type Page } from '@playwright/test';
-import sharp from 'sharp';
 import fr from '../../src/texts/fr.json' with { type: 'json' };
 import it from '../../src/texts/it.json' with { type: 'json' };
-import { address, canvasOf, expect, expectMap, holdMap, measure, patience, photograph, pixelsOf, withoutNames, withoutTransitions } from './map';
+import {
+  address,
+  canvasOf,
+  expect,
+  expectMap,
+  expectStillToStay,
+  firstFrameOf,
+  holdMap,
+  keepFirstFrame,
+  measure,
+  otherShade,
+  outlineDistance,
+  patience,
+  photograph,
+  photographStill,
+  withoutNames,
+  withoutTransitions,
+} from './map';
 import { panelOf, withoutWebGL2 } from './name-list';
 
 test.describe.configure({ timeout: 3 * patience });
 
 const texts = { it, fr };
 
-const stillOf = (page: Page) => page.locator('main picture img');
 const messageOf = (page: Page, language: keyof typeof texts) =>
   page.getByText(texts[language].names.map.notAvailable, { exact: true });
 
@@ -21,101 +36,8 @@ const closeList = (page: Page, language: keyof typeof texts = 'it') =>
 async function openMap(page: Page) {
   await withoutNames(page);
   await withoutTransitions(page);
-  await page.addInitScript(() => {
-    const drawing: { firstFrame?: string } = {};
-    Object.assign(window, { drawing });
-
-    const methods = WebGL2RenderingContext.prototype as unknown as Record<string, (...args: unknown[]) => void>;
-    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
-      const original = methods[name]!;
-      methods[name] = function (this: WebGL2RenderingContext, ...args) {
-        original.apply(this, args);
-        if (drawing.firstFrame !== undefined) return;
-        drawing.firstFrame = '';
-        // By then the rest of the frame is drawn, and the browser has not yet emptied the canvas.
-        queueMicrotask(() => (drawing.firstFrame = (this.canvas as HTMLCanvasElement).toDataURL()));
-      };
-    }
-  });
+  await keepFirstFrame(page);
   await page.goto(address);
-}
-
-/** The first frame of the map, in CSS pixels as the photos. */
-async function firstFrameOf(page: Page) {
-  const frame = await page.evaluate(() => (window as unknown as { drawing: { firstFrame: string } }).drawing.firstFrame);
-  const width = await canvasOf(page).evaluate((canvas) => canvas.clientWidth);
-  const small = await sharp(Buffer.from(frame.split(',')[1]!, 'base64')).resize(width).png().toBuffer();
-  return `data:image/png;base64,${small.toString('base64')}`;
-}
-
-/** A photo of the still picture, once the browser has painted it, which WebKit does some time after loading it. */
-async function photographStill(page: Page) {
-  await expect(stillOf(page)).toBeInViewport();
-  let photo = '';
-  await expect(async () => {
-    photo = await photograph(page, 'img');
-    expect((await measure(photo)).filled).toBeGreaterThan(0.12);
-  }).toPass({ timeout: patience });
-  return photo;
-}
-
-/** Fails when the visitor does not see the still picture, for example under something else or after a moment. */
-async function expectStillToStay(page: Page) {
-  const still = await photographStill(page);
-  // Unlike the photo it changes nothing on the page, except that it ends what is still moving.
-  const seen = await page.locator('main').screenshot({ animations: 'disabled' });
-  const share = await otherShade(still, `data:image/png;base64,${seen.toString('base64')}`);
-  expect(share).toBeLessThan(0.2); // 0.034 at most when measured
-}
-
-/** The distance in pixels within which 99 of 100 points of either outline have the other outline. */
-async function outlineDistance(...photos: [string, string]) {
-  const [one, other] = await Promise.all(
-    photos.map(async (photo) => {
-      const { data, width, height } = await pixelsOf(photo);
-      const inside = (x: number, y: number) => data[(y * width + x) * 3]! > 100;
-      const outline: [number, number][] = [];
-      for (let y = 1; y < height - 1; y++) {
-        for (let x = 1; x < width - 1; x++) {
-          if (!inside(x, y)) continue;
-          if (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) outline.push([x, y]);
-        }
-      }
-      return outline;
-    }),
-  );
-  const farthest = (from: [number, number][], to: [number, number][]) => {
-    const distances = from
-      .map(([x, y]) => to.reduce((least, [u, v]) => Math.min(least, (x - u) ** 2 + (y - v) ** 2), Infinity))
-      .sort((a, b) => a - b);
-    return Math.sqrt(distances[Math.floor(distances.length * 0.99)] ?? Infinity);
-  };
-  return Math.max(farthest(one!, other!), farthest(other!, one!));
-}
-
-/** The share of the ground in the first photo that has another shade in the second, whatever its fine detail. */
-async function otherShade(...photos: [string, string]) {
-  const [one, other] = await Promise.all(photos.map(pixelsOf));
-  const { width, height } = one!;
-  // The means of red, green and blue over 5 by 5 pixels.
-  const shade = ({ data }: { data: Buffer }, x: number, y: number) => {
-    const sums = [0, 0, 0];
-    for (let v = y - 2; v <= y + 2; v++) {
-      for (let u = x - 2; u <= x + 2; u++) sums.forEach((_, c) => (sums[c]! += data[(v * width + u) * 3 + c]!));
-    }
-    return sums.map((sum) => sum / 25);
-  };
-  let ground = 0;
-  let differs = 0;
-  for (let y = 2; y < height - 2; y++) {
-    for (let x = 2; x < width - 2; x++) {
-      if (one!.data[(y * width + x) * 3]! < 100) continue;
-      ground++;
-      const [here, there] = [shade(one!, x, y), shade(other!, x, y)];
-      if (here.some((mean, c) => Math.abs(mean - there[c]!) > 40)) differs++;
-    }
-  }
-  return differs / ground;
 }
 
 test.describe('on a dense screen', () => {

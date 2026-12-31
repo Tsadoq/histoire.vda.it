@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Language } from '../languages';
-import { zoomStep } from '../map/input';
-import { load, startMap, type MapState, type NamesMap } from '../map/map';
+import MapButtons from '../map/MapButtons';
+import MapMessage from '../map/MapMessage';
+import { startMap, type NamesMap } from '../map/map';
 import { grey, type ShownName } from '../map/points';
+import { load, type MapState } from '../map/start';
 import { smallScreen, starts, startTop } from '../map/view';
 import smallAvif from '../pictures/map-small.avif';
 import smallWebp from '../pictures/map-small.webp';
 import wideAvif from '../pictures/map-wide.avif';
 import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
+import wellKnownNames from '../texts/well-known.json';
 import Card from './Card';
 import { openColours } from './colours';
 import CutView from './CutView';
@@ -16,7 +19,6 @@ import FilterButtons from './FilterButtons';
 import FilterForm from './FilterForm';
 import FilterSentence from './FilterSentence';
 import { filterNames, groups, valuesOf, type FilterNames } from './filter';
-import Icon from './Icon';
 import NameList from './NameList';
 import type { RelatedColumns } from './related';
 import RelatedNames, { useRelated } from './RelatedNames';
@@ -45,23 +47,7 @@ interface MapNames {
   words: { exactKind: string[]; status: string[] };
 }
 
-const wellKnown = new Set([
-  'Aosta',
-  'Courmayeur',
-  'Cogne',
-  'Châtillon',
-  'Valtournenche',
-  'Verrès',
-  'La Thuile',
-  'Gressoney-Saint-Jean',
-  'Mont Blanc',
-  'Cervino',
-  'Monte Rosa',
-  'Gran Paradiso',
-  'Grivola',
-  'Becca di Nona',
-  'Mont Emilius',
-]);
+const wellKnown = new Set(wellKnownNames);
 
 /**
  * The names that have a position. The best known, then municipalities, then the highest peaks come first, so they are
@@ -172,10 +158,6 @@ export default function App({ language, texts, values }: Props) {
     if (map === 'failed' || map === 'notAvailable') opened?.state.set({ panel: opened.state.get().panel ?? 'list' });
   }, [map, opened]);
 
-  // `notAvailable` sends the visitor to the names, so it says nothing without them.
-  const problem =
-    map === 'failed' ? texts.map.failed : opened === null ? texts.failed : map === 'notAvailable' && texts.map.notAvailable;
-
   const Filter = opened?.state.get().form === 'sentence' ? FilterSentence : FilterButtons;
 
   return (
@@ -214,29 +196,16 @@ export default function App({ language, texts, values }: Props) {
       <div class="map-focus" />
       <div ref={labels} class="map-labels" hidden={map !== 'drawn'} aria-hidden="true" />
       {map === 'drawn' && (
-        <div class="map-buttons glass">
-          <button aria-label={texts.map.closer} onClick={() => camera.current!.flyBy({ closer: zoomStep })}>
-            <Icon path="M10 3v14M3 10h14" />
-          </button>
-          <button aria-label={texts.map.farther} onClick={() => camera.current!.flyBy({ closer: 1 / zoomStep })}>
-            <Icon path="M3 10h14" />
-          </button>
-          <button
-            aria-label={texts.map.wholeValley}
-            onClick={() => {
-              opened?.state.set({ name: undefined });
-              camera.current!.flyHome();
-            }}
-          >
-            <Icon path="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5" />
-          </button>
-        </div>
+        <MapButtons
+          texts={texts.map}
+          zoom={(closer) => camera.current!.flyBy({ closer })}
+          showWholeValley={() => {
+            opened?.state.set({ name: undefined });
+            camera.current!.flyHome();
+          }}
+        />
       )}
-      {problem && (
-        <p class="map-message glass" role="alert">
-          {problem}
-        </p>
-      )}
+      <MapMessage map={map} isEmpty={opened === null} texts={texts} />
       {opened && (
         <Card
           {...opened}

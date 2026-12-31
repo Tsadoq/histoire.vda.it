@@ -35,8 +35,8 @@ interface Source {
   use: string;
   licence?: { name: string; url: string };
   change?: string;
-  /** A file of the site that falls under the same licence. */
-  file?: { text: string; name: string; url: string };
+  /** Files of the site that fall under the same licence. */
+  files?: { text: string; name: string; url: string }[];
 }
 
 const sources: Source[] = [
@@ -46,7 +46,10 @@ const sources: Source[] = [
     url: 'https://github.com/Tsadoq/aosta-valley-toponyms',
     use: uses.placeNames,
     licence: odbl,
-    file: { text: credits.namesFile, name: 'names.json', url: '/data/names.json' },
+    files: [
+      { text: credits.namesFile, name: 'names.json', url: '/data/names.json' },
+      { text: credits.aboveFile, name: 'above.json', url: '/data/above.json' },
+    ],
   },
   {
     name: '© OpenStreetMap contributors',
@@ -158,7 +161,7 @@ const sources: Source[] = [
     <p>{credits.intro}</p>
 
     <ul>
-      {sources.map(({ name, nameLang, secondName, url, use, licence, change, file }) => (
+      {sources.map(({ name, nameLang, secondName, url, use, licence, change, files }) => (
         <li>
           <div>
             {name && (
@@ -176,7 +179,7 @@ const sources: Source[] = [
                 <a href={licence.url}>{licence.name}</a>
               </p>
               {change && <p>{credits.modified}. {change}.</p>}
-              {file && <TextWithLink text={file.text}><a href={file.url}>{file.name}</a></TextWithLink>}
+              {files?.map((file) => <TextWithLink text={file.text}><a href={file.url}>{file.name}</a></TextWithLink>)}
             </div>
           )}
         </li>
