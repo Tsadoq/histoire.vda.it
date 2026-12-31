@@ -1,0 +1,16 @@
+/* Laid into the room as `startLens` lays the view; `clouds-map.css` says which part of that view the picture holds. */
+.clouds-still {
+  --scale: min(100cqw / var(--view-width), (100cqh - var(--start-top)) / var(--view-height));
+  position: absolute;
+  top: calc((100cqh + var(--start-top)) / 2 + var(--top) * var(--scale));
+  left: calc(50cqw + var(--left) * var(--scale));
+  width: calc(var(--width) * var(--scale));
+  height: calc(var(--height) * var(--scale));
+  /* Below the canvas. */
+  z-index: -1;
+}
+
+/* The picture has the clouds at the height at which the page opens. Gone at once, and also while the browser changes the page. */
+.other-clouds .clouds-still {
+  display: none;
+}

@@ -40,7 +40,7 @@ test.each<[string, (editor: Editor) => void, string[]]>([
   ],
   ['the texts of the hours', ({ reword }) => reword('hours.title'), hours],
   ['the valley that the home page and the hours show', ({ touch }) => touch('src/components/Valley.astro'), [...home, ...hours]],
-  ['the change from one page into another', ({ touch }) => touch('src/styles/transition.css'), [...home, ...names, ...hours]],
+  ['the change from one page into another', ({ touch }) => touch('src/styles/transition.css'), [...home, ...names, ...hours, ...clouds]],
   ['shared code', ({ touch }) => touch('src/layouts/Page.astro'), all],
   ['the tests, the notes and the workflow', ({ touch }) => ['README.md', 'docs/iphone.md', 'tests/new.ts', '.github/new.yml'].forEach(touch), []],
   ['several pages', ({ touch, reword }) => (touch('src/pages/[lang]/credits/index.astro'), reword('home.scroll')), [...home, ...credits, ...names]],
@@ -65,7 +65,7 @@ test.each([
   [/\/map\//, /^src\/(pages\/\[lang\]\/(noms-et-origines|mer-de-nuages)|names|clouds|map)\//],
   [/\/(hours|flight)\/|arrival\.css/, /^src\/(pages\/\[lang\]\/heure-sur-les-montagnes|hours|flight)\//],
   [/Valley\.astro/, /^src\/(pages\/\[lang\]\/(heure-sur-les-montagnes\/)?index\.astro$|components\/home\/)/],
-  [/transition\.css/, /^src\/pages\/\[lang\]\/((noms-et-origines|heure-sur-les-montagnes)\/)?index\.astro$/],
+  [/transition\.css/, /^src\/pages\/\[lang\]\/((noms-et-origines|heure-sur-les-montagnes|mer-de-nuages)\/)?index\.astro$/],
 ])('only the pages that the script names for %s import it', (folder, page) => {
   const others = globSync('src/**/*.{astro,ts,tsx,css}').filter((file) => !page.test(file));
   const imports = others.filter((file) => (readFileSync(file, 'utf8').match(/['"]\..*?['"]/g) ?? []).some((name) => folder.test(name)));

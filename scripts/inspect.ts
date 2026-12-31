@@ -24,7 +24,7 @@ const users: [files: RegExp, pages: string[]][] = [
   [/^src\/(pages\/\[lang\]\/heure-sur-les-montagnes\/|(hours|flight|pictures\/hours)\/|styles\/arrival\.css$)/, ['heure-sur-les-montagnes/']],
   // The valley on the home page is also the picture from which the flight to the hours starts.
   [/^src\/components\/Valley\.astro$/, ['', 'heure-sur-les-montagnes/']],
-  [/^src\/styles\/transition\.css$/, ['', 'noms-et-origines/', 'heure-sur-les-montagnes/']],
+  [/^src\/styles\/transition\.css$/, ['', 'noms-et-origines/', 'heure-sur-les-montagnes/', 'mer-de-nuages/']],
 ];
 
 /** The same for the groups of texts in `src/texts/*.json`. */

@@ -1,0 +1,31 @@
+/* Written by `npm run still`: the size of each opening view, and the part of it in the picture, from its middle. */
+.clouds-still {
+  --view-width: 1540;
+  --view-height: 850;
+  --left: -568;
+  --top: -392.5;
+  --width: 1364.5;
+  --height: 755.5;
+}
+
+@media (max-width: 860px) {
+  .clouds-still {
+    --view-width: 800;
+    --view-height: 1180;
+    --left: -406;
+    --top: -574.5;
+    --width: 809.5;
+    --height: 505.5;
+  }
+}
+
+@media (max-width: 1100px) and (max-height: 500px) {
+  .clouds-still {
+    --view-width: 1850;
+    --view-height: 720;
+    --left: 123;
+    --top: -334.5;
+    --width: 809.5;
+    --height: 505.5;
+  }
+}

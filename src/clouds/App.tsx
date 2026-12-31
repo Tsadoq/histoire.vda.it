@@ -8,8 +8,16 @@ import Layout from './Layout';
 import { startClouds, type CloudsMap } from './map';
 import { readPlaces, type Columns } from './places';
 import PlaceNote from './PlaceNote';
-import { openState, type CloudsState, type PartProps } from './state';
+import { openState, tops, type CloudsState, type PartProps } from './state';
+import Still from './Still';
 import '../map/map.css';
+
+declare global {
+  interface Window {
+    /** Settled when the browser has changed the page before into this one, and at once when it makes no such change. */
+    changed: Promise<void>;
+  }
+}
 
 /** The program of the page on the sea of clouds. */
 export default function App({ language, texts }: Pick<PartProps, 'language' | 'texts'>) {
@@ -24,8 +32,13 @@ export default function App({ language, texts }: Pick<PartProps, 'language' | 't
   useEffect(() => {
     const state = openState();
     setState(state);
+    // From here on in place of the script in the head.
+    const compare = () => document.documentElement.classList.toggle('other-clouds', state.get().top !== tops.opening);
+    compare();
+    state.subscribe(compare);
     const choose = (place: string) => state.set({ place });
-    startClouds(canvas.current!, setMap, { labels: labels.current!, state, choose }).then(setClouds);
+    // Building the map holds the browser up for a moment, in which the valley would stop on its way from the home page.
+    window.changed.then(() => startClouds(canvas.current!, setMap, { labels: labels.current!, state, choose })).then(setClouds);
     load<Columns>('/data/above.json', (file) => file.json()).then(setColumns, () => setColumns(null));
   }, []);
 
@@ -39,6 +52,7 @@ export default function App({ language, texts }: Pick<PartProps, 'language' | 't
       texts={texts}
       map={
         <>
+          <Still isReplaced={map === 'drawn'} />
           {/* Before the names, or Tab would have to go through all of them first. */}
           {map === 'drawn' && clouds && (
             <MapButtons

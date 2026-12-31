@@ -28,7 +28,7 @@ node pictures/tex.ts
 - `light.avif`: the light of the evening on the ground, seen from above, in grey.
 - `meta.json`: where the eye stands, and how the picture of the valley on the home page lies over the ground.
 
-`npm run still` takes `map-wide` and `map-small` in `src/pictures/`, the still pictures of the 3D map; the `README.md` of the repository says when.
+`npm run still` takes the still pictures of the 3D maps in `src/pictures/`, `map-*` for Nomi e origini and `clouds-map-*` for Mare di nubi, and writes `clouds-map.css`, which says where the page lays the latter. These have as much room around the valley as `clouds-high-1700.avif`, so take them again when `draw.py` changes that file. The `README.md` of the repository says when else.
 
 `accepted/` holds the pictures and horizons that the tests compare with.
 
@@ -47,7 +47,8 @@ node pictures/tex.ts
 | `input/summits.geojson` | Four summits above 4,000 m, and Becca di Nona | The four: Wikipedia, [List of Alpine four-thousanders](https://en.wikipedia.org/wiki/List_of_Alpine_four-thousanders), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Becca di Nona: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0 |
 | `input/castles.geojson` | 18 castles, each with its object in OpenStreetMap, such as `way/180736202`; Passerin d’Entrèves is the Castello di Châtillon there | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL 1.0 |
 | `input/legends.geojson` | 20 places of legends, each placed on its municipality, not on the exact spot | *Nouvelles du Centre d'études francoprovençales* no. 45, 2002; Italia.it for the Ponte del diavolo. No licence recorded; only titles and positions are kept |
-| Pictures in `src/pictures/`, and `accepted/*.webp` | The finished pictures, and the eight valley pictures as they were accepted | Drawn from the same terrain model, CC BY 4.0 |
+| Pictures in `src/pictures/` but `clouds-map-*`, and `accepted/*.webp` | The finished pictures, and the eight valley pictures as they were accepted | Drawn from the same terrain model, CC BY 4.0 |
+| `src/pictures/clouds-map-*` | The still pictures of the map of Mare di nubi | Taken from the ground in `public/data/raised-heights.bin`, ODbL 1.0; its heights come from the same terrain model, CC BY 4.0 |
 | `src/pictures/hours/<place>.json`, and `accepted/<place>.json` | The horizons of the five skylines, as drawn and as they were accepted | Calculated from the same terrain model, CC BY 4.0 |
 | `src/flight/ground.bin`, `light.avif` and `meta.json` | The ground of the flight, the evening light on it and where the eye stands | Calculated from the same terrain model, CC BY 4.0 |
 | `src/pictures/lines.json` | The finished lines and points | Drawn from the files above, each part under the licence of its file: place names and towns ODbL 1.0; summits CC BY-SA 4.0 and ODbL 1.0; castles ODbL 1.0; sightlines ODbL 1.0 and CC BY 4.0; legends without a recorded licence; river, valleys and road CC BY 4.0 |

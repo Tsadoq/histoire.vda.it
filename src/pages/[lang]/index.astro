@@ -18,6 +18,20 @@ const names: { id: string[] } = JSON.parse(await readFile('public/data/names.jso
 ---
 
 <Page lang={lang}>
+  {/*
+    Away from its scene, the valley in the clouds waits outside the window, and would fly past from there or to there.
+    The target of the scene tells how far away it is: the valley is not in its place yet when the page opens.
+  */}
+  <script slot="head" is:inline>
+    for (const change of ['pageswap', 'pagereveal']) {
+      addEventListener(change, ({ viewTransition }) => {
+        const valley = document.querySelector('.scene.seaOfClouds .valley');
+        if (!viewTransition || !valley) return;
+        const { top } = document.getElementById('seaOfClouds').getBoundingClientRect();
+        valley.style.viewTransitionName = Math.abs(top) > innerHeight ? 'none' : '';
+      });
+    }
+  </script>
   <div class="journey">
     {scenes.map((scene, place) => <div class="target" id={scene} style={`--place: ${place}`}></div>)}
     <div class="stage">

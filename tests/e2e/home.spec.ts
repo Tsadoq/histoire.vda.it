@@ -297,9 +297,10 @@ test('a screen reader finds the buttons of all pages wherever the visitor has sc
     await open(tab);
     await watch(tab, [await endOfScenes(tab)]);
     const main = tab.getByRole('main');
-    const { names, time, ...unbuilt } = it.home.pages;
-    for (const { title, button } of [names, time]) {
-      await expect.soft(main.getByRole('link', { name: button, exact: true }), title).toHaveCount(1);
+    const { names, time, seaOfClouds, ...unbuilt } = it.home.pages;
+    for (const { title, button } of [names, time, seaOfClouds]) {
+      // Two of them have the same words.
+      await expect.soft(main.locator('.scene').filter({ hasText: title }).getByRole('link', { name: button, exact: true }), title).toHaveCount(1);
     }
     for (const { title, button } of Object.values(unbuilt)) {
       await expect.soft(main.getByRole('button', { name: `${title} ${button}` }), title).toHaveCount(1);

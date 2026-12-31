@@ -30,7 +30,7 @@
 }
 
 /* Stays under the canvas until that covers it, or the background would shine through both. */
-.still.replaced {
+:is(.still, .clouds-still).replaced {
   visibility: hidden;
   transition: visibility 0s 0.6s;
 }

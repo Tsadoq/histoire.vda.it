@@ -59,9 +59,11 @@ A look at every page sends 99 pictures and costs about 40 cents. When it finds f
 
 When a page gets a part that looks odd on purpose, describe it in the instructions in the script, or Claude may report it. The script does not click: a part that opens only then, such as a panel or the flight to the page on the hours, is not in the pictures until the script opens it. Nor does it scroll inside a page that fills the screen: the last line of the page on the hours is in no picture. A new file that only some pages use can go into the list at the top of the script; until then a change to it touches every page.
 
-## The still picture of the map
+## The still pictures of the maps
 
-The names page shows a still picture until its 3D map is drawn. It is a photo of the map's own first frame without the names, so that nothing jumps when the map takes its place. After a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`), take it again and commit the four files `src/pictures/map-*`:
+The names page and the page on the sea of clouds show a still picture until their 3D map is drawn. It is a photo of the map's own first frame without the names, so that nothing jumps when the map takes its place.
+
+Take the pictures again after a change to the view, the ground or the colours of the map (`src/map/`, `relief` or `river` in `src/pictures/`). Those of the sea of clouds also need it after a change to its clouds or opening views (`src/clouds/`), to the raised heights (`data/clouds.py`) or to `src/pictures/clouds-high-1700.avif`: they are cut to have as much room around the valley as this picture of the home page. Commit the four files `src/pictures/map-*` and the seven `src/pictures/clouds-map*`:
 
 ```sh
 npx playwright install chromium   # once
@@ -69,7 +71,7 @@ npm run data                      # when public/data/ is missing or old
 npm run still
 ```
 
-If the empty part at the top of the picture has changed, correct `--empty` in `src/map/map.css`.
+If the empty part at the top of the picture of the names page has changed, correct `--empty` in `src/map/map.css`.
 
 ## The page on the hours
 
