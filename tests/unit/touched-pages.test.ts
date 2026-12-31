@@ -52,7 +52,10 @@ test('every page counts as changed when the files before are unknown', () => {
 // The list in the script stays right only until another page imports one of these files.
 test.each([
   [/components\/home\/|home\.css/, /^src\/(pages\/\[lang\]\/index\.astro|components\/home\/)/],
-  [/\/(names|map)\//, /^src\/(pages\/\[lang\]\/noms-et-origines|names|map)\//],
+  [/\/names\/(?!(closing|CloseButton|Icon)\b)/, /^src\/(pages\/\[lang\]\/noms-et-origines|names)\//],
+  [/\/names\/(closing|CloseButton|Icon)\b/, /^src\/(pages\/\[lang\]\/(noms-et-origines|mer-de-nuages)|names|clouds|map)\//],
+  [/\/clouds\//, /^src\/(pages\/\[lang\]\/mer-de-nuages|clouds)\//],
+  [/\/map\//, /^src\/(pages\/\[lang\]\/(noms-et-origines|mer-de-nuages)|names|clouds|map)\//],
   [/\/(hours|flight)\/|arrival\.css/, /^src\/(pages\/\[lang\]\/heure-sur-les-montagnes|hours|flight)\//],
   [/Valley\.astro/, /^src\/(pages\/\[lang\]\/(heure-sur-les-montagnes\/)?index\.astro$|components\/home\/)/],
   [/transition\.css/, /^src\/pages\/\[lang\]\/((noms-et-origines|heure-sur-les-montagnes)\/)?index\.astro$/],
