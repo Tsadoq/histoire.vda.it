@@ -63,6 +63,18 @@ export function buildProgram(gl: WebGL2RenderingContext, vertex: string, fragmen
   return program;
 }
 
+/** Puts corners of `size` numbers each on the graphics card, as the `corner` of the program. */
+export function createShape(gl: WebGL2RenderingContext, program: WebGLProgram, corners: Float32Array, size: number) {
+  const shape = gl.createVertexArray();
+  gl.bindVertexArray(shape);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
+  const corner = gl.getAttribLocation(program, 'corner');
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, size, gl.FLOAT, false, 0, 0);
+  return shape;
+}
+
 /** Puts all that the terrain needs on the graphics card, and returns the function that draws it. */
 export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictures: Pictures) {
   const program = buildProgram(gl, vertexShader, fragmentShader);
@@ -75,18 +87,8 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
   gl.uniform1i(uniform('relief'), 0);
   gl.uniform1i(uniform('river'), 1);
 
-  const corner = gl.getAttribLocation(program, 'corner');
-  const createShape = (corners: Float32Array) => {
-    const shape = gl.createVertexArray();
-    gl.bindVertexArray(shape);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(corner);
-    gl.vertexAttribPointer(corner, 3, gl.FLOAT, false, 0, 0);
-    return shape;
-  };
-  const walls = createShape(ground.walls);
-  const surface = createShape(ground.corners);
+  const walls = createShape(gl, program, ground.walls, 3);
+  const surface = createShape(gl, program, ground.corners, 3);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ground.triangles, gl.STATIC_DRAW);
 
@@ -105,7 +107,7 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
   const error = gl.getError();
   if (error) throw new Error(`WebGL error ${error} while the map was put on the graphics card.`);
 
-  return (matrix: Float32Array, distance: number, isMuted: boolean, cut?: Cut) => {
+  return (matrix: Float32Array, distance: number, isMuted: boolean, cut?: Cut, hasWalls = true) => {
     gl.useProgram(program);
     textures.forEach((texture, unit) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -135,9 +137,11 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
       gl.drawElements(gl.TRIANGLES, ground.triangles.length, gl.UNSIGNED_INT, 0);
       gl.uniform1i(pressedAt, 0);
     }
-    gl.uniform1i(wallsAt, 1);
-    gl.bindVertexArray(walls);
-    gl.drawArrays(gl.TRIANGLES, 0, ground.walls.length / 3);
+    if (hasWalls) {
+      gl.uniform1i(wallsAt, 1);
+      gl.bindVertexArray(walls);
+      gl.drawArrays(gl.TRIANGLES, 0, ground.walls.length / 3);
+    }
     gl.bindVertexArray(null);
   };
 }
