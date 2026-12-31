@@ -15,53 +15,58 @@ async function openNames(page: Page) {
 
 const allPages = (page: Page, text = it.frame.allPages) => page.getByRole('link', { name: text, exact: true });
 
-test('"All pages" leads back past the open cards to the same place of the home page, and forward to them again', async ({ page }) => {
-  const card = (name: string) => page.getByRole('main').getByRole('region', { name, exact: true });
-  /** Through the search, which makes a step in the history as every way to a card does. */
-  const openCard = async (name: string) => {
-    await page.getByRole('combobox', { name: it.names.search.label, exact: true }).fill(name);
-    await page.getByRole('option').filter({ has: page.getByText(name, { exact: true }) }).first().click();
-    await expect(card(name)).toBeVisible();
-  };
+test('"All pages" leads home, and from the open cards back to the same place of the home page and forward to them again', async ({ page, context }) => {
+  // In a page of its own, whose history holds no home page yet.
+  await test.step('"All pages" leads to the home page also when the visitor did not come from there', async () => {
+    const tab = await context.newPage();
+    await withoutMap(tab);
+    await tab.goto('/it/credits/');
+    await tab.goto(address);
+    await allPages(tab).click();
+    await tab.waitForURL('**/it/');
 
-  await withoutMap(page);
-  await page.goto('/it/');
-  await page.evaluate(() => scrollTo({ top: 160, behavior: 'instant' }));
-  await openNames(page);
-  await openCard('Courmayeur');
-  await openCard('Cogne');
-  await page.goBack();
-  await expect(card('Courmayeur')).toBeVisible();
-  await page.goForward();
-  await expect(card('Cogne')).toBeVisible();
+    await openNames(tab);
+    await tab.getByRole('link', { name: 'Français', exact: true }).click();
+    await tab.waitForURL('**/fr/noms-et-origines/');
+    await allPages(tab, fr.frame.allPages).click();
+    await tab.waitForURL('**/fr/');
+    await tab.close();
+  });
 
-  await allPages(page).click();
-  await page.waitForURL('**/it/');
-  await expect
-    .poll(async () => Math.abs((await page.evaluate(() => scrollY)) - 160), 'distance from the former place')
-    .toBeLessThanOrEqual(2);
+  await test.step('"All pages" leads back past the open cards to the same place of the home page, and forward to them again', async () => {
+    const card = (name: string) => page.getByRole('main').getByRole('region', { name, exact: true });
+    /** Through the search, which makes a step in the history as every way to a card does. */
+    const openCard = async (name: string) => {
+      await page.getByRole('combobox', { name: it.names.search.label, exact: true }).fill(name);
+      await page.getByRole('option').filter({ has: page.getByText(name, { exact: true }) }).first().click();
+      await expect(card(name)).toBeVisible();
+    };
 
-  // One step at a time: first the page as it opened, then its cards.
-  await page.goForward();
-  await page.waitForURL(`**${address}`);
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-  await expect(page.getByRole('main').getByRole('region')).toHaveCount(0);
-  await page.goForward();
-  await expect(card('Courmayeur')).toBeVisible();
-  await page.goForward();
-  await expect(card('Cogne')).toBeVisible();
-});
+    await withoutMap(page);
+    await page.goto('/it/');
+    await page.evaluate(() => scrollTo({ top: 160, behavior: 'instant' }));
+    await openNames(page);
+    await openCard('Courmayeur');
+    await openCard('Cogne');
+    await page.goBack();
+    await expect(card('Courmayeur')).toBeVisible();
+    await page.goForward();
+    await expect(card('Cogne')).toBeVisible();
 
-test('"All pages" leads to the home page also when the visitor did not come from there', async ({ page }) => {
-  await withoutMap(page);
-  await page.goto('/it/credits/');
-  await page.goto(address);
-  await allPages(page).click();
-  await page.waitForURL('**/it/');
+    await allPages(page).click();
+    await page.waitForURL('**/it/');
+    await expect
+      .poll(async () => Math.abs((await page.evaluate(() => scrollY)) - 160), 'distance from the former place')
+      .toBeLessThanOrEqual(2);
 
-  await openNames(page);
-  await page.getByRole('link', { name: 'Français', exact: true }).click();
-  await page.waitForURL('**/fr/noms-et-origines/');
-  await allPages(page, fr.frame.allPages).click();
-  await page.waitForURL('**/fr/');
+    // One step at a time: first the page as it opened, then its cards.
+    await page.goForward();
+    await page.waitForURL(`**${address}`);
+    await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('region')).toHaveCount(0);
+    await page.goForward();
+    await expect(card('Courmayeur')).toBeVisible();
+    await page.goForward();
+    await expect(card('Cogne')).toBeVisible();
+  });
 });
