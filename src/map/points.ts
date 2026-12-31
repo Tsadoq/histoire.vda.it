@@ -13,6 +13,8 @@ export interface ShownName extends Place {
   approximate: boolean;
   /** As `#rrggbb`. */
   colour: string;
+  /** The known height in map units, in place of that of the ground. */
+  ownHeight?: number;
   /**
    * Only while the related names are open. The open name and those related to it are larger and show also where a
    * mountain stands before them; the others, with `false`, fade and are not written.
@@ -43,7 +45,8 @@ export function placeNames(names: readonly ShownName[], chosen: string | undefin
       const { at: ground, height } = groundOf(surface, name);
       const isChosen = name.id === chosen;
       const isInFront = isChosen || !!name.isRelated;
-      return { ...name, ground, height, isChosen, isInFront, isFaded: name.isRelated === false && !isChosen };
+      const isFaded = name.isRelated === false && !isChosen;
+      return { ...name, ground, height: name.ownHeight ?? height, isChosen, isInFront, isFaded };
     })
     .sort((a, b) => +b.isChosen - +a.isChosen || +b.isInFront - +a.isInFront);
 }

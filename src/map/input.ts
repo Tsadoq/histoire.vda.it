@@ -146,8 +146,9 @@ function stepOf({ key, shiftKey }: KeyboardEvent): Step | undefined {
   return undefined;
 }
 
-function listenToKeys(canvas: HTMLCanvasElement, camera: Camera) {
-  canvas.addEventListener('keydown', (event) => {
+/** Lets the keys that are pressed on the element, or on what it holds, move the camera. */
+export function listenToKeys(element: HTMLElement, camera: Camera) {
+  element.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const step = stepOf(event);
     if (!step) return;

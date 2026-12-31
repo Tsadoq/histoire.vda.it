@@ -32,6 +32,12 @@ test('names get the height of the ground, or of its closest edge, and the chosen
   expect(placeNames(names, 'beyond', island).map(({ id }) => id)).toEqual(['beyond', 'inside', 'outside']);
 });
 
+test('a place with a height of its own stands there, one without on the ground', () => {
+  const places = placed({ ...name('own', 500, 400), ownHeight: 2000 * metre }, name('bare', 500, 400));
+  expect(places[0]!.height).toBeCloseTo(2000 * metre, 3);
+  expect(places[1]!.height).toBeCloseTo(ground, 3);
+});
+
 test('related names come after the chosen one, and all others fade, also where no related one has a place', () => {
   const related = (id: string) => ({ ...name(id, 500, 400), isRelated: true });
   const others = [name('one', 100, 400), name('two', 200, 400)];

@@ -94,6 +94,12 @@
   will-change: transform;
 }
 
+/* A name that is a button. A white line parts its ring from dark ground and the river, as that of the map does. */
+.map-labels > button:focus-visible {
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #fff;
+}
+
 /* With the `a`, the offset of its ring wins over the one that `base.css` gives to all that has the focus. */
 a.map-credit {
   position: absolute;
