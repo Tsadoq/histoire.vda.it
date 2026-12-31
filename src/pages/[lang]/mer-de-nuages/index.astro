@@ -1,0 +1,16 @@
+---
+import App from '../../../clouds/App';
+import { getStaticPaths } from '../../../languages';
+import Page from '../../../layouts/Page.astro';
+import { texts } from '../../../texts';
+
+export { getStaticPaths };
+
+const { lang } = Astro.params;
+const { clouds } = texts[lang];
+---
+
+<Page lang={lang} title={clouds.title} fullScreen>
+  <App language={lang} texts={clouds} client:load />
+  <a class="map-credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+</Page>

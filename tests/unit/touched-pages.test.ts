@@ -15,6 +15,7 @@ const home = inEachLanguage('');
 const credits = inEachLanguage('credits/');
 const names = inEachLanguage('noms-et-origines/');
 const hours = inEachLanguage('heure-sur-les-montagnes/');
+const clouds = inEachLanguage('mer-de-nuages/');
 const all = inEachLanguage(...paths, '404');
 
 test.each<[string, (editor: Editor) => void, string[]]>([
@@ -23,7 +24,13 @@ test.each<[string, (editor: Editor) => void, string[]]>([
   ['the texts of the home page', ({ reword }) => reword('home.pages.names.title'), [...home, ...names]],
   ['the texts of the frame', ({ reword }) => reword('frame.credits'), all],
   ['the home page', ({ touch }) => touch('src/components/home/Scene.astro'), home],
-  ['the map', ({ touch }) => touch('src/map/terrain.ts'), names],
+  ['the map', ({ touch }) => touch('src/map/terrain.ts'), [...names, ...clouds]],
+  ['the files of the names', ({ touch }) => ['pages/[lang]/noms-et-origines/index.astro', 'names/App.tsx'].forEach((file) => touch(`src/${file}`)), names],
+  ['the files of the clouds', ({ touch }) => ['pages/[lang]/mer-de-nuages/index.astro', 'clouds/App.tsx'].forEach((file) => touch(`src/${file}`)), clouds],
+  ['the texts of the clouds', ({ reword }) => reword('clouds.title'), clouds],
+  ['the ways to close a part', ({ touch }) => touch('src/names/closing.ts'), [...names, ...clouds]],
+  ['the close button', ({ touch }) => touch('src/names/CloseButton.css'), [...names, ...clouds]],
+  ['the icons of the buttons', ({ touch }) => touch('src/names/Icon.tsx'), [...names, ...clouds]],
   [
     'the files of the hours',
     ({ touch }) =>

@@ -1,0 +1,103 @@
+/*
+ * From the way back down to the credit. One column, so that its parts never cover each other. When they find no room,
+ * the panel gives way first and scrolls.
+ */
+.clouds-side {
+  position: absolute;
+  top: 74px;
+  bottom: 40px;
+  left: 24px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  width: 360px;
+  /* The map between the parts can be dragged. */
+  pointer-events: none;
+}
+
+.clouds-side > * {
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* What is scrolled into sight brings its focus ring. */
+  scroll-padding: 8px;
+  scrollbar-width: thin;
+  border-radius: 26px;
+  pointer-events: auto;
+}
+
+.clouds-side > .clouds-panel {
+  flex-shrink: 1;
+  max-height: 100%;
+  padding: 16px 18px 6px;
+}
+
+.clouds-panel h1 {
+  margin: 0;
+  font-weight: 500;
+  font-size: 1.0625rem;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 860px) {
+  .clouds-side {
+    top: 64px;
+    bottom: 32px;
+    left: 8px;
+    width: min(420px, 100% - 16px);
+  }
+
+  .clouds-side > * {
+    border-radius: 22px;
+  }
+
+  .clouds-side > .clouds-panel {
+    padding: 12px 14px 4px;
+  }
+}
+
+/* A low window, such as a phone on its side: the parts stand side by side. */
+@media (min-width: 500.02px) and (max-height: 500px) {
+  .clouds-side {
+    right: 24px;
+    flex-direction: row;
+    align-items: flex-end;
+    width: auto;
+  }
+
+  .clouds-side > * {
+    flex: 0 1 300px;
+    max-height: 100%;
+  }
+
+  .clouds-side > .clouds-panel {
+    flex: none;
+    width: 360px;
+  }
+}
+
+@media (max-width: 860px) and (max-height: 500px) {
+  .clouds-side {
+    top: 8px;
+    right: 14px;
+    left: 68px;
+    width: auto;
+  }
+
+  .clouds-side > .clouds-panel {
+    width: min(320px, 54%);
+  }
+}
+
+/* A page at 400 % has no room beside the panel. */
+@media (max-width: 500px) and (max-height: 500px) {
+  .clouds-side {
+    right: 8px;
+  }
+
+  .clouds-side > .clouds-panel {
+    width: auto;
+  }
+}

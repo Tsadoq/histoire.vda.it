@@ -18,7 +18,9 @@ const users: [files: RegExp, pages: string[]][] = [
   [/^(README\.md$|(tests|\.github|scripts|docs|data\/tests)\/)/, []],
   [/^src\/(pages\/\[lang\]\/index\.astro$|components\/home\/|styles\/home\.css$)/, ['']],
   [/^src\/pages\/\[lang\]\/credits\//, ['credits/']],
-  [/^src\/(pages\/\[lang\]\/noms-et-origines|names|map)\//, ['noms-et-origines/']],
+  [/^src\/(map\/|names\/(closing|CloseButton|Icon)\.)/, ['noms-et-origines/', 'mer-de-nuages/']],
+  [/^src\/(pages\/\[lang\]\/noms-et-origines|names)\//, ['noms-et-origines/']],
+  [/^src\/(pages\/\[lang\]\/mer-de-nuages|clouds)\//, ['mer-de-nuages/']],
   [/^src\/(pages\/\[lang\]\/heure-sur-les-montagnes\/|(hours|flight|pictures\/hours)\/|styles\/arrival\.css$)/, ['heure-sur-les-montagnes/']],
   // The valley on the home page is also the picture from which the flight to the hours starts.
   [/^src\/components\/Valley\.astro$/, ['', 'heure-sur-les-montagnes/']],
@@ -30,6 +32,7 @@ const textUsers: Record<string, string[]> = {
   home: ['', 'noms-et-origines/'],
   names: ['noms-et-origines/'],
   hours: ['heure-sur-les-montagnes/'],
+  clouds: ['mer-de-nuages/'],
   credits: ['credits/'],
   notFound: ['404'],
 };
