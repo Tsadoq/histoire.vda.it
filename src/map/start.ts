@@ -78,6 +78,8 @@ interface Page {
   surface: Surface;
   /** The views of the whole valley with which the page opens, in place of the usual ones. */
   starts?: typeof usualStarts;
+  /** The flat top of the clouds as drawn in this frame, in map units; `undefined` where there are none. */
+  cloudTop?(): number | undefined;
   /**
    * Asked before each frame of a picture that moves by itself. `density` is the most pixels of the canvas for each CSS
    * pixel, from then on; a frame that rests is not drawn. `mayRest` is false when something else is new too: that frame
@@ -161,6 +163,7 @@ export function showValley({ canvas, gl, report, decodeRelief, decodeRiver, smal
   };
   const camera = createCamera({
     surface: page.surface,
+    cloudTop: page.cloudTop,
     home: () => start().view,
     lens,
     size,

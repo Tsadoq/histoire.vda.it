@@ -42,6 +42,8 @@ export interface Camera {
 
 interface Setting {
   surface: Surface;
+  /** The flat top of the clouds as drawn in this frame, in map units; `undefined` where there are none. */
+  cloudTop?(): number | undefined;
   /** The view of the whole valley; another one when the screen becomes small or wide. */
   home(): View;
   lens(): Lens;
@@ -66,7 +68,7 @@ const clamp = (value: number, low: number, high: number) => Math.max(low, Math.m
 const parts = ['x', 'y', 'height', 'distance', 'azimuth', 'pitch', 'right', 'down'] as const;
 const isSame = (a: View, b: View) => parts.every((part) => a[part] === b[part]);
 
-export function createCamera({ surface, home, lens, size, changed }: Setting): Camera {
+export function createCamera({ surface, cloudTop, home, lens, size, changed }: Setting): Camera {
   let start = home();
   let view = start;
   let flight: { from: View; to: View; begin: number; duration: number } | undefined;
@@ -76,18 +78,29 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
   const limitDistance = (distance: number, most = farthest) =>
     clamp(distance, closest, Math.max(start.distance * most, (flight?.to ?? view).distance));
 
+  /** 1 close by, where the view follows what lies below it, and 0 from afar. */
+  const closenessAt = (distance: number) => clamp((1100 - distance) / 600, 0, 1);
+
   /** Keeps a view within its limits, on the ground of the valley. */
   const settle = (to: View, most?: number): View => {
     const distance = limitDistance(to.distance, most);
     const [x, y] = surface.closestInside(to.x, to.y);
     // From afar the height stays, so that the picture does not go up and down while the map moves.
-    const closeness = clamp((1100 - distance) / 600, 0, 1);
-    const height = start.height + (surface.broadHeight(x, y) - start.height) * closeness;
+    const height = start.height + (surface.broadHeight(x, y) - start.height) * closenessAt(distance);
     return { ...to, x, y, height, distance, pitch: clamp(to.pitch, flattest, steepest) };
   };
 
+  /** Over clouds that hide the ground the view goes by their top instead, so the camera cannot sink into them. */
+  const overClouds = (wanted: View): View => {
+    const top = cloudTop?.();
+    if (top === undefined) return wanted;
+    const level = start.height + (top - start.height) * closenessAt(wanted.distance);
+    return { ...wanted, height: Math.max(wanted.height, level) };
+  };
+
   /** Lifts the camera above the mountains on the farther half of its way to the place looked at. */
-  const clear = (wanted: View): View => {
+  const clear = (asked: View): View => {
+    const wanted = overClouds(asked);
     const { x, y, height, distance, azimuth, pitch } = wanted;
     const reach = distance * Math.cos(pitch);
     let slope = Math.tan(pitch);
