@@ -85,49 +85,8 @@
 }
 
 .slider input {
-  display: block;
-  width: 100%;
-  height: 44px;
-  margin: 0;
-  background: none;
-  appearance: none;
-  cursor: pointer;
-  touch-action: none;
   --shade: #c6c6cd;
   --sunlit: #e89aa6;
-}
-
-.slider input::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--track);
-}
-
-.slider input::-moz-range-track {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--track);
-}
-
-.slider input::-webkit-slider-thumb {
-  width: 28px;
-  height: 28px;
-  margin-top: -11px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 1px 5px #0005;
-  appearance: none;
-}
-
-.slider input::-moz-range-thumb {
-  box-sizing: border-box;
-  width: 28px;
-  height: 28px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 1px 5px #0005;
 }
 
 @media (forced-colors: active) {
@@ -142,11 +101,6 @@
   .hour-peaks button.at-sun:not(:focus-visible) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
-  }
-
-  /* Without it the marks of the hours of sun and the thumb are gone. */
-  .slider input {
-    forced-color-adjust: none;
   }
 }
 
