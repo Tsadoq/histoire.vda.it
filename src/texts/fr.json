@@ -33,7 +33,7 @@
       },
       "seaOfClouds": {
         "title": "Mer de nuages",
-        "text": "Changez l’altitude des nuages et voyez ce qui reste au-dessus.",
+        "text": "Déplacez la limite supérieure des nuages et voyez ce qui dépasse.",
         "button": "Essayer"
       },
       "legends": {
@@ -487,6 +487,45 @@
     "name": "Langue inconnue",
     "inSentence": "vient d’une langue inconnue"
   },
+  "clouds": {
+    "title": "Mer de nuages",
+    "failed": "Les lieux n’ont pas pu se charger. Vérifiez votre connexion.",
+    "map": {
+      "label": "Carte en relief de la Vallée d’Aoste sous une mer de nuages. Flèches pour vous déplacer, Maj avec les flèches pour tourner et incliner, plus et moins pour zoomer. Les noms écrits au-dessus des nuages sont des boutons.",
+      "closer": "Zoomer",
+      "farther": "Dézoomer",
+      "wholeValley": "Voir toute la vallée",
+      "failed": "La carte n’a pas pu se charger. Vérifiez votre connexion.",
+      "notAvailable": "Ce navigateur ne peut pas afficher la carte en 3D. Le curseur et les chiffres fonctionnent quand même."
+    },
+    "cloudTop": {
+      "label": "Limite supérieure des nuages",
+      "height": "{height} m",
+      "sentence": "Au-dessus des nuages : {land} % du sol, {peaks}, {towns}.",
+      "peaks": {
+        "none": "aucun sommet",
+        "one": "{count} sommet",
+        "other": "{count} sommets"
+      },
+      "towns": {
+        "none": "aucune ville ni aucun village",
+        "one": "{count} ville ou village",
+        "other": "{count} villes et villages"
+      },
+      "pause": "Arrêter les nuages",
+      "move": "Animer les nuages"
+    },
+    "note": {
+      "height": "{height} m",
+      "card": "La fiche dans Noms et origines",
+      "close": "Fermer"
+    },
+    "explanation": {
+      "button": "D’où vient la mer de nuages ?",
+      "text": "Une mer de nuages est une couche de nuages bas, des stratus, qui peut se former dans les vallées, surtout en hiver par haute pression. L’air froid, plus lourd, s’accumule au fond, sous un air plus doux : c’est l’inversion de température. Cet air doux sert de couvercle, comme sur une casserole, et retient l’air frais et humide, en nuages bas ou en brouillard. Souvent trop faible, le soleil d’hiver peut les laisser durer plusieurs jours. En réalité, leur dessus est souvent ondulé ; ici, il est plat.",
+      "close": "Fermer"
+    }
+  },
   "noPoint": {
     "not_found": "Ce lieu n’a été trouvé sur aucune carte.",
     "several_places": "Plusieurs lieux portent ce nom : il n’a donc pas de point sur la carte.",
@@ -500,12 +539,13 @@
     "termsOfUse": "Conditions d’utilisation",
     "modified": "Données modifiées",
     "namesFile": "La carte utilise une version réduite de ces données, dans laquelle les altitudes ont été ajoutées et les noms issus du même mot regroupés. Les fichiers de cette version (par exemple {file}) et ceux de la page « L’heure sur les montagnes », extraits des données d’origine, sont eux aussi sous licence ODbL.",
+    "aboveFile": "Les fichiers de « Mer de nuages » (par exemple {file}) sont eux aussi sous licence ODbL.",
     "corrections": "Pour signaler une erreur, écrivez à {email}.",
     "uses": {
-      "placeNames": "Noms, explications et positions des lieux ; pour « L’heure sur les montagnes », noms et positions des sommets sur les profils, positions des cinq lieux et données des notes sur les sommets",
+      "placeNames": "Noms, explications et positions des lieux ; pour « L’heure sur les montagnes », noms et positions des sommets sur les profils, positions des cinq lieux et données des notes sur les sommets ; pour « Mer de nuages », noms et positions des sommets, des villes et des villages",
       "openStreetMap": "Positions des lieux et des châteaux",
       "igmSintesi": "Positions des lieux",
-      "terrain": "Relief de la page d’accueil et de la carte ; pour « L’heure sur les montagnes », profils des montagnes, angles et altitudes des sommets, sol et lumière du vol d’ouverture",
+      "terrain": "Relief de la page d’accueil et de la carte ; pour « L’heure sur les montagnes », profils des montagnes, angles et altitudes des sommets, sol et lumière du vol d’ouverture ; pour « Mer de nuages », sol de la carte 3D, altitudes des lieux et part du territoire au-dessus des nuages",
       "regionOpenData": "Noms de lieux, cours d’eau, lacs, glaciers et pâturages",
       "igmToponyms": "Noms et positions",
       "geoNames": "Noms et positions",
@@ -521,7 +561,7 @@
       "devilsBridge": "Commune de la légende « Le pont du diable » sur la page d’accueil"
     },
     "changes": {
-      "terrain": "Altitudes ramenées à une grille moins fine, relief exagéré ; rivière, vallées, voie romaine, lignes de vue, profils, angles et lumières calculés",
+      "terrain": "Altitudes ramenées à une grille moins fine, relief exagéré ; rivière, vallées, voie romaine, lignes de vue, profils, angles et lumières calculés ; pour « Mer de nuages », sol relevé ou abaissé jusqu’à l’altitude de chaque lieu et part du territoire calculée au-dessus de chaque limite supérieure des nuages",
       "placeData": "Données associées aux noms ; points choisis et étendues calculées quand c’était possible",
       "summits": "Quatre sommets choisis ; positions converties dans les unités de la carte",
       "stars": "Étoiles filtrées jusqu’à la magnitude 4,6 et au-dessus de -46 degrés de déclinaison ; composantes fusionnées, positions arrondies à 0,1 degré et autres colonnes supprimées"

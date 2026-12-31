@@ -33,7 +33,7 @@
       },
       "seaOfClouds": {
         "title": "Sea of clouds",
-        "text": "Change the height of the clouds and see what stays above.",
+        "text": "Move the cloud top and see what stays above.",
         "button": "Try it"
       },
       "legends": {
@@ -487,6 +487,45 @@
     "name": "Language not known",
     "inSentence": "comes from an unknown language"
   },
+  "clouds": {
+    "title": "Sea of clouds",
+    "failed": "The places did not load. Check your connection.",
+    "map": {
+      "label": "Relief map of the Aosta Valley under a sea of clouds. Arrow keys to move, Shift with the arrow keys to rotate and tilt, plus and minus to zoom. Names written above the clouds are buttons.",
+      "closer": "Zoom in",
+      "farther": "Zoom out",
+      "wholeValley": "Show the whole valley",
+      "failed": "The map did not load. Check your connection.",
+      "notAvailable": "This browser cannot display the 3D map. The slider and the numbers still work."
+    },
+    "cloudTop": {
+      "label": "Cloud top",
+      "height": "{height} m",
+      "sentence": "Above the clouds: {land}% of the land, {peaks}, {towns}.",
+      "peaks": {
+        "none": "no peaks",
+        "one": "{count} peak",
+        "other": "{count} peaks"
+      },
+      "towns": {
+        "none": "no towns or villages",
+        "one": "{count} town or village",
+        "other": "{count} towns and villages"
+      },
+      "pause": "Pause the clouds",
+      "move": "Move the clouds"
+    },
+    "note": {
+      "height": "{height} m",
+      "card": "The card in Names and origins",
+      "close": "Close"
+    },
+    "explanation": {
+      "button": "How a sea of clouds forms",
+      "text": "A sea of clouds is a layer of low stratus cloud that can form in valleys, mostly in winter under high pressure. Cold air is heavier, so it sinks to the valley floors and stays under warmer air: a temperature inversion. The warmer air acts like a lid on a pot, keeping cool, damp air underneath as low cloud or fog. The winter sun is often too weak to clear it, so it can last for days. Real stratus usually has a wavy top; here it is flat.",
+      "close": "Close"
+    }
+  },
   "noPoint": {
     "not_found": "This place was not found on any map.",
     "several_places": "Several places have this name, so it has no point on the map.",
@@ -500,12 +539,13 @@
     "termsOfUse": "Terms of use",
     "modified": "Data modified",
     "namesFile": "The map uses a shorter version of this data, with heights added and names that come from the same word grouped. The files of this version (for example {file}) and those of the page “The hour on the mountains”, which are an extract of the original data, are also under the ODbL.",
+    "aboveFile": "The files for “Sea of clouds” (for example {file}) are also under the ODbL.",
     "corrections": "To report a mistake, write to {email}.",
     "uses": {
-      "placeNames": "Names, explanations and positions of places; for “The hour on the mountains”, names and positions of the peaks on the skylines, positions of the five places and facts for the notes on the peaks",
+      "placeNames": "Names, explanations and positions of places; for “The hour on the mountains”, names and positions of the peaks on the skylines, positions of the five places and facts for the notes on the peaks; for “Sea of clouds”, names and positions of the peaks, towns and villages",
       "openStreetMap": "Positions of places and castles",
       "igmSintesi": "Positions of places",
-      "terrain": "Relief on the home page and on the map; for “The hour on the mountains”, mountain skylines, angles and heights of the peaks, and ground and light of the opening flight",
+      "terrain": "Relief on the home page and on the map; for “The hour on the mountains”, mountain skylines, angles and heights of the peaks, and ground and light of the opening flight; for “Sea of clouds”, ground of the 3D map, heights of the places and share of land above the clouds",
       "regionOpenData": "Place names, watercourses, lakes, glaciers and pastures",
       "igmToponyms": "Names and positions",
       "geoNames": "Names and positions",
@@ -521,7 +561,7 @@
       "devilsBridge": "Municipality of the legend “The devil’s bridge” on the home page"
     },
     "changes": {
-      "terrain": "Heights reduced to a coarser grid, relief exaggerated; river, valleys, Roman road, sight lines, skylines, angles and lights calculated",
+      "terrain": "Heights reduced to a coarser grid, relief exaggerated; river, valleys, Roman road, sight lines, skylines, angles and lights calculated; for “Sea of clouds”, ground raised or lowered at each place to match its height, and share of land above each cloud top calculated",
       "placeData": "Data matched to the names; points chosen and extents calculated where possible",
       "summits": "Four summits chosen; positions converted to the units of the map",
       "stars": "Stars filtered to magnitude 4.6 and declination above -46 degrees; component stars merged, positions rounded to 0.1 degree and other columns removed"
