@@ -114,6 +114,11 @@ function listenToPointers(canvas: HTMLCanvasElement, camera: Camera, choose: Cho
     lift(event);
   });
   addEventListener('pointercancel', lift);
+  // What a tap opens can lie under the finger, and would get the click that the browser makes of the tap afterwards.
+  canvas.addEventListener('touchend', (event) => {
+    const { clientX, clientY } = event.changedTouches[0]!;
+    if (event.cancelable && document.elementFromPoint(clientX, clientY) !== canvas) event.preventDefault();
+  });
 
   canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
