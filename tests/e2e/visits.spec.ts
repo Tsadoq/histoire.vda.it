@@ -206,6 +206,56 @@ test('a visitor with only a keyboard goes from the home page to the card of a pe
   await expectEnd(namesPage, 'fr', peak!.id);
 });
 
+test('a visitor with only a keyboard goes from the home page over the clouds to the card of a place above them', async ({ page }) => {
+  // The clouds then stand still, or a computer without a graphics card would draw them all the time.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page).toHaveURL('/fr/');
+
+  const main = page.getByRole('main');
+  // Scene by scene down to that of the clouds.
+  const stops = stopsOf(page);
+  for (const stop of stops) {
+    await stopAt(page, stop);
+    if (stop.title === home.pages.seaOfClouds.title) break;
+  }
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/fr/mer-de-nuages/');
+
+  const { clouds } = texts.fr;
+  await expectMap(page);
+  const slider = main.getByRole('slider', { name: clouds.cloudTop.label, exact: true });
+  await tabTo(page, slider);
+  await page.keyboard.press('ArrowRight');
+  await expect(slider).toHaveValue('1510');
+  await expect(page).toHaveURL(/#1510$/);
+  const written = main.locator('.map-labels').getByRole('button');
+  await expect(written.first()).toBeVisible();
+  // Also that axe has judged every text.
+  const expectAllJudged = async (where: string) => expect.soft(await expectNoFault(page, where), `${where}: not judged`).toEqual([]);
+  await expectAllJudged('the page of the sea of clouds');
+
+  await tabTo(page, written.first());
+  const name = await page.locator(':focus').innerText();
+  await page.keyboard.press('Enter');
+  const note = main.getByRole('region', { name, exact: true });
+  await expect(note).toBeFocused();
+  await expectAllJudged('the open note');
+
+  // The panel lies before the note.
+  const explain = main.getByRole('button', { name: clouds.explanation.button, exact: true });
+  await tabTo(page, explain, true);
+  await page.keyboard.press('Enter');
+  const explanation = main.getByText(clouds.explanation.text, { exact: true });
+  await expect(explanation).toBeVisible();
+  await expectAllJudged('the open explanation');
+
+  await tabTo(page, note.getByRole('link', { name: clouds.note.card, exact: true }));
+  const [namesPage] = await Promise.all([page.waitForEvent('popup'), page.keyboard.press('Enter')]);
+  await expect(cardNamed(namesPage, name)).toBeVisible();
+  await expectEnd(namesPage, 'fr', openName(namesPage)!);
+});
+
 test('a visitor switches a shared link to another language and keeps its name and its filter', async ({ page }) => {
   const { id, themes, words } = await servedNames(page);
   const row = themes.findIndex((own) => own.length > 0);

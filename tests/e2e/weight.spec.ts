@@ -54,3 +54,18 @@ test('the page of the hours, opened from the home page, is not too heavy', async
     expect(downloaded).toContainEqual(expect.stringMatching(file));
   }
 });
+
+test('/it/mer-de-nuages/ is not too heavy', async ({ page }) => {
+  // Without a graphics card, a busy machine takes long to draw the clouds.
+  test.setTimeout(180_000);
+  // With moving clouds the page never becomes quiet.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const files = await checkWeight(page, '/it/mer-de-nuages/');
+
+  const downloaded = files.map(({ address }) => address);
+  for (const file of [/\.woff2$/, /\/raised-heights\.bin$/, /\/above\.json$/, /\/relief\.[^/]*avif$/]) {
+    expect(downloaded).toContainEqual(expect.stringMatching(file));
+  }
+  expect(downloaded).not.toContainEqual(expect.stringMatching(/\/names\.json$|\/river\./));
+});
