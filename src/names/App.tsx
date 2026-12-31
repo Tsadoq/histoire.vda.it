@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Language } from '../languages';
 import { zoomStep } from '../map/input';
-import { load, startMap, type MapState, type NamesMap } from '../map/map';
+import { startMap, type NamesMap } from '../map/map';
 import { grey, type ShownName } from '../map/points';
+import { load, type MapState } from '../map/start';
 import { smallScreen, starts, startTop } from '../map/view';
 import smallAvif from '../pictures/map-small.avif';
 import smallWebp from '../pictures/map-small.webp';

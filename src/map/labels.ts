@@ -10,10 +10,11 @@ const gap = 4;
 const lineHeight = 1.3;
 
 /**
- * Writes names beside their points into `layer`, which covers the canvas and gives the font. `changed` is called when
+ * Writes names beside their points into `layer`, which covers the canvas and gives the font. `overMap` is the selector
+ * of what lies over the map, such as buttons, panels and the credit, where a name would be cut. `changed` is called when
  * the names need another look.
  */
-export function createLabels(layer: HTMLElement, surface: Surface, changed: () => void) {
+export function createLabels(layer: HTMLElement, surface: Surface, overMap: string, changed: () => void) {
   const pen = document.createElement('canvas').getContext('2d')!;
   /** The names of the last frame, by name and font. */
   let written = new Map<string, { id: string; label: HTMLElement; box: Box }>();
@@ -61,11 +62,9 @@ export function createLabels(layer: HTMLElement, surface: Surface, changed: () =
   const watched = new WeakSet<Element>();
   const covers = new ResizeObserver(changed);
 
-  /** What lies over the map, such as buttons, panels and the credit, where a name would be cut. */
   const covered = () => {
     const { left, top } = layer.getBoundingClientRect();
-    // The row of the filter as a whole, because its buttons move sideways; the panel of the search also while it is closed.
-    return Array.from(document.querySelectorAll('.glass, .map-credit, .filter-row, .search-panel'), (element): Box => {
+    return Array.from(document.querySelectorAll(overMap), (element): Box => {
       if (!watched.has(element)) {
         watched.add(element);
         covers.observe(element);

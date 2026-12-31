@@ -103,12 +103,12 @@ test('a click reaches 14 pixels, a tap 26, and a drag chooses nothing', { tag: '
 
   // To the left, where the height of the point makes no difference and no name is written.
   expect(await clickOn(page, aosta, [-12, 0]), 'click in reach').toEqual([aosta.id]);
-  expect(await clickOn(page, aosta, [-16, 0]), 'click out of reach').toEqual([]);
+  expect(await clickOn(page, aosta, [-16, 0]), 'click out of reach').toStrictEqual([]);
   const [x, y] = await placeOf(page, aosta);
   await page.touchscreen.tap(x - 24, y);
   expect(await chosen(page), 'tap in reach').toEqual([aosta.id]);
   await page.touchscreen.tap(x - 28, y);
-  expect(await chosen(page), 'tap out of reach').toEqual([]);
+  expect(await chosen(page), 'tap out of reach').toStrictEqual([]);
 
   await page.mouse.click(x, y, { button: 'right' });
   expect(await chosen(page), 'right button').toEqual([]);

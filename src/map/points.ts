@@ -1,6 +1,6 @@
 import { groundOf, type Place, type Surface } from './surface';
 import { buildProgram } from './terrain';
-import { matrixOf, metre, type Lens, type View } from './view';
+import { matrixOf, type Lens, type View } from './view';
 
 /** The colour of the points while colours tell nothing. */
 export const grey = '#55555c';
@@ -96,9 +96,6 @@ export function project(
   return isInside ? [right, down] : undefined;
 }
 
-/** Above the summit of Mont Blanc. */
-const highest = 4850 * metre;
-
 /** Whether no mountain hides a name from the camera. */
 export function isSeen({ x, y, height, isInFront }: PlacedName, { eye, free }: Sight, surface: Surface): boolean {
   if (isInFront) return true;
@@ -108,7 +105,7 @@ export function isSeen({ x, y, height, isInFront }: PlacedName, { eye, free }: S
   for (let way = free; way < whole; way += 1 + 0.03 * (way - free)) {
     const share = way / whole;
     const line = height + up * share;
-    if (line > highest) return true;
+    if (line > surface.highest) return true;
     if (surface.height(x + east * share, y + south * share) > line) return false;
   }
   return true;

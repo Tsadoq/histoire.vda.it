@@ -69,7 +69,7 @@ npm run data                      # when public/data/ is missing or old
 npm run still
 ```
 
-If the empty part at the top of the picture has changed, correct `--empty` in `src/names/App.css`.
+If the empty part at the top of the picture has changed, correct `--empty` in `src/map/map.css`.
 
 ## The page on the hours
 

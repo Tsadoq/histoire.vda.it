@@ -120,6 +120,9 @@ test('a mountain hides what lies behind it from a low camera', () => {
   expect(isSeen(behind, look({ ...flat, pitch: 1.03 }), land)).toBe(true);
   // On top of it.
   expect(isSeen(only(500, wallY), look(flat), land)).toBe(true);
+  // A wall of 9,000 m, higher than any in the Alps, whose top is at 163 units, where the line passes at some 121.
+  const higher = surfaceOf(Array.from({ length: rows }, (_, row) => (row === wallAt ? '9' : '1').repeat(columns)));
+  expect(isSeen(behind, look({ ...flat, pitch: 1.2 }), higher)).toBe(false);
 });
 
 test('only a mountain on the way to the camera hides a place, not one beside it', () => {

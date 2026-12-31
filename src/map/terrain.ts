@@ -4,7 +4,7 @@ import type { Ground } from './ground';
 /** The greys that lie over the ground; both show the map with a margin of 40 units on every side. */
 export interface Pictures {
   relief: ImageBitmap;
-  river: ImageBitmap;
+  river?: ImageBitmap;
 }
 
 const vertexShader = `#version 300 es
@@ -91,7 +91,7 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ground.triangles, gl.STATIC_DRAW);
 
   const sharpen = gl.getExtension('EXT_texture_filter_anisotropic');
-  const textures = [pictures.relief, pictures.river].map((picture) => {
+  const textures = [pictures.relief, pictures.river].filter((picture) => !!picture).map((picture) => {
     const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, picture);
@@ -114,7 +114,8 @@ export function createTerrain(gl: WebGL2RenderingContext, ground: Ground, pictur
     gl.uniformMatrix4fv(matrixAt, false, matrix);
     // The closer the camera, the narrower the river, so that it does not hide the ground beside it.
     const closeness = Math.max(0, Math.min(1, (1100 - distance) / 750));
-    gl.uniform1f(riverEdgeAt, 0.62 + 0.28 * closeness);
+    // Without a river, the shader may read a picture of another layer in its place, but no value there reaches 2.
+    gl.uniform1f(riverEdgeAt, pictures.river ? 0.62 + 0.28 * closeness : 2);
 
     gl.uniform1i(isMutedAt, isMuted ? 1 : 0);
     gl.uniform1i(hasCutAt, cut ? 1 : 0);
