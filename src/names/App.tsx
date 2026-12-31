@@ -11,6 +11,7 @@ import smallWebp from '../pictures/map-small.webp';
 import wideAvif from '../pictures/map-wide.avif';
 import wideWebp from '../pictures/map-wide.webp';
 import type { Texts } from '../texts';
+import wellKnownNames from '../texts/well-known.json';
 import Card from './Card';
 import { openColours } from './colours';
 import CutView from './CutView';
@@ -46,23 +47,7 @@ interface MapNames {
   words: { exactKind: string[]; status: string[] };
 }
 
-const wellKnown = new Set([
-  'Aosta',
-  'Courmayeur',
-  'Cogne',
-  'Châtillon',
-  'Valtournenche',
-  'Verrès',
-  'La Thuile',
-  'Gressoney-Saint-Jean',
-  'Mont Blanc',
-  'Cervino',
-  'Monte Rosa',
-  'Gran Paradiso',
-  'Grivola',
-  'Becca di Nona',
-  'Mont Emilius',
-]);
+const wellKnown = new Set(wellKnownNames);
 
 /**
  * The names that have a position. The best known, then municipalities, then the highest peaks come first, so they are

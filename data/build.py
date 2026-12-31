@@ -6,6 +6,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+import clouds
 import explanations
 import families
 import fetch
@@ -24,6 +25,7 @@ STEPS: list[Callable[[dict[str, Any], Path], None]] = [
     explanations.write_explanations,
     families.write_families,
     hours.write_hours,
+    clouds.write_clouds,
 ]
 
 
