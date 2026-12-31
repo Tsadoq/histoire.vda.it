@@ -122,7 +122,7 @@ export function createCamera({ surface, home, lens, size, changed }: Setting): C
     const nextStart = home();
     if (nextStart === start) return;
     const scale = nextStart.distance / start.distance;
-    const isAway = !isSame(view, start);
+    const isAway = !isSame(flight?.to ?? view, start);
     flight = undefined;
     start = nextStart;
     view = isAway ? settle({ ...view, distance: view.distance * scale }, farthestForAll) : start;

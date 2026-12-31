@@ -142,6 +142,18 @@ test('a moved view keeps its place on the other screen, and shows as much of the
   expect(view()).toEqual(starts.small.view);
 });
 
+test('a flight home during which the screen changes ends in the start view of the other screen', () => {
+  const { crossTo, flyHome, view } = open({ x: 300, y: 250, distance: starts.wide.view.distance / 4 });
+  motion = 'no-preference';
+  flyHome();
+  now += 300;
+  expect(view().x).not.toBe(starts.wide.view.x);
+  crossTo('small');
+  view();
+  now += 2000;
+  expect(view()).toEqual(starts.small.view);
+});
+
 test('what is asked for before the first frame on the other screen is done there', () => {
   const [far, half] = [1.35 * starts.small.view.distance, starts.small.view.distance / 2];
   const from = { x: 300, y: 250, distance: starts.wide.view.distance / 4 };
