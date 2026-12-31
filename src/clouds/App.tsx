@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import MapButtons from '../map/MapButtons';
+import MapMessage from '../map/MapMessage';
 import { load, type MapState } from '../map/start';
 import CloudTop from './CloudTop';
 import Explanation from './Explanation';
@@ -37,6 +39,14 @@ export default function App({ language, texts }: Pick<PartProps, 'language' | 't
       texts={texts}
       map={
         <>
+          {/* Before the names, or Tab would have to go through all of them first. */}
+          {map === 'drawn' && clouds && (
+            <MapButtons
+              texts={texts.map}
+              zoom={(closer) => clouds.flyBy({ closer })}
+              showWholeValley={() => clouds.flyHome()}
+            />
+          )}
           <canvas
             ref={canvas}
             class={map === 'drawn' ? 'map drawn' : 'map'}
@@ -55,6 +65,7 @@ export default function App({ language, texts }: Pick<PartProps, 'language' | 't
         )
       }
       note={part && <PlaceNote {...part} />}
+      message={<MapMessage map={map} isEmpty={columns === null} texts={texts} />}
     />
   );
 }

@@ -41,6 +41,12 @@
   letter-spacing: -0.02em;
 }
 
+.map-buttons {
+  position: absolute;
+  right: 24px;
+  bottom: 40px;
+}
+
 @media (max-width: 860px) {
   .clouds-side {
     top: 64px;
@@ -55,6 +61,13 @@
 
   .clouds-side > .clouds-panel {
     padding: 12px 14px 4px;
+  }
+
+  /* Beside the way back. */
+  .map-buttons {
+    top: 9px;
+    right: 14px;
+    bottom: auto;
   }
 }
 
@@ -78,6 +91,7 @@
   }
 }
 
+/* The buttons go under the way back, and the parts beside both. */
 @media (max-width: 860px) and (max-height: 500px) {
   .clouds-side {
     top: 8px;
@@ -88,6 +102,24 @@
 
   .clouds-side > .clouds-panel {
     width: min(320px, 54%);
+  }
+
+  .map-buttons {
+    top: 62px;
+    right: auto;
+    left: 13px;
+    flex-direction: column;
+  }
+}
+
+/* Down to the credit, there is hardly room for the three buttons. */
+@media (max-width: 860px) and (max-height: 299.98px) {
+  .map-buttons {
+    top: 58px;
+  }
+
+  .map-buttons button {
+    height: 28px;
   }
 }
 
